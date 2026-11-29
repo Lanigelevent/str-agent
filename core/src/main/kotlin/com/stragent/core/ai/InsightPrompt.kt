@@ -242,7 +242,7 @@ const val SEMANTIC_REVIEW_PROMPT = """你是数据分析报告的审稿人，专
 没有问题就输出 {"issues":[]}"""
 
 /** 语义审查输出预算（T-062）：推理模型先花约 12.6k tokens 推理再写 JSON，1200 必爆 */
-const val SEMANTIC_REVIEW_MAX_TOKENS = 16_384
+const val SEMANTIC_REVIEW_MAX_TOKENS = 65_536
 /** 端点以 400 拒绝 16k 上限时的回落档（多数非推理模型 8k 足够写完审查 JSON） */
 const val SEMANTIC_REVIEW_FALLBACK_TOKENS = 8_192
 
@@ -274,7 +274,7 @@ data class SemanticReviewOutcome(
  * [SemanticReviewOutcome.failure]，由编排层写进 `qualityNotes`。旧实现把失败吞成空列表，
  * 用户与评测都无法区分「没有问题」与「根本没审」。
  *
- * 预算：默认按推理模型口径给足（[SEMANTIC_REVIEW_MAX_TOKENS]）；端点若以 400 拒绝该上限，
+ * 预算：默认按推理模型口径给足（[SEMANTIC_REVIEW_MAX_TOKENS]=65,536；T-213 按 12 万字工程报告实测标定——全文 98.7K prompt tokens 被端点接受，同输入下 max_tokens=131,072 亦被接受，窗口 >=230K）；端点若以 400 拒绝该上限，
  * 回落 [SEMANTIC_REVIEW_FALLBACK_TOKENS] 再试一次——降档失败同样显式上报。
  */
 fun semanticReview(

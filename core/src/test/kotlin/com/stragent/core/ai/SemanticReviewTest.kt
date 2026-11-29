@@ -61,7 +61,7 @@ class SemanticReviewTest {
         assertNull(outcome.failure, outcome.failure)
         assertTrue(outcome.issues.isEmpty())
         assertEquals(listOf(SEMANTIC_REVIEW_MAX_TOKENS), llm.budgets, "预算必须是推理模型口径")
-        assertEquals(16_384, llm.budgets.single())
+        assertEquals(65_536, llm.budgets.single())
     }
 
     @Test
@@ -75,7 +75,7 @@ class SemanticReviewTest {
         val outcome = review(llm)
 
         assertNull(outcome.failure, outcome.failure)
-        assertEquals(listOf(16_384, 8_192), llm.budgets, "先 16k，被拒后回落 8k")
+        assertEquals(listOf(65_536, 8_192), llm.budgets, "先 64k，被拒后回落 8k")
     }
 
     @Test
@@ -112,7 +112,7 @@ class SemanticReviewTest {
 
         assertNotNull(outcome.failure)
         assertTrue(outcome.failure!!.contains("审查调用超时"), outcome.failure)
-        assertTrue(outcome.failure!!.contains("max_tokens=16384"), outcome.failure)
+        assertTrue(outcome.failure!!.contains("max_tokens=65536"), outcome.failure)
     }
 
     @Test

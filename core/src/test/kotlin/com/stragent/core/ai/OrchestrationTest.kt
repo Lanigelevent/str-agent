@@ -209,8 +209,8 @@ class OrchestrationTest {
         val llm = BudgetLlm()
         val result = InsightOrchestrator(llm, FakePrefs(), model = "test").generateInsight(datasetOf("single_col"))
         assertTrue(result.report.contains("完整报告内容"))
-        // 生成：32768（T-062 报告预算 = cap）→ 400 → 8192；审查：命中 16384 预算（temp 0.2，不受报告回落影响）
-        assertEquals(listOf(0.7 to 32768, 0.7 to 8192, 0.2 to 16384), llm.calls)
+        // 生成：32768（T-062 报告预算 = cap）→ 400 → 8192；审查：命中 65536 预算（T-213 升级；temp 0.2，不受报告回落影响）
+        assertEquals(listOf(0.7 to 32768, 0.7 to 8192, 0.2 to 65536), llm.calls)
     }
 
     @Test
