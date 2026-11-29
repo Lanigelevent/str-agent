@@ -40,9 +40,10 @@ fun forecastTool(
 ): AgentTool = object : AgentTool {
     override val name = "stragent_forecast"
     override val description =
-        "对已导入的数据集做时序预测：自动选择指数平滑、线性趋势或季节性（Holt-Winters 加法）法，" +
-        "取样本内 SSE 最小者，生成指定期数的预测值与 95% 置信区间。" +
-        "需要至少 3 个数据点（季节性方法需至少 2 个完整周期）；纯确定性，可重放复核。" +
+        "对已导入的数据集做时序预测：自动在指数平滑 / 线性趋势 / 季节性（Holt-Winters 加法）/ " +
+        "ARIMA(p,d,q) 最小档之间选择，样本内 SSE 同口径比较（ES 族内部取 SSE 最小；" +  // lint:allow zh-first（T-209 工具描述更新，D19/D21 语言定位）
+        "ARIMA 须过统一 BIC 门且数据点 >=30 才参选——小样本上 ARIMA 过拟合，显式预期见 Arima.kt 边界），" +  // lint:allow zh-first（T-209 工具描述更新，D19/D21 语言定位）
+        "生成指定期数的预测值与 95% 置信区间。需要至少 3 个数据点；纯确定性，可重放复核。" +
         "预测是基于历史趋势的外推，不包含未来事件信息。"
     override val parametersSchema = buildJsonObject {
         put("type", "object")
@@ -93,7 +94,7 @@ fun forecastTool(
 
     /** T-053：返回结构（时序成功 + 数据点不足的错误分支取并集） */
     override val outputSchema = schemaObject(
-        "method" to schemaField("string", "ses / holt / holt-winters / none"),
+        "method" to schemaField("string", "ses / holt / holt-winters / arima / none"),
         "alpha" to schemaField("number"),
         "beta" to schemaField("number"),
         "gamma" to schemaField("number"),
@@ -171,7 +172,8 @@ fun forecastTool(
 
         return buildJsonObject {
             put("method", result.method)
-            put("alpha", result.alpha)
+            // T-209：arima 候选无 alpha（平滑参数不适用）——NaN 不进 JSON（非法字面量）
+            if (result.alpha.isFinite()) put("alpha", result.alpha)
             result.beta?.let { put("beta", it) }
             result.gamma?.let { put("gamma", it) }
             if (result.sse.isFinite()) put("sse", result.sse)

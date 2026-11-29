@@ -12,6 +12,25 @@ import java.time.format.DateTimeFormatter
 object ReportWriter {
     private val fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss")
 
+    /**
+     * P-251 边界清偿：运行环境指纹——跨机器读数不可比的根源是「数值不带环境上下文」。
+     * 绝对阈值按内部机标定（公开 runner 已移出），但读数仍应能回答「这是在什么机器上测的」。
+     */
+    fun environmentFingerprint(): String = buildString {
+        appendLine("## 运行环境")
+        appendLine()
+        appendLine("| 项 | 值 |")
+        appendLine("|---|---|")
+        appendLine("| OS | ${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")}) |")
+        appendLine("| CPU 核数 | ${Runtime.getRuntime().availableProcessors()} |")
+        appendLine("| JVM 最大堆 | ${Runtime.getRuntime().maxMemory() / 1024 / 1024} MB |")
+        appendLine("| JVM | ${System.getProperty("java.version")}（${System.getProperty("java.vm.name")}） |")
+        appendLine("| Kotlin | 见依赖清单（verification-metadata 钉定） |")
+        appendLine()
+        appendLine("_阈值口径：套件内硬门限按内部机标定（见各套件 KDoc）；性能回归门（PerfRegression）为相对基线，跨机器只比趋势不比绝对值。_")
+        appendLine()
+    }
+
     fun write(card: BenchScorecard, outDir: File) {
         outDir.mkdirs()
         val ts = card.timestamp
@@ -42,6 +61,7 @@ object ReportWriter {
             "**${"%.1f".format(if (card.totalCases == 0) 100.0 else card.totalPassed * 100.0 / card.totalCases)}%** | " +
             "**${if (card.ok) "✅" else "❌"}** |")
         appendLine()
+        appendLine(environmentFingerprint())
         for (s in card.suites) {
             appendLine("## ${s.name}")
             appendLine()
@@ -61,6 +81,14 @@ object ReportWriter {
     }
 
     private fun renderJson(card: BenchScorecard): String {
+        val env = mapOf(
+            "os" to System.getProperty("os.name"),
+            "osVersion" to System.getProperty("os.version"),
+            "arch" to System.getProperty("os.arch"),
+            "cpuCores" to Runtime.getRuntime().availableProcessors(),
+            "maxHeapMb" to Runtime.getRuntime().maxMemory() / 1024 / 1024,
+            "jvm" to System.getProperty("java.version"),
+        )
         fun SuiteResult.json(): String = """{
   "name": "$name",
   "passed": $passed,
@@ -76,6 +104,13 @@ object ReportWriter {
   "ok": ${card.ok},
   "totalPassed": ${card.totalPassed},
   "totalCases": ${card.totalCases},
+  "environment": {
+    "os": "${System.getProperty("os.name")} ${System.getProperty("os.version")}",
+    "arch": "${System.getProperty("os.arch")}",
+    "cpuCores": ${Runtime.getRuntime().availableProcessors()},
+    "maxHeapMb": ${Runtime.getRuntime().maxMemory() / 1024 / 1024},
+    "jvm": "${System.getProperty("java.version")}"
+  },
   "suites": [
 ${card.suites.joinToString(",\n") { "    " + it.json() }}
   ]

@@ -268,7 +268,7 @@ without `apiDump` -> `apiCheck` red; secrets in the repo (incl. prefs/reports/lo
 
 | Limitation | Meaning |
 |---|---|
-| Real-model evidence is a session-model batch (not vendor) | report-chain real samples were generated in-session by GLM-5.3-Flash (2026-11-28 batch, every number reverse-verified against deterministic recomputation); **human double-blind annotation consistency passed** (T-188: quadratic-weighted kappa=0.748 >= 0.60, collected 2026-12-03); conclusions stay scoped to the session-model batch |
+| Real-model evidence: session-model + DeepSeek vendor batches (both single-batch) | two evidence tiers: (1) session-model batch (human consistency kappa=0.748 passed); (2) **DeepSeek deepseek-flash vendor batch** (2026-11-29: 8/8 reports generated, mean rubric 7.75 all high-grade, zero hard defects, gates clean - scorecard and bodies archived); conclusions stay batch-scoped, not extrapolated across models |
 | Numeric gate is not a semantic gate | `verifyReport` checks numbers and formulas; fairness/opinion rely on coarse heuristics and can miss complex phrasing |
 | Report scope = sample scope | > 10k-row files report on deterministic systematic sampling; numbers are sample-scoped (`sourceRow` back-links) |
 | i18n incomplete | model-facing surface is deliberately zh-first; English resources are framework keys only |
