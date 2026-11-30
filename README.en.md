@@ -36,8 +36,9 @@ re-proven by CI on every run, not static claims):
 | Tool surface | 53 registered / 44 default | `--list-tools` at runtime; snapshot in [docs/mcp-tool-surface.md](docs/mcp-tool-surface.md) |
 | Tests | 1,500+ across six modules (public CI: five modules on ubuntu) | CI build-gate every run; local `./gradlew test` |
 | Line coverage | >= 87.77% (baseline gate enforced) | [bench/baseline/coverage-baseline.json](bench/baseline/coverage-baseline.json); `python scripts/coverage-gate.py` |
-| Evaluation | 13 bench suites + Spider 2.0-Lite & DAB external benches (explicit SKIP without data) | `./gradlew :bench:benchmark` |
+| Evaluation | 13 bench suites + Spider 2.0-Lite & DAB external benches + ChartQAPro vision subset (gated on a vision backend; explicit SKIP otherwise) | `./gradlew :bench:benchmark` |
 | MCP protocol | 2026-07-28 stateless core + official Tasks extension + OAuth 2.1 resource server | [docs/mcp-tool-surface.md](docs/mcp-tool-surface.md) header |
+| MCP Registry | Published as `io.github.Lanigelevent/str-agent@1.1.0` (MCPB distribution) | [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io) · [Release v1.1.0](https://github.com/Lanigelevent/str-agent/releases/tag/v1.1.0) |
 | Static analysis | `lint.py` 0 errors (budgeted legacy warnings; zero for new files) | `python scripts/lint.py` exit code |
 | License | Apache-2.0 | [LICENSE](LICENSE) |
 
@@ -178,7 +179,7 @@ core/           analysis/report/verification — pure Kotlin, zero third-party r
 str-agent/      agent engine plugin: editorial orchestration, agent loop, resumable checkpoints, plugin contracts
 data/           port adapter layer: HTTP LLM client, storage, MCP bridge, OAuth, PII shield
 engine-duckdb/  tier-2 columnar engine (DuckDB)
-bench/          13 eval suites + external benches (Spider/DAB) + perf regression gate + coverage baseline
+bench/          13 eval suites + external benches (Spider/DAB/ChartQAPro) + perf regression gate + coverage baseline
 host/           reference host + headless MCP bridge + seven export formats
 docs/           curated design docs (overview/architecture/decisions/tool surface/quickstart)
 scripts/        engineering gates (lint/doc consistency/mutation/secret scan/export pipeline)
@@ -229,6 +230,8 @@ this repo, each restatable in one sentence:
 | `STRAGENT_DB_TOOLS` | off | explicit authorization for the 6 db_* tools |
 | `STRAGENT_TASKS_FILE` | `<home>/tasks.jsonl` | task-handle persistence path override |
 | `STRAGENT_BENCH_EXTERNAL_DIR` | none | external bench data dir (explicit SKIP without data) |
+| `STRAGENT_BENCH_CHARTQAPRO_DIR` | bench/external/data/chartqapro | ChartQAPro subset data dir (question text/images stay out of the repo) |
+| `STRAGENT_VISION_MODEL` / `STRAGENT_VISION_BASE_URL` | none | ChartQAPro vision-eval model name / endpoint override (with `STRAGENT_API_KEY`; missing either → suite SKIPs) |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | none | traces/metrics/logs export; unset = zero cost, no network |
 
 ## Data & security
@@ -256,7 +259,7 @@ Every row below is a **checkable fact** for intranet/offline use. Trust model an
 | 1 | Python sandbox (default off) | explicit `STRAGENT_SANDBOX=1` + corresponding tests |
 | 2 | Real-model report quality (needs key) | opt-in real-endpoint evaluation (single-vendor, single-batch) |
 | 3 | Verifier mutation test (required after core/verify changes) | `python scripts/mutation-verify.py` (exit 1 below 80% kill rate) |
-| 4 | External benches (SKIP ≠ pass) | `STRAGENT_BENCH_EXTERNAL_DIR=… ./gradlew :bench:externalBench` |
+| 4 | External benches (missing data or vision backend → explicit SKIP ≠ pass) | Spider/DAB: `STRAGENT_BENCH_EXTERNAL_DIR=… ./gradlew :bench:externalBench`; ChartQAPro: `python scripts/fetch-chartqapro.py` first, then `STRAGENT_API_KEY` + `STRAGENT_VISION_MODEL` + `:bench:benchmark` |
 | 5 | Docker image & container smoke | `docker build -t str-agent-mcp:verify .` |
 | 6 | macOS | zero coverage (self-test on target platform); Windows/Linux dual CI fully green |
 

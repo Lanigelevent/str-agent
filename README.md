@@ -35,8 +35,9 @@ actual data, and every analysis step is replayable on demand.
 | 工具面规模 | 注册 53 条、默认形态下发 44 条 | `./gradlew :host:run --args="--list-tools"` 现取；快照 [docs/mcp-tool-surface.md](docs/mcp-tool-surface.md) |
 | 全量测试 | 1,500+ 例 / 六模块（公开 CI ubuntu 五模块全量） | CI build-gate 每次实跑；本地 `./gradlew test` |
 | 覆盖率（LINE） | ≥ 87.77%（基线门禁强制） | [bench/baseline/coverage-baseline.json](bench/baseline/coverage-baseline.json)；`python scripts/coverage-gate.py` |
-| 评测基座 | 13 套件（bench）+ Spider 2.0-Lite 外部基准 + DAB 子集（数据缺省显式 SKIP） | `./gradlew :bench:benchmark` |
+| 评测基座 | 13 套件（bench）+ Spider 2.0-Lite 外部基准 + DAB 子集 + ChartQAPro 视觉子集（vision 门控，缺后端显式 SKIP） | `./gradlew :bench:benchmark` |
 | MCP 协议 | 2026-07-28 无状态核心 + Tasks 官方扩展 + OAuth 2.1 资源服务器 | [docs/mcp-tool-surface.md](docs/mcp-tool-surface.md) 头部 |
+| MCP Registry | 已发布 `io.github.Lanigelevent/str-agent@1.1.0`（MCPB 分发） | [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io) · [Release v1.1.0](https://github.com/Lanigelevent/str-agent/releases/tag/v1.1.0) |
 | 静态分析 | `lint.py` 0 Errors（存量警告预算制，新文件零警告） | `python scripts/lint.py` 退出码 |
 | 许可 | Apache-2.0 | [LICENSE](LICENSE) |
 
@@ -108,7 +109,7 @@ core/           分析/报告/校验逻辑——纯 Kotlin，零三方运行时�
 str-agent/      agent 引擎插件：编辑部编排、agent 循环、断点续跑、插件契约
 data/           端口适配层：HTTP LLM 客户端、数据存储、MCP 桥、OAuth、PII 盾
 engine-duckdb/  tier-2 列式引擎（DuckDB）
-bench/          13 个评测套件 + 外部基准（Spider/DAB）+ 性能回归门 + 覆盖率基线
+bench/          13 个评测套件 + 外部基准（Spider/DAB/ChartQAPro）+ 性能回归门 + 覆盖率基线
 host/           参考宿主 + 无头 MCP 桥进程 + 七格式导出器
 docs/           精编设计文档（概览/架构/决策/工具面/快速开始）
 scripts/        工程门禁（lint/文档一致性/变异测试/secret 扫描/导出管道）
@@ -159,6 +160,8 @@ scripts/        工程门禁（lint/文档一致性/变异测试/secret 扫描/�
 | `STRAGENT_DB_TOOLS` | 默认关 | 显式授权后 db_* 6 条工具下发 |
 | `STRAGENT_TASKS_FILE` | 默认 `<home>/tasks.jsonl` | 任务句柄落盘路径覆盖 |
 | `STRAGENT_BENCH_EXTERNAL_DIR` | 无默认 | 外部基准数据目录（缺数据显式 SKIP） |
+| `STRAGENT_BENCH_CHARTQAPRO_DIR` | bench/external/data/chartqapro | ChartQAPro 子集数据目录（题面/图片不入仓） |
+| `STRAGENT_VISION_MODEL` / `STRAGENT_VISION_BASE_URL` | 无默认 | ChartQAPro 视觉评测的模型名 / 服务商地址覆盖（配合 `STRAGENT_API_KEY`；缺任一 → 套件显式 SKIP） |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | 无默认 | 配了才导出 traces/metrics/logs；未配 = 零成本、不联网 |
 
 ## 数据与安全
@@ -185,7 +188,7 @@ scripts/        工程门禁（lint/文档一致性/变异测试/secret 扫描/�
 | 1 | Python 沙箱（默认关闭） | 显式 `STRAGENT_SANDBOX=1` 跑对应测试 |
 | 2 | 真实模型报告质量（需 Key） | opt-in 真实端点评测（单厂商单批次口径） |
 | 3 | 校验器变异测试（改 core/verify 后必跑） | `python scripts/mutation-verify.py`（杀死率 < 80% 退出 1） |
-| 4 | 外部基准（缺数据时 CI 显式 SKIP，不等于通过） | `STRAGENT_BENCH_EXTERNAL_DIR=… ./gradlew :bench:externalBench` |
+| 4 | 外部基准（缺数据或缺 vision 后端时 CI 显式 SKIP，不等于通过） | Spider/DAB：`STRAGENT_BENCH_EXTERNAL_DIR=… ./gradlew :bench:externalBench`；ChartQAPro：先 `python scripts/fetch-chartqapro.py`，再配 `STRAGENT_API_KEY` + `STRAGENT_VISION_MODEL` 跑 `:bench:benchmark` |
 | 5 | Docker 镜像与容器冒烟 | `docker build -t str-agent-mcp:verify .` |
 | 6 | macOS 平台 | 零覆盖（目标平台自测）；Windows/Linux 双 CI 全量 |
 
