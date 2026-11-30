@@ -1,6 +1,7 @@
 package com.stragent.bench
 
 import com.stragent.bench.external.ExternalBench
+import com.stragent.bench.external.ExternalChartQaPro
 import com.stragent.bench.external.ExternalDab
 import com.stragent.bench.external.ExternalRegression
 import com.stragent.bench.model.BenchScorecard
@@ -88,6 +89,8 @@ fun main(args: Array<String>) {
         externalSuite,
         // T-186 DAB 子集 + DABench-RLM：三维执行正确性（数据缺省显式 SKIP，同 Spider 口径）
         ExternalDab().run().suite,
+        // T-187 ChartQAPro 视觉评测子集：题面 / 数据 / vision 后端任一缺省即显式 SKIP（门控口径）
+        ExternalChartQaPro().run(),
     )
 
     // D15 T12: 性能回归基线对比（基线缺失时首跑自动写入）

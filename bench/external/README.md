@@ -74,3 +74,30 @@ bench/external/
 ├── db-checksums.json          # 20 个数据库的 SHA256 与字节数
 └── LICENSE-Spider2.txt       # 上游 MIT 许可与归属
 ```
+
+## ChartQAPro 视觉评测子集（T-187）
+
+`external-chartqapro-vision`：D11 §3 推荐的多模态尺，比已饱和的 ChartQA 更 discriminating。
+与 SQL 基准同口径——题面与图片**不进仓**（上游未声明许可），缺省显式 **SKIP**；
+且多了第三重门控：vision 后端未配置（`STRAGENT_API_KEY` + `STRAGENT_VISION_MODEL`）同样 SKIP，
+**无端点不伪造通过**。
+
+- **链路**：每题走产品同一条链——`VisionPrompts.extractSeries()` → `OpenAiCompatibleVisionClient`
+  （与 `stragent_analyze_image` 同一适配器）→ `VisionManifest` 三哈希校验 → CSV → core 分析链 →
+  报告文本必须过 `verifyReport` 零未溯源。
+- **门禁只判溯源链完整性**：清单哈希不一致 / `verifyReport` 硬伤 / 端点不可达 / 全题解析失败 → FAIL；
+  gold 命中率（number 相对容差 5% / text 归一化子串 / list 全命中）是**读数不是门禁**——
+  单后端单批次，不产出「某 VLM 图表理解好/差」的结论。
+- **准备数据**（约 190MB，落 `bench/external/data/chartqapro/`，已 gitignore）：
+
+```bash
+python scripts/fetch-chartqapro.py                      # 全量 test split（1,948 题）
+python scripts/fetch-chartqapro.py --answer-types number,list   # 只取抽取链有意义的 gold 形态
+python scripts/fetch-chartqapro.py --check-only         # 校验题面与图片哈希
+```
+
+- **运行**：进 `:bench:benchmark` 评分卡（`external-chartqapro-vision` 行）；
+  `STRAGENT_API_KEY=<key> STRAGENT_VISION_MODEL=<vlm> ./gradlew --offline :bench:benchmark`。
+  取数脚本另有 `--rows-json` 离线入口（出网受限的机器：用其它通道取回 /rows 响应再喂入，不联网）。
+- **负控**：`ExternalChartQaProTest` 10 例——无后端 SKIP / 端点不可达红 / 清单被改红 /
+  全题解析失败红 / 错误 gold 不计命中 / 生产适配器经本地 HTTP 桩真请求链路。

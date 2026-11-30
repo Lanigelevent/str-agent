@@ -3,7 +3,11 @@ package com.stragent.agent.plugin
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import com.stragent.core.report.ReportLib
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.putJsonObject
 import kotlinx.serialization.json.put
 
 /**
@@ -34,7 +38,9 @@ data class StrAgentPluginManifest(
     val contributes: List<Seam> = STR_AGENT_CONTRIBUTE_SEAMS,
     // —— 传统字段（从 seam 派生，保留向后兼容：外部 harness 仍可读 requiredHost/provides）——
     val requiredHost: List<HostRequirement> = inject.map { HostRequirement(it.id, it.contract, it.description) },
-    val provides: List<PluginCapability> = contributes.map { PluginCapability(it.id, it.contract, it.description) },
+    val provides: List<PluginCapability> = contributes.map {
+        PluginCapability(it.id, it.contract, it.description, inputSchemaJson = if (it.id == "report") reportInputSchemaJson() else null)
+    },
 ) {
     /** 全量清单（含 the reference harness 字段 + 传统字段）。 */
     fun toJson(): JsonObject = buildJsonObject {
@@ -81,3 +87,39 @@ data class StrAgentPluginManifest(
         })
     }
 }
+
+/**
+ * S4-C（宿主 the upstream host project 请求 · 作者授权）：报告能力的**参数面**在清单里声明。
+ * id 与标签一律取自 [ReportLib]（行业/报告种类），深度三档即 `ReportLib.depths`；
+ * `enumTitles` 只给宿主显示用，值仍是 id——不许把显示名当发出去的参数。
+ */
+private fun reportInputSchemaJson(): String = buildJsonObject {
+    put("type", "object")
+    /* 显示序也是声明物：JSON 对象的键序在不同实现里会变，宿主按这份名单排。 */
+    put("propertyOrder", buildJsonArray { add("industry"); add("reportType"); add("depth") })
+    putJsonObject("properties") {
+        putJsonObject("industry") {
+            put("type", "string")
+            put("title", "行业")                     // lint:allow 宿主显示标签；清单只发 id，标题非 i18n 用户文案
+            put("enum", buildJsonArray { ReportLib.industries.forEach { add(it.id) } })
+            put("enumTitles", buildJsonObject { ReportLib.industries.forEach { put(it.id, it.label) } })
+        }
+        putJsonObject("reportType") {
+            put("type", "string")
+            put("title", "报告种类")                 // lint:allow 宿主显示标签；清单只发 id，标题非 i18n 用户文案
+            put("enum", buildJsonArray { ReportLib.reportTypes.forEach { add(it.id) } })
+            put("enumTitles", buildJsonObject { ReportLib.reportTypes.forEach { put(it.id, it.label) } })
+        }
+        putJsonObject("depth") {
+            put("type", "string")
+            put("title", "详尽程度")                 // lint:allow 宿主显示标签；清单只发 id，标题非 i18n 用户文案
+            put("enum", buildJsonArray { ReportLib.depths.forEach { add(it) } })
+            put("enumTitles", buildJsonObject {
+                put("brief", "简要")                 // lint:allow 宿主显示标签；清单只发 id，标题非 i18n 用户文案
+                put("standard", "标准")              // lint:allow 宿主显示标签；清单只发 id，标题非 i18n 用户文案
+                put("deep", "详尽")                  // lint:allow 宿主显示标签；清单只发 id，标题非 i18n 用户文案
+            })
+            put("default", "standard")
+        }
+    }
+}.toString()
