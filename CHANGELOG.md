@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
+The authoritative build version lives in `build.gradle.kts`.
+
+## [Unreleased]
+
+### Added
+
+- **Gated ChartQAPro vision-evaluation subset**: the external benchmark can exercise the full product chain (vision series extraction → manifest hash verification → CSV → core analysis → zero-fabrication report gate). Missing dataset, stub manifest, or unconfigured backend produces an explicit `SKIP`; tampered hashes or unreachable endpoints fail. The gold hit rate is reported as a reading, not a gate.
+- **Report capability declaration**: the plugin manifest now publishes an input schema (industry / report type / depth) with explicit display order, so hosts can render analysis settings instead of an empty panel.
+- **MCP Registry listing**: `io.github.Lanigelevent/str-agent@1.1.0` is published, with an MCP Bundle attached to the v1.1.0 GitHub Release.
+
+### Changed
+
+- GitHub Actions now use current major action versions (no Node 20 deprecation warnings).
+- Bilingual READMEs are kept in lockstep; the Chinese public README now carries the same runnable user quickstart as the English one.
+
+### Fixed
+
+- Restored the missing user quickstart section in the Chinese public README (the table of contents already linked to it).
+
+## [1.1.0] - 2026-10-31
+
+Published as [GitHub Release v1.1.0](https://github.com/Lanigelevent/str-agent/releases/tag/v1.1.0) on 2026-11-30.
+
+### Added
+
+- MCP protocol `2026-07-28` alignment: stateless core plus the Tasks extension, OAuth 2.1 resource server, elicitation and progressive streaming.
+- Executable semantic-layer definitions with write-time metric-conflict detection.
+- Optional privacy shield: outbound PII masking plus high-entropy secret detection; optional data-plane prompt-injection visibility scanning.
+- Dataset as-of annotation in provenance manifests and exported report metadata sections.
+
+### Removed
+
+- The 16 legacy bare-name tool aliases were retired after the promised compatibility window; `tools/call` accepts only the published `stragent_` canonical names.
+
+### Fixed
+
+- Unified report-gate coverage across all export paths; failed semantic review is reported in `qualityNotes` instead of being silently treated as audited.
+
+[Unreleased]: https://github.com/Lanigelevent/str-agent/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Lanigelevent/str-agent/releases/tag/v1.1.0

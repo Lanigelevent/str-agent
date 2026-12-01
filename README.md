@@ -86,6 +86,96 @@ actual data, and every analysis step is replayable on demand.
 | 溯源时效 | 溯源清单带**数据时点标注**（datasetAsOf，调用时捕获）；导出报告自动带「报告元信息」节——时效标注非有效性判断 |
 | 诚实降级 | 语义审查可以失败——并且**明说**（`qualityNotes`），绝不静默冒充已审 |
 
+## 我要用它（使用者）
+
+**前置**：JDK 17+ 并设置 `JAVA_HOME`（仓库自带 Gradle Wrapper，无需预装 Gradle）。Windows 控制台先 `chcp 65001`，否则中文横幅与回包显示乱码（服务端数据本身是 UTF-8）。
+
+### 路线 A：HTTP 长驻服务（推荐）
+
+```cmd
+gradlew.bat :host:installDist
+set STRAGENT_HOME=%USERPROFILE%\.str-agent
+host\build\install\str-agent-mcp\bin\str-agent-mcp.bat
+```
+
+预期横幅（节选；指纹每次安装不同，仅示例）：
+
+```
+Str Agent · 纯 agent 插件宿主已启动
+  MCP 桥  ：http://127.0.0.1:7787/mcp （Bearer 鉴权）
+  MCP Token：鉴权已开启（指纹 b39eb06d；完整值用 --token 查看）
+  能力面  ：report, followup, review, editorial, mcp-bridge
+```
+
+另开窗口取 token（只打印 32 位十六进制值）：
+
+```cmd
+host\build\install\str-agent-mcp\bin\str-agent-mcp.bat token
+```
+
+**第 1 步：列工具（无需 `initialize`）**。请求体存成 UTF-8 文件 `req.json`：
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/list"}
+```
+
+```cmd
+curl -s -H "Authorization: Bearer <token>" -H "Content-Type: application/json; charset=utf-8" --data-binary @req.json http://127.0.0.1:7787/mcp
+```
+
+预期：`result.tools` 为**当前形态条数**（默认形态 44 条；沙箱开启 46 / 视觉就绪 45 / 双就绪 47；`db_*` 6 条经 `STRAGENT_DB_TOOLS=1` 或 prefs `tools.db.enabled=true` 授权后回归（db 授权 50 / 三就绪 53）——以 `--list-tools` 现取为准），首项为 `stragent_import_table`。协议 `2026-07-28` 是无状态核心，`tools/list` / `tools/call` 不依赖 `initialize`。
+
+**第 2 步：导入 4 行 CSV**（`csv` 字段用 `\n` 分行）：
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"stragent_import_table","arguments":{"name":"quickstart","csv":"门店,品类,销售额,数量\n东店,A,1200,10\n西店,A,800,8\n东店,B,500,5\n西店,B,700,6"}}}
+```
+
+预期（节选）：`datasetId` 为内容指纹（同一份 CSV 重复导入、乃至重启后再导入，返回同一个 id），`rows` 4，`persisted` true。
+
+> **编码陷阱（实测）**：请求体必须是 UTF-8。用 GBK 字节发送时接口照样返回 200，但列名会存成乱码，随后聚合报「维度列不存在」——这种「导入成功、后续才炸」的错误最难排查。
+
+**第 3 步：分组聚合**：
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"stragent_get_group_aggregate","arguments":{"datasetId":"<datasetId>","dimension":"门店","metric":"销售额","mode":"sum"}}}
+```
+
+预期：`total` 2，`items` = 东店 1700（share 0.53125）/ 西店 1500（share 0.46875）；声明了 `outputSchema` 的工具双发 `structuredContent` 与文本结果。
+
+**第 4 步：回看原始行**：
+
+```json
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"stragent_list_rows","arguments":{"datasetId":"<datasetId>","offset":0,"limit":2}}}
+```
+
+预期：`total` 4、`returned` 2；`items[0].cells` = `["东店","A","1200","10"]`；`row` 从 1 起且不含表头。`Ctrl+C` 停止服务。数据落在 `STRAGENT_HOME`（默认 `~/.str-agent`），重启后数据集与 token 都还在。
+
+### 路线 B：stdio（宿主拉起，无 token）
+
+MCP 客户端把服务器命令配成 `host\build\install\str-agent-mcp\bin\str-agent-mcp.bat --transport stdio` 即可；进程边界即信任边界，不需要 Bearer。命令行自测（PowerShell）：
+
+```powershell
+'{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | .\host\build\install\str-agent-mcp\bin\str-agent-mcp.bat --transport stdio
+```
+
+预期：stdout **只有一行** JSON-RPC 结果，启动横幅走 stderr，不污染协议流。
+
+### 路线 C：容器（HTTP 传输）
+
+```cmd
+STRAGENT_OAUTH_ISSUER=https://idp.example.com docker compose up -d --build
+```
+
+拿到 JWT 后请求与路线 A 同形（`http://127.0.0.1:7787/mcp`，`Authorization: Bearer <JWT>`）；容器内 `STRAGENT_HTTP_BIND=0.0.0.0` 由 compose 固定，数据卷为 `str-agent-data`。**T-146（BREAKING）**：compose 未设 `STRAGENT_OAUTH_ISSUER` 时 `up` 在启动前直接报错退出；启用 OAuth 后静态 Bearer token 失效，token 从 IdP 签发。容器 OAuth 全链需真实 IdP 环境（见 [QUICKSTART](docs/QUICKSTART.md)）。
+
+### 溯源回放与导出（可选）
+
+- `stragent_provenance`：取溯源清单并**当场重放**，核对报告中数字来自哪一行。
+- `stragent_export_report`：xlsx / docx / pdf / pptx / html / landing；有溯源时自动插「报告元信息」节（数据集名 + 短哈希 + 数据时点）。
+
+更完整的走查与协议字段见 [QUICKSTART](docs/QUICKSTART.md) 与 [mcp-tool-surface.md](docs/mcp-tool-surface.md)。
+
 ## 我要改代码（开发者）
 
 ```bash
@@ -274,6 +364,8 @@ A：能——标准 MCP 服务器（stdio 或 Streamable HTTP）。配置示例�
 使用问题先查 [QUICKSTART](docs/QUICKSTART.md) 与上方文档表；提交 issue 请用模板
 （**Bug 报告** / **能力提案**）。能力提案模板内置定位过滤器自查——涉及自带 UI、NL2SQL、
 SaaS 托管等已声明非目标的提案会被关闭并指向决策文档。
+
+变更记录见 [CHANGELOG.md](CHANGELOG.md)；无障碍使用说明见 [ACCESSIBILITY.md](ACCESSIBILITY.md)。
 
 ## 贡献
 

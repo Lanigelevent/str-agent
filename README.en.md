@@ -349,6 +349,9 @@ Start with [QUICKSTART](docs/QUICKSTART.md) and the doc table; file issues via t
 (**Bug report** / **Feature proposal** — the proposal template embeds a positioning self-check;
 proposals touching declared non-goals get closed with a pointer to the decision log).
 
+See [CHANGELOG.md](CHANGELOG.md) for release history and
+[ACCESSIBILITY.md](ACCESSIBILITY.md) for the accessibility statement.
+
 ## Contributing
 
 PRs welcome — read [CONTRIBUTING.md](CONTRIBUTING.md) first. This repo deliberately carries an
