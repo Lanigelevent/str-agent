@@ -32,10 +32,21 @@ END = "<!-- ADR-INDEX:END -->"
 
 HEADER_RE = re.compile(r"^### (AD-\d+) · (.+)$")
 STATUS_RE = re.compile(r"^[-*]?\s*\*{0,2}状态\*{0,2}\s*[：:]\s*(.+)$")
+# 公开精编版 D3 的表格体形态：| AD-004 | 决策 | 代价 |（无 ### 小节）。
+# 仅当全文没有任何 ### AD- 标题时启用，避免内部台账（标题+表格并存）被重复计数。
+TABLE_ROW_RE = re.compile(r"^\|\s*(AD-\d+(?:/\d+)*)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*\|\s*$")
+
+
+def strip_index_block(text):
+    """解析前剥掉已生成的索引块——表格体回退会把索引表自己的行再数一遍（自指污染）。"""
+    if BEGIN in text and END in text:
+        return text.split(BEGIN, 1)[0] + text.split(END, 1)[1]
+    return text
 
 
 def parse_adrs(text):
     """解析全部 ADR：编号、日期、标题、状态（节内首个状态行，取到句号/分号为止）。"""
+    text = strip_index_block(text)
     adrs = []
     current = None
     for line in text.splitlines():
@@ -56,6 +67,17 @@ def parse_adrs(text):
             status = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", status)  # 链接剥成文字
             status = status.split("。")[0].split("；")[0].strip()
             current["status"] = status or "未标注"
+    if adrs:
+        return adrs
+    # 回退：表格体形态（公开精编版）。标题取决策列首句，保持索引宽度可控。
+    for line in text.splitlines():
+        m = TABLE_ROW_RE.match(line)
+        if not m:
+            continue
+        title = m.group(2).strip()
+        title = re.sub(r"\*\*", "", title)
+        title = title.split("。")[0].split("；")[0].strip() or m.group(2).strip()
+        adrs.append({"id": m.group(1), "rest": title, "status": "未标注"})
     return adrs
 
 
@@ -87,14 +109,17 @@ def render_index(adrs):
 
 
 def upsert(text, index):
-    """把索引写回 D3：已有标记块就原位替换，否则插到第一个 ADR 之前。"""
+    """把索引写回 D3：已有标记块就原位替换，否则插到第一个 ADR 区块（或首个 ## 小节）之前。"""
     if BEGIN in text and END in text:
         pre = text.split(BEGIN, 1)[0]
         post = text.split(END, 1)[1]
         return pre + index + post
     m = re.search(r"^### AD-", text, flags=re.M)
     if not m:
-        raise SystemExit("[FAIL] D3 里找不到任何 ADR 区块（### AD-xxx）")
+        # 表格体形态（公开精编版）：没有 ### AD- 小节，插到第一个 ## 小节之前
+        m = re.search(r"^## ", text, flags=re.M)
+    if not m:
+        raise SystemExit("[FAIL] D3 里找不到任何 ADR 区块（### AD-xxx）或 ## 小节")
     return text[: m.start()] + index + "\n\n---\n\n" + text[m.start():]
 
 
@@ -105,7 +130,12 @@ def extract_block(text):
 
 
 def main():
-    text = D3.read_text(encoding="utf-8")
+    # 可选位置参数：目标 D3 路径（默认 docs/D3-decisions.md；公开面可传 export/docs/D3-decisions.md）
+    target = D3
+    for a in sys.argv[1:]:
+        if not a.startswith("-"):
+            target = Path(a)
+    text = target.read_text(encoding="utf-8")
     adrs = parse_adrs(text)
     if not adrs:
         print("[FAIL] 未解析到任何 ADR")
@@ -114,8 +144,8 @@ def main():
 
     if "--write" in sys.argv:
         updated = upsert(text, index)
-        D3.write_text(updated, encoding="utf-8")
-        print(f"[OK] ADR 索引已写入 {D3.name}：{len(adrs)} 条")
+        target.write_text(updated, encoding="utf-8")
+        print(f"[OK] ADR 索引已写入 {target.name}：{len(adrs)} 条")
         sys.exit(0)
 
     # 缺省 = --check

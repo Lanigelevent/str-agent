@@ -101,9 +101,12 @@ class HostIntegrationTest {
     fun `③ 清单可发现——代码清单、打包资源、ZCode 清单三者一致`() {
         val bootstrap = StrAgentHostBootstrap.create(tempHome())
         try {
+            // 版本单源棘轮（S0.7）：产品版本唯一源是根构建 version（BuildInfo 由它生成）；
+            // 三个清单载体都必须等于它——手写漂移即红（曾漂移：ZCode 清单 1.0.0 vs 构建 1.1.0）。
+            val expectedVersion = com.stragent.data.BuildInfo.version
             val manifest = bootstrap.plugin.manifest.toJson()
             assertEquals("str-agent", manifest.getValue("id").jsonPrimitive.content)
-            assertEquals("1.0.0", manifest.getValue("version").jsonPrimitive.content)
+            assertEquals(expectedVersion, manifest.getValue("version").jsonPrimitive.content)
             assertTrue(manifest.containsKey("inject"), "清单应声明宿主缝 inject")
             assertTrue(manifest.containsKey("contributes"), "清单应声明能力面 contributes")
 
@@ -112,14 +115,14 @@ class HostIntegrationTest {
                 resourceText("str-agent/src/main/resources/com/stragent/agent/plugin/str-agent.plugin.json"),
             ).jsonObject
             assertEquals(manifest.getValue("id").jsonPrimitive.content, packaged.getValue("id").jsonPrimitive.content)
-            assertEquals(manifest.getValue("version").jsonPrimitive.content, packaged.getValue("version").jsonPrimitive.content)
+            assertEquals(expectedVersion, packaged.getValue("version").jsonPrimitive.content)
 
             // ZCode 插件清单（宿主用它接线）——注意 ZCode 形态用 `name` 而非 `id`
             val zcode = Json.parseToJsonElement(
                 File(repoRoot(), ".zcode-plugin/plugin.json").readText(Charsets.UTF_8),
             ).jsonObject
             assertEquals("str-agent", zcode.getValue("name").jsonPrimitive.content)
-            assertEquals("1.0.0", zcode.getValue("version").jsonPrimitive.content)
+            assertEquals(expectedVersion, zcode.getValue("version").jsonPrimitive.content)
             assertTrue(zcode.containsKey("mcpServers"), "ZCode 清单应声明 mcpServers")
             assertTrue(zcode.containsKey("skills"), "ZCode 清单应声明 skills")
             assertTrue(zcode.containsKey("commands"), "ZCode 清单应声明 commands")

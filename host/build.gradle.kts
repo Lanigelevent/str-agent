@@ -91,3 +91,29 @@ tasks.named<Test>("test") {
     // T-135 两段式证据轮的模式转发：Gradle 的 -D 不会自动进测试 fork（data 模块 transcript 同款先例）。
     systemProperty("stragent.t135.live.mode", System.getProperty("stragent.t135.live.mode") ?: "")
 }
+
+// S0.7 版本单源：插件清单的 version 从 project.version 生成，避免手写漂移
+// （曾漂移：.zcode-plugin/plugin.json=1.0.0 vs 构建=1.1.0）。build 时自动同步。
+// 同步两个 JSON 载体：ZCode 接线清单 + 随包资源清单；Kotlin 清单字面量由
+// HostIntegrationTest ③ 对 BuildInfo（=project.version）做一致性棘轮。
+val generatePluginManifest by tasks.registering {
+    val versionValue = project.version.toString()
+    val manifests = listOf(
+        rootProject.file(".zcode-plugin/plugin.json"),
+        rootProject.file("str-agent/src/main/resources/com/stragent/agent/plugin/str-agent.plugin.json"),
+    )
+    inputs.property("version", versionValue)
+    outputs.files(manifests)
+    doLast {
+        for (manifest in manifests) {
+            if (!manifest.isFile) continue
+            val text = manifest.readText()
+            val updated = Regex("""("version"\s*:\s*")[^"]*(")""")
+                .replaceFirst(text, "$1$versionValue$2")
+            if (updated != text) manifest.writeText(updated)
+        }
+    }
+}
+tasks.named("build") { dependsOn(generatePluginManifest) }
+// 资源清单在 :str-agent 模块的 processResources 之前就要对齐——挂在 host 的 build 上
+// 只覆盖打包路径；:str-agent 单独编译时由其自身任务兜底，测试棘轮兜住一切漏网。

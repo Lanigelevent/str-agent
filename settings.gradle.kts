@@ -1,7 +1,6 @@
 pluginManagement {
     repositories {
         maven("https://repo.maven.apache.org/maven2")
-        maven("https://repo.maven.apache.org/maven2")
         google()
         mavenCentral()
         gradlePluginPortal()
@@ -10,7 +9,6 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        maven("https://repo.maven.apache.org/maven2")
         maven("https://repo.maven.apache.org/maven2")
         google()
         mavenCentral()

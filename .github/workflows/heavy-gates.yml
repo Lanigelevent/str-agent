@@ -1,0 +1,35 @@
+# 重型门禁（定时）：评测基座 13 套件 + 外部 SQL 基准 + 变异测试。
+# 每周跑一次，另可手动触发——这些命令随 README/CONTRIBUTING 声明，
+# 但分钟级满载，不挤占 PR 的 30 分钟预算（gate-audit 的「schedule 候选」口径）。
+name: heavy-gates
+on:
+  schedule:
+    - cron: "17 2 * * 1"   # 每周一 02:17 UTC（错峰，避开整点）
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  heavy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install CJK fonts (PDF/Batik rendering)
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk fonts-wqy-microhei fontconfig
+      - name: Bench suites (13 套件；外部基准缺数据时显式 SKIP)
+        run: ./gradlew :bench:benchmark --no-daemon
+      - name: External SQL bench (缺数据显式 SKIP，下降 >5% 红)
+        run: ./gradlew :bench:externalBench --no-daemon
+      - name: Mutation verify (校验器变异测试，杀死率 ≥ 80%)
+        run: python scripts/mutation-verify.py

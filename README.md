@@ -189,7 +189,7 @@ python scripts/check-docs.py
 
 模块地图与依赖方向见下节「架构与模块职责」；「改一个工具的完整流程」（从工具签名到
 门禁与负控设计）见 [CONTRIBUTING.md](CONTRIBUTING.md)。核心纪律三条：
-**零三方运行时依赖**（纯 JDK，AD-004）、**校验器必须有负控**（证明它真的在比对）、
+**分析核心只依赖 kotlinx-serialization 与 kotlinx-coroutines**（AD-004；PDFBox/Batik 与 DuckDB 为登记例外）；**校验器必须有负控**（证明它真的在比对）、
 **诚实边界写进 KDoc 与文档**（不假装没有边界）。
 
 ## 架构与模块职责
@@ -202,7 +202,7 @@ engine-duckdb/  tier-2 列式引擎（DuckDB）
 bench/          13 个评测套件 + 外部基准（Spider/DAB/ChartQAPro）+ 性能回归门 + 覆盖率基线
 host/           参考宿主 + 无头 MCP 桥进程 + 七格式导出器
 docs/           精编设计文档（概览/架构/决策/工具面/快速开始）
-scripts/        工程门禁（lint/文档一致性/变异测试/secret 扫描/导出管道）
+scripts/        工程门禁与生成器（lint/文档一致性/覆盖率门禁/变异测试/工具面快照/报告库生成）
 ```
 
 依赖方向单向：`host → data → str-agent → core`；`bench` 与 `engine-duckdb` 旁路依赖 `core`。
@@ -267,7 +267,7 @@ scripts/        工程门禁（lint/文档一致性/变异测试/secret 扫描/�
 | **Python 沙箱** | 默认关闭；`STRAGENT_SANDBOX=1` 开启后**等同 RCE 授权**（导入白名单/禁网络/受限 builtins/10s 杀进程树）。**不是 OS 级隔离** |
 | **数据落盘** | 数据集 = 内容指纹；溯源清单含 SQL 的结构与哈希，**密码字段脱敏**；导出七格式 |
 | **隐私与回流面** | 出站 LLM 流量过 PII 盾（opt-in）；db 回流面注入扫描恒输出可见；溯源与导出带数据时点标注 |
-| **供应链** | 依赖校验元数据（逐构件 SHA-256）+ wrapper SHA-256 + Docker 镜像按 digest 钉定；secrets 全历史扫描在 CI |
+| **供应链** | 依赖校验元数据（逐构件 SHA-256）+ wrapper SHA-256 + Docker 镜像按 digest 钉定；secrets 全历史扫描在发布流水线 CI（工作区 + 全 git 历史，内置负控） |
 
 ## 质量门禁与它的边界
 

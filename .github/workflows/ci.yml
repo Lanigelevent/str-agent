@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, master]
   pull_request:
+  workflow_dispatch:
 
 # 同一 ref 上重复 push 时取消旧 run，避免并发踩踏与机时浪费
 # （GitHub Docs workflow syntax: queue:max 不可与 cancel-in-progress 同用）
@@ -26,7 +27,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Install CJK fonts (PDF/Batik rendering)
         run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk fonts-wqy-microhei fontconfig
-      - name: Run test suites (all modules)
-        run: ./gradlew cleanTest :core:test :str-agent:test :data:test :engine-duckdb:test :host:test --no-daemon -Dorg.gradle.jvmargs="-Xmx2g"
+      # -Pcoverage 给测试挂 JaCoCo agent：一次跑完测试 + 覆盖率报告（避免跑两遍全量测试）
+      - name: Run test suites (all modules, with JaCoCo)
+        run: ./gradlew cleanTest :core:test :str-agent:test :data:test :engine-duckdb:test :host:test jacocoTestReport -Pcoverage --no-daemon -Dorg.gradle.jvmargs="-Xmx2g"
+      - name: Coverage gate (LINE baseline ratchet)
+        run: python scripts/coverage-gate.py
+      - name: Docs consistency (headers/links/anchors/structure floor)
+        run: python scripts/check-docs.py
+      - name: API binary compatibility
+        run: ./gradlew apiCheck
+      - name: Tool surface snapshot (rug-pull guard)
+        run: python scripts/tool-surface-snapshot.py --check
       - name: Static analysis (warning-budget ratchet)
         run: python scripts/lint.py

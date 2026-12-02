@@ -24,10 +24,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 
-CORE_DOCS = [
+REQUIRED_DOCS = [
     "D1-overview.md",
     "D2-architecture.md",
     "D3-decisions.md",
+]
+# 内部台账 D4–D8 与 memory/ 不进公开导出面：改为「存在则校验头字段，缺失则跳过」。
+# 公开仓（无这 7 份）也能全绿跑本脚本；内部仓照旧全部校验（S0.3 手册口径）。
+OPTIONAL_DOCS = [
     "D4-progress-log.md",
     "D5-troubleshooting.md",
     "D6-operations.md",
@@ -35,6 +39,7 @@ CORE_DOCS = [
     "D8-记忆索引.md",
 ]
 MEMORY_DOCS = ["MEMORY.md", "CONVENTIONS.md"]
+CORE_DOCS = REQUIRED_DOCS + OPTIONAL_DOCS  # 兼容旧引用：顺序与历史口径一致
 HEADER_FIELDS = ["创建：", "状态：", "权威范围："]
 
 # i18n 已知未接线的键（T-140 登记）。
@@ -151,15 +156,37 @@ def iter_markdown_files() -> list[Path]:
 
 
 def check_headers(errors: list[str]) -> None:
-    for name in CORE_DOCS + MEMORY_DOCS:
-        path = DOCS / name if name in CORE_DOCS else ROOT / "memory" / name
+    groups = [
+        (REQUIRED_DOCS, DOCS, True),          # 缺失 = 错误
+        (OPTIONAL_DOCS, DOCS, False),         # 缺失 = 跳过（公开仓口径）
+        (MEMORY_DOCS, ROOT / "memory", False),
+    ]
+    for names, base, required in groups:
+        for name in names:
+            path = base / name
+            if not path.exists():
+                if required:
+                    errors.append(f"[缺失] {path.relative_to(ROOT)} 不存在")
+                continue
+            head = "\n".join(read(path).splitlines()[:8])
+            for field in HEADER_FIELDS:
+                if field not in head:
+                    errors.append(f"[头字段] {path.relative_to(ROOT)} 前 8 行缺少「{field}」")
+
+
+def check_structure(errors: list[str]) -> None:
+    """结构下限：在场的主干文档必须至少有一个 2–6 级标题。
+
+    反向判据（S0.3）：删掉一份文档全部 `## ` 标题后本检查必须变红——
+    「一个标题都没有」的文档意味着结构被掏空或写坏（此前无任何检查能发现这种
+    整体性损坏，手册反向验证当场暴露了这个缺口）。
+    """
+    for name in REQUIRED_DOCS + OPTIONAL_DOCS + MEMORY_DOCS:
+        path = DOCS / name if name in (REQUIRED_DOCS + OPTIONAL_DOCS) else ROOT / "memory" / name
         if not path.exists():
-            errors.append(f"[缺失] {path.relative_to(ROOT)} 不存在")
             continue
-        head = "\n".join(read(path).splitlines()[:8])
-        for field in HEADER_FIELDS:
-            if field not in head:
-                errors.append(f"[头字段] {path.relative_to(ROOT)} 前 8 行缺少「{field}」")
+        if not re.search(r"(?m)^#{2,6} ", read(path)):
+            errors.append(f"[结构] {path.relative_to(ROOT)} 没有任何 2–6 级标题（结构被掏空？）")
 
 
 def check_links(errors: list[str], warnings: list[str]) -> None:
@@ -310,7 +337,7 @@ def check_d26_rating_consistency(errors: list[str]) -> None:
 def check_navigation(errors: list[str]) -> None:
     d1 = DOCS / "D1-overview.md"
     d8 = DOCS / "D8-记忆索引.md"
-    required = [
+    all_tokens = [
         "D2-architecture.md",
         "D3-decisions.md",
         "D4-progress-log.md",
@@ -321,7 +348,14 @@ def check_navigation(errors: list[str]) -> None:
         "mcp-tool-surface.md",
         "D15-upgrade-report.md",
     ]
-    for name, text in [("D1", read(d1) if d1.exists() else ""), ("D8", read(d8) if d8.exists() else "")]:
+    # 只要求指向「本检出里存在」的文档——公开仓没有 D4–D8/D15，不应报导航缺失
+    required = [t for t in all_tokens if (DOCS / t).exists()]
+    targets: list[tuple[str, str]] = []
+    if d1.exists():
+        targets.append(("D1", read(d1)))
+    if d8.exists():  # D8 缺失（公开仓）时整项跳过，不用空文本比对
+        targets.append(("D8", read(d8)))
+    for name, text in targets:
         for token in required:
             if token not in text:
                 errors.append(f"[导航] {name} 缺少对 {token} 的指针")
@@ -462,6 +496,7 @@ def main() -> int:
     warnings: list[str] = []
 
     check_headers(errors)
+    check_structure(errors)
     check_links(errors, warnings)
     check_stale_literals(errors)
     check_task_states(errors)

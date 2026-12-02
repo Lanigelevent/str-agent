@@ -1,0 +1,1388 @@
+{
+  "toolCount": 44,
+  "tools": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_aggregate_csv"
+      },
+      "description": "�?**本地 CSV/TSV 文件**做分组聚合（自动切档：小文件�? tier-1 内存引擎，超�? 10000 行走 tier-2 列式引擎，数据不进内存）：按文本维度列对数�?�指标列分组，返回各组的值�?�样本量与占比�?�可�? engine=memory/columnar 指名档位（用于双轨对拍或强制规模路径）�??",
+      "inputSchema": {
+        "properties": {
+          "csvPath": {
+            "description": "本地 CSV/TSV 文件的绝对路径（只支�? .csv / .tsv�?",
+            "type": "string"
+          },
+          "dimension": {
+            "description": "维度列名（表头原文，如�?�地区�?�）",
+            "type": "string"
+          },
+          "engine": {
+            "description": "档位：auto（默认，按行数自动切�?/ memory（tier-1，报告路径口径）/ columnar（tier-2，需�? DuckDB 原生库）",
+            "type": "string"
+          },
+          "metric": {
+            "description": "指标列名（表头原文，如�?�销售额」）",
+            "type": "string"
+          },
+          "mode": {
+            "description": "聚合方式：sum �? avg（默�? sum�?",
+            "type": "string"
+          },
+          "topN": {
+            "description": "返回�? N 组，其余合并为�?�其�? N 项�?�（默认 8�?",
+            "type": "number"
+          }
+        },
+        "required": [
+          "csvPath",
+          "dimension",
+          "metric"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_aggregate_csv"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "stragent_ask_followup"
+      },
+      "description": "对已生成报告的数据集继续追问：回答基于同�?份数据与报告垫底，口径与报告�?致�??",
+      "inputSchema": {
+        "properties": {
+          "audience": {
+            "description": "受众画像（T-106，可选，�?300 字）：写给谁；非空时注入 persona 块校准回答的术语深度与背景交�?",
+            "type": "string"
+          },
+          "datasetId": {
+            "description": "stragent_import_table 返回�? datasetId",
+            "type": "string"
+          },
+          "question": {
+            "description": "追问内容（自然语�?�?",
+            "type": "string"
+          }
+        },
+        "required": [
+          "datasetId",
+          "question"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_ask_followup"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "stragent_define_metric"
+      },
+      "description": "保存�?条指标定义（跨数据集生效）：名称 + 表达�? + 聚合/单位/维度/粒度/自检。表达式用数据列名（可缺�? agg 自动包成 sum(...)），也可直接写聚合表达式 （如 sum(�?售额) / distinct(订单�?)）�?�同�?/别名相交但口径不同会被拒绝并说明冲突；修改已有定义请带原 id。定义保存后，报告摘要会自动引用可解析且自检通过的指标�?��??",
+      "inputSchema": {
+        "properties": {
+          "agg": {
+            "description": "裸表达式的聚合方式，缺省 sum（可用：sum、avg、min、max、count、median、p25、p75、distinct�?",
+            "type": "string"
+          },
+          "aliases": {
+            "description": "别名列表（按名查找与冲突�?测用�?",
+            "type": "array"
+          },
+          "definition": {
+            "description": "�?句话口径说明（给人看�?",
+            "type": "string"
+          },
+          "dimensions": {
+            "description": "允许的分组维度（规范名；�?=不限制）",
+            "type": "array"
+          },
+          "expression": {
+            "description": "字段表达式或完整聚合表达式（列名�?与数据一致）",
+            "type": "string"
+          },
+          "fields": {
+            "description": "规范字段�? �? 别名数组（跨数据集解析列名用；缺省按表达式里的字面列名解析）",
+            "type": "object"
+          },
+          "grain": {
+            "description": "时间粒度：total/month/quarter/year，缺�? total",
+            "type": "string"
+          },
+          "id": {
+            "description": "修改已有定义时传�? id；新建可省略",
+            "type": "string"
+          },
+          "name": {
+            "description": "指标名（如�?�净�?售额」）",
+            "type": "string"
+          },
+          "owner": {
+            "description": "负责方，缺省 user",
+            "type": "string"
+          },
+          "tests": {
+            "description": "自检列表：nonNegative / notZero / min:0 / max:100 / range:0:100",
+            "type": "array"
+          },
+          "unit": {
+            "description": "单位（元/�?/% 等），缺省空",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "expression"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_define_metric"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "stragent_elicit_input"
+      },
+      "description": "向用户提�?个结构化问题并等待回答（MCP elicitation）：适合长任务中途缺失�?�且只有用户才知道的信息（报告标题�?�指标口径�?�是否覆盖已有文件）。支持两轮（T-077）：�? followUp 时，第一�? accept 后用**同一 pending id** 续问第二轮（表单 �? 校验 �? 再问）；第一�? decline/cancel 则尊重回答�?�不再追问�?�返�? action=accept（带 content�?/decline（用户拒绝回答）/cancel（无通道或超时，�? reason）�??**拿不到回答就�? cancel 的语义继续工作，不要反复重试**�?",
+      "inputSchema": {
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "type": "object"
+            },
+            "description": "请求回答的字�? Schema：字段名 �? {type: string|number|integer|boolean, title?, description?, enum?}。缺省只问一个自由文本字�? value",
+            "type": "object"
+          },
+          "followUp": {
+            "additionalProperties": {
+              "type": "object"
+            },
+            "description": "第二轮续问（T-077）：{message, fields?, required?}，结构与第一轮相同�?�仅在第�?�? action=accept 时发出；复用同一 pending id 关联两轮�?2026-07-28 规范允许多次 elicitation/create，同 id 是本项目的续问关联语义，客户端按普�?�请求处理即可）。回执带 rounds �? firstContent�?",
+            "type": "object"
+          },
+          "message": {
+            "description": "给用户看的问题：�?句话说清要什么�?�为�?么需要（必填�?",
+            "type": "string"
+          },
+          "required": {
+            "description": "必答字段名（缺省�? fields 的全部）",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "timeoutMs": {
+            "description": "等待上限（毫秒，缺省 60000，范�? 1000..300000�?",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_elicit_input"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_evaluate_metric"
+      },
+      "description": "按指标定义对已导入的数据集求值（确定性�?�可重放）：返回数�?��?�单位�?�实际表达式、字段映射与自检结果；可按维度分组（groupBy）或按时间粒度（month/quarter/year）分时�?�定义解析不到列时直接报错并说明原因，不会用相近列顶替�??",
+      "inputSchema": {
+        "properties": {
+          "datasetId": {
+            "description": "数据集编号（缺省取会话当前数据集�?",
+            "type": "string"
+          },
+          "grain": {
+            "description": "时间粒度：total/month/quarter/year（缺省用指标定义的粒度）",
+            "type": "string"
+          },
+          "groupBy": {
+            "description": "分组维度（须在指标声明的维度内）",
+            "type": "string"
+          },
+          "metric": {
+            "description": "指标名或别名（内�?/用户定义均可�?",
+            "type": "string"
+          },
+          "topN": {
+            "description": "分组返回的明细条数，缺省 8",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "metric"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_evaluate_metric"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "stragent_export_report"
+      },
+      "description": "将报告内容导出为可分享文件：Excel�?.xlsx 多工作表�?/ Word�?.docx�?/ PDF�?.pdf�?/ PowerPoint�?.pptx�?/ 交互�? HTML 仪表�? / 离线落地页�?�Excel：首表�?�报告概要�?�，每章�?张工作表；Word/PDF/PPT：标�? + 章节 + 段落 + �? Markdown 表格（PPT 为原生表格），可渲染的图�?**内嵌为图�?**。HTML：单文件离线可读（无 CDN），图表内联 SVG + 内嵌交互（悬�? tooltip、点图例�?合系列）；landing：报告的对外门面（hero + 分章 + 图表，离线单文件）�?�用途：将分析报告导出为可分享的文件。输出：excel/docx/pdf/pptx 返回文件路径，html/landing 返回完整 HTML 文本。参数：format（excel/docx/pdf/pptx/landing/html）�?�title（报告标题）、sections（章节数组）�?",
+      "inputSchema": {
+        "properties": {
+          "format": {
+            "description": "导出格式：excel/.xlsx、docx/.docx（Word）�?�pdf/.pdf、pptx/.pptx（PowerPoint）�?�landing（离线落地页）�?�html（交互式单文件仪表盘），缺省 html",
+            "enum": [
+              "excel",
+              "docx",
+              "pdf",
+              "pptx",
+              "landing",
+              "html"
+            ],
+            "type": "string"
+          },
+          "sections": {
+            "description": "章节数组，每个章节含 title（标题）、content（Markdown 内容）�?�chartOptions（可选，ECharts JSON option 数组；HTML 中静态渲染为内联 SVG�?",
+            "items": {
+              "properties": {
+                "chartOptions": {
+                  "description": "ECharts JSON option 数组（HTML 中渲染为交互�? SVG；docx/pdf/pptx 中可渲染的图表内嵌为图片，其余如实注明未嵌入�?",
+                  "type": "array"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "subtitle": {
+            "description": "副标题（�? landing 格式用；通常是数据集名或口径说明�?",
+            "type": "string"
+          },
+          "title": {
+            "description": "报告标题",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_export_report"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_forecast"
+      },
+      "description": "对已导入的数据集做时序预测：自动在指数平�? / 线�?�趋�? / 季节性（Holt-Winters 加法�?/ ARIMA(p,d,q) �?小档之间选择，样本内 SSE 同口径比较（ES 族内部取 SSE �?小；ARIMA 须过统一 BIC 门且数据�? >=30 才参选�?��?�小样本�? ARIMA 过拟合，显式预期�? Arima.kt 边界），生成指定期数的预测�?�与 95% 置信区间。需要至�? 3 个数据点；纯确定性，可重放复核�?�预测是基于历史趋势的外推，不包含未来事件信息�??",
+      "inputSchema": {
+        "properties": {
+          "datasetId": {
+            "description": "数据集编号（缺省取会话当前数据集�?",
+            "type": "string"
+          },
+          "dateColumn": {
+            "description": "日期列名（缺省自动探测；提供则按日期排序后预测）",
+            "type": "string"
+          },
+          "horizon": {
+            "description": "预测期数�?1-24，缺�? 3�?",
+            "type": "integer"
+          },
+          "seasonPeriod": {
+            "description": "季节周期长度（如月度=12，季�?=4；缺�? 12。数据不�? 2 个周期时自动回落非季节�?�方法）",
+            "type": "integer"
+          },
+          "valueColumn": {
+            "description": "要预测的数�?�列名（缺省取第�?个数值列�?",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "stragent_forecast"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "stragent_generate_report"
+      },
+      "description": "基于已导入的数据集生成可信中文分析报告：章节化结�? + 每个数字可回溯到原始行�?�先�? stragent_import_table 导入表格并取�? datasetId，再调用本工具�??",
+      "inputSchema": {
+        "properties": {
+          "audience": {
+            "description": "受众画像（T-105，可选，�?300 字）：写给谁（如「施工方项目经理，非监测专业」），术语深度按此校�?",
+            "type": "string"
+          },
+          "datasetId": {
+            "description": "stragent_import_table 返回�? datasetId",
+            "type": "string"
+          },
+          "depth": {
+            "description": "详细程度覆盖（T-105，可选）：brief（篇幅减半）/standard（默认）/deep（篇�? 1.75 倍且分章更细）；仅篇幅轴，与报告类型正交",
+            "type": "string"
+          },
+          "industry": {
+            "description": "行业框架覆盖（T-105，可选）：general/finance/banking/securities/ecommerce/civil �? 47 �? id；缺省用偏好设置",
+            "type": "string"
+          },
+          "language": {
+            "description": "报告输出语言档位（T-173，可选）：zh（缺省，中文�?/ en（英文）。切换语�?时写作纪律�?�结构规范与写作审计的词表同步切换；数据里的列名与专有名词保留原样�??",
+            "type": "string"
+          },
+          "profile": {
+            "description": "预设 bundle（T-106，可选）：内�? JSON 对象�?次给出多参（�? {\"depth\":\"deep\",\"audience\":\"施工方项目经理\",\"requirements\":\"只写风险\"}）；显式参数优先�? bundle 值；bundle 值同样过校验",
+            "type": "string"
+          },
+          "reportType": {
+            "description": "报告类型覆盖（T-105，可选）：standard/executive/bulletin/deepdive/compare/anomaly/trend/quality；缺省用偏好设置",
+            "type": "string"
+          },
+          "requirements": {
+            "description": "附加输出要求（T-105，可选，�?2000 字）：�?�结口径等自由要求（如�?�只写风险与遗留事项」）；优先级高于类型/行业/文风，但不得突破零编造与数字白名单硬约束",
+            "type": "string"
+          },
+          "style": {
+            "description": "文风覆盖（T-105，可选）：professional/concise/indepth/executive/friendly/teaching/detective/news；缺省用偏好设置",
+            "type": "string"
+          },
+          "useWeb": {
+            "description": "是否联网�?索（默认 false；联网会增加耗时与不确定性）",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "datasetId"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_generate_report"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_get_column_profile"
+      },
+      "description": "返回数据集某列或全部列的统计画像。写结论前需要知道某列的均�?��?�样本量、最值或取�?�分布时用�?�参�? datasetId 表示数据集编号（stragent_import_table 返回），必填；参�? column 表示列名，缺省时返回全部列的概要（最�? 50 列，超出时必须�?�列查询）�?�指定列时返回完整画像：数�?�列�? {count, missing, min, max, sum, mean, median, p25, p75}，count 是实际参与统计的样本数�?�missing 含空值与无法解析的脏值（口径已注明）；文本列�? {count, missing, distinct, topValues �? 5 高频值}。未指定列时返回 {total, returned, items:[{name, type, count, missing, distinct?}]}�?",
+      "inputSchema": {
+        "properties": {
+          "column": {
+            "description": "作用: 要画像的列名（须与表头一致）。缺省处�?: 未传时返回全部列概要。例�?: �?售额",
+            "type": "string"
+          },
+          "datasetId": {
+            "description": "作用: 数据集编号�?�缺省处�?: 必填，无默认值�?�例�?: ds_1a2b3c4d5e6f",
+            "type": "string"
+          }
+        },
+        "required": [
+          "datasetId"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_get_column_profile"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_get_group_aggregate"
+      },
+      "description": "按一个文本维度列对一个数值指标列做分组聚合（求和或平均），返回各组的值�?�样本量与占比�?�需要回答�?�哪个门�? / 哪个�? / 哪个品类加起来最多�?�这类分组问题时用�?�参�? datasetId 必填；参�? dimension 表示分组维度列名（须为文本列），必填；参�? metric 表示聚合指标列名（须为数值列），必填；参�? mode 表示聚合方式 sum �? avg，缺省为 sum；参�? limit 表示返回组数上限，缺�? 8、上�? 50，超出的组折成�?�其�? N 项�?�一条�?�返�? {total, returned, denominator, items:[{label, value, count, share}]}：total 为真实组数（不计折叠），count 为该组参与统计的行数，share 的分母在 denominator 字段写明—�?�sum 且全体非负时分母为该指标全体合计，avg 模式或存在负值时 share �? null（占合计无意义，不给错的数）�?",
+      "inputSchema": {
+        "properties": {
+          "datasetId": {
+            "description": "作用: 数据集编号�?�缺省处�?: 必填，无默认值�?�例�?: ds_1a2b3c4d5e6f",
+            "type": "string"
+          },
+          "dimension": {
+            "description": "作用: 分组维度列名（文本列）�?�缺省处�?: 必填，无默认值�?�例�?: 门店",
+            "type": "string"
+          },
+          "limit": {
+            "description": "作用: 返回组数上限，超出折叠为「其�? N 项�?��?�缺省处�?: 未传�? 8，上�? 50。例�?: 10",
+            "type": "number"
+          },
+          "metric": {
+            "description": "作用: 聚合指标列名（数值列）�?�缺省处�?: 必填，无默认值�?�例�?: �?售额",
+            "type": "string"
+          },
+          "mode": {
+            "description": "作用: 聚合方式。缺省处�?: 未传�? sum�?",
+            "enum": [
+              "sum",
+              "avg"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "datasetId",
+          "dimension",
+          "metric"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_get_group_aggregate"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_hypothesis_test"
+      },
+      "description": "对已导入的数据集做假设检验�?�支持两种检验：t-test（独立样�? t �?验，比较两组数�?�列的均值差异）�? chi-square（卡方独立�?�检验，�?验两个分类列的关联�?�）。返回统计量、p 值与结论解读。纯确定性，可重放复核�??",
+      "inputSchema": {
+        "properties": {
+          "columnColumn": {
+            "description": "chi-square 的列维度列名（文本列）；t-test 不需�?",
+            "type": "string"
+          },
+          "datasetId": {
+            "description": "数据集编号（缺省取会话当前数据集�?",
+            "type": "string"
+          },
+          "groupA": {
+            "description": "t-test 比较的分�? A 值（缺省取第�?个分组�?�）",
+            "type": "string"
+          },
+          "groupB": {
+            "description": "t-test 比较的分�? B 值（缺省取第二个分组值）",
+            "type": "string"
+          },
+          "groupColumn": {
+            "description": "t-test 的分组列名（文本列）；chi-square 的行维度列名",
+            "type": "string"
+          },
+          "testType": {
+            "description": "�?验类型：t-test（独立样�? t �?验）/ chi-square（卡方独立�?�检验），必�?",
+            "type": "string"
+          },
+          "valueColumn": {
+            "description": "t-test 的数值列名（数�?�列）；chi-square 不需�?",
+            "type": "string"
+          }
+        },
+        "required": [
+          "testType"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_hypothesis_test"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "stragent_import_file"
+      },
+      "description": "导入 csv / tsv / txt / jsonl / ndjson / parquet / xlsx / xls / ods / fods / docx 文件为数据集，也支持对象存储只读地址（s3://bucket/key、gs://bucket/key、https://…，先下载到本机再导入）。自动解析表格并完成统计分析，返回数据集编号与列清单。与 stragent_import_table 同一通道—�?�同�?内容重复导入返回同一 datasetId。大表（超过 1 万行）自动做**确定性系统抽�?**并回报文件指纹与行号映射，数字只代表样本口径。文本源会回报探测到的编码与依据；JSONL 回报全量字段并集与坏行行号；Parquet 回报文件自带 schema。支持多工作表（xlsx/ods 取第�?个表）�?�docx 取最大表格�??",
+      "inputSchema": {
+        "properties": {
+          "filePath": {
+            "description": "文件路径�?.csv / .tsv / .txt / .jsonl / .ndjson / .parquet / .xlsx / .xls / .ods / .fods / .docx）或对象存储地址（s3:// / gs:// / https://），必填",
+            "type": "string"
+          },
+          "name": {
+            "description": "数据集名称（缺省为文件名�?",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filePath"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_import_file"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "stragent_import_pdf"
+      },
+      "description": "导入 PDF 文件为数据集。从 PDF 中提取文本行，按 Tab 或连续空格分割为表格。�?�合结构化文�? PDF（如报表导出）�?�扫描件在宿主开�? OCR（STRAGENT_OCR=1）时逐页视觉转写；不支持加密 PDF。返回数据集编号与列清单�?",
+      "inputSchema": {
+        "properties": {
+          "filePath": {
+            "description": "PDF 文件路径，必�?",
+            "type": "string"
+          },
+          "name": {
+            "description": "数据集名称（缺省为文件名�?",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filePath"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_import_pdf"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "stragent_import_table"
+      },
+      "description": "导入�?段分隔文本表格（CSV/TSV，自动探测分隔符，支持引号转义）并在本机完成统计分析，返回数据集编号与列清单。需要把�?份表格交给Str Agent做后续分析（列画�? stragent_get_column_profile、分组聚�? stragent_get_group_aggregate、行级溯�? stragent_list_rows）时用�?�参�? csv 表示表格文本内容（第�?行为表头），必填，最�? 10000 行；参数 name 表示数据集名称，缺省为�?�未命名数据」�?�同�?内容重复导入返回同一 datasetId（幂等，不产生重复数据集）�?�返�? {datasetId, name, rows, columns, columnList, truncated, validRows, density}：rows 为数据行数，columnList 为列名与推断类型（number/text），truncated 表示超出 10000 行被截断，validRows �? density 是全量口径的有效行数与单元格密度�?",
+      "inputSchema": {
+        "properties": {
+          "csv": {
+            "description": "作用: 表格文本，第�?行为表头。缺省处�?: 必填，无默认值�?�例�?: \"门店,�?售额\\n东店,1200\"",
+            "type": "string"
+          },
+          "name": {
+            "description": "作用: 数据集名称�?�缺省处�?: 未传按�?�未命名数据」�?�例�?: 10月销售明�?",
+            "type": "string"
+          }
+        },
+        "required": [
+          "csv"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_import_table"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "stragent_import_text"
+      },
+      "description": "导入正文类内容（txt / md / docx / pdf）为文本数据集�?��?�表�?+正文以任意比例共存�?�docx 按文档顺序全量抽取段落与全部表格，行数最多的表可统计，其余表�? text 层投影；pdf 优先取文本层；扫描件在宿主开�? OCR（STRAGENT_OCR=1）时逐页视觉转写。返回材料概况（segments/chars/projections/ocr/表格部分行列）；纯文本数据集请用 stragent_summarize_text 总结（表格分析工具不可用）�??",
+      "inputSchema": {
+        "properties": {
+          "filePath": {
+            "description": "文件路径�?.txt / .md / .docx / .pdf；也支持 s3:// / gs:// / https:// 地址",
+            "type": "string"
+          },
+          "name": {
+            "description": "数据集名称（缺省为文件名�?",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filePath"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_import_text"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_list_metrics"
+      },
+      "description": "查询指标定义（内�? 10 个销�?/财务指标 + 用户自定义）：名称�?�别名�?�表达式、单位�?�维度�?�粒度�?�自�?与版本�?�传 datasetId 时额外标注每个定义在该数据上的解析结果（字段落到哪一�? / 为什么解析不了）�?**定义不是数据**：要数字请用 stragent_evaluate_metric�?",
+      "inputSchema": {
+        "properties": {
+          "datasetId": {
+            "description": "可�?�：按这份数据标注可解析性（缺省不标注）",
+            "type": "string"
+          },
+          "name": {
+            "description": "按指标名/别名过滤（缺省全部）",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "stragent_list_metrics"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_list_profiles"
+      },
+      "description": "列出已保存的命名输出预设（T-108，只读）：返回每个预设的 name �? bundle，可�? name 传给 stragent_generate_report �? profile 参数�?",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "stragent_list_profiles"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_list_rows"
+      },
+      "description": "分页返回数据集的原始数据行，用于核对统计结论或引用具体记录�?�需要�?�某个结论对应哪条原始数据�?�时用：极�?��?�分组差异等分析结果都可以用本能力回查到行�?�参�? datasetId 必填；参�? offset 表示起始偏移，缺省为 0；参�? limit 表示单页行数，缺�? 10、上�? 50（大结果必须分页，不允许�?次全量枚举）。返�? {total, returned, offset, items:[{row, cells}]}：row 为数据行号（�? 1 起，不含表头行），cells 为该行各列的原始文本值（列顺序与导入�? columnList �?致）�?**大文件抽样数据集**（stragent_import_file 导入）额外返回：items[].sourceRow 为源文件数据行号（回链依据）、sampling 块（步长 / 源文件行�? / 文件指纹）与 rowNumberNote 口径说明—�?�报告里的�?�第 N 行�?�须�? sourceRow 回到源文件核对�??",
+      "inputSchema": {
+        "properties": {
+          "datasetId": {
+            "description": "作用: 数据集编号�?�缺省处�?: 必填，无默认值�?�例�?: ds_1a2b3c4d5e6f",
+            "type": "string"
+          },
+          "limit": {
+            "description": "作用: 单页行数。缺省处�?: 未传�? 10，上�? 50。例�?: 20",
+            "type": "number"
+          },
+          "offset": {
+            "description": "作用: 起始偏移。缺省处�?: 未传�? 0。例�?: 50",
+            "type": "number"
+          }
+        },
+        "required": [
+          "datasetId"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_list_rows"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_list_semantic_terms"
+      },
+      "description": "查询已定义的指标口径与业务约束（跨数据集沉淀，不随数据更换�?�丢失）。用户在追问里说「销售额指的是不含�??货的�?�?售�?�时自动抽取入库；到另一份数据上有一列也叫�?�销售额」时，这条定义仍适用�?**语义不是数据**—�?�定义里的数字与名称不可直接引用�?",
+      "inputSchema": {
+        "properties": {
+          "name": {
+            "description": "按术语名过滤（精确匹配，缺省全部�?",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "stragent_list_semantic_terms"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_profile_csv"
+      },
+      "description": "�?**本地 CSV/TSV 文件**做列画像（按规模自动切档：小文件 tier-1 内存引擎，超�? 10000 �? tier-2 列式引擎，数据不进内存）：数值列�? count/missing/min/max/sum/mean/median/p25/p75，文本列�? count/missing/distinct/topValues。不指定 column 时画像全部列；可�? engine=memory/columnar 指名档位�?",
+      "inputSchema": {
+        "properties": {
+          "column": {
+            "description": "列名（表头原文）；省略则画像全部�?",
+            "type": "string"
+          },
+          "csvPath": {
+            "description": "本地 CSV/TSV 文件的绝对路径（只支�? .csv / .tsv�?",
+            "type": "string"
+          },
+          "engine": {
+            "description": "档位：auto（默认，按行数自动切�?/ memory（tier-1，报告路径口径）/ columnar（tier-2，需�? DuckDB 原生库）",
+            "type": "string"
+          }
+        },
+        "required": [
+          "csvPath"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_profile_csv"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_provenance"
+      },
+      "description": "取回本次分析�?**溯源清单**并当场重放复核：用了哪份数据（datasetHash）�?�调了哪些工具与参数（steps）�?�重放一遍结果是否一致（replay）�?�用于回答�?�这个结论的数据与过程可不可复核」�??",
+      "inputSchema": {
+        "properties": {
+          "datasetId": {
+            "description": "数据集编号（缺省取会话当前数据集�?",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "stragent_provenance"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_read_segments"
+      },
+      "description": "按段号区间读取文�?/混合数据集的正文原文（stragent_import_text 导入的材料）。两个用途：①下�? summarize_text/generate_report 回执中的「段 N」锚点查看原文；②核对回执中的引用（quote）是否被原文支撑。段号即分页游标，返�? nextFrom 供续读�?�纯表格数据集报错（请用表格工具）�??",
+      "inputSchema": {
+        "properties": {
+          "datasetId": {
+            "description": "显式数据�? id（缺省为会话当前数据集）",
+            "type": "string"
+          },
+          "from": {
+            "description": "起始段号�?1 起始，含）；缺省�? 1",
+            "type": "integer"
+          },
+          "to": {
+            "description": "结束段号（含）；缺省 = from + 页大�? - 1",
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "stragent_read_segments"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_recall_memory"
+      },
+      "description": "查询这份数据在此前会话里留下的产出记录（报告要点与追问问答）。记忆按数据集内容指纹存取：数据改过就召不回，同内容跨进程可复现�?**记忆不是数据**—�?�里面的数字是上�?轮的复述，要用的话得在本次数据上重算�?",
+      "inputSchema": {
+        "properties": {
+          "datasetId": {
+            "description": "缺省用会话当前数据集（最近一次导入）；显式传则指�?",
+            "type": "string"
+          },
+          "kind": {
+            "description": "只看某类：report / followup，缺省全�?",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "stragent_recall_memory"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_regression"
+      },
+      "description": "对已导入的数据集做一元线性回归（�?小二乘法）：y = intercept + slope * x。返回斜率�?�截距�?�R²、标准误差�?�t 统计量�?�p 值与拟合预测值�?�需要至�? 3 个有效数据点。纯确定性，可重放复核�??",
+      "inputSchema": {
+        "properties": {
+          "datasetId": {
+            "description": "数据集编号（缺省取会话当前数据集�?",
+            "type": "string"
+          },
+          "xColumn": {
+            "description": "自变量列名（数�?�列），必填",
+            "type": "string"
+          },
+          "yColumn": {
+            "description": "因变量列名（数�?�列），必填",
+            "type": "string"
+          }
+        },
+        "required": [
+          "xColumn",
+          "yColumn"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_regression"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_render_chart"
+      },
+      "description": "对已导入的数据集生成 SVG 图表�? ECharts JSON option（双轨输出：SVG 静�?�图可直接嵌�? Markdown，ECharts JSON option 供浏览器交互式渲染�?��?�悬�?/缩放/动画）�?�支持柱状图（bar）�?�折线图（line）�?�饼图（pie）�?�散点图（scatter）�?�热力图（heatmap）�?�直方图（histogram）�?�箱线图（boxplot）�?�雷达图（radar）�?�纯确定性，可重放复核�?��?�同�?数据+参数产出同一 SVG �? option�?",
+      "inputSchema": {
+        "properties": {
+          "categoryColumn": {
+            "description": "分类列名（柱状图/折线�?/饼图�? X 轴或分组维度；散点图忽略�?",
+            "type": "string"
+          },
+          "chartType": {
+            "description": "图表类型：bar（柱状图�?/ line（折线图�?/ pie（饼图）/ scatter（散点图�?/ heatmap（热力图�?/ histogram（直方图�?/ boxplot（箱线图�?/ radar（雷达图），缺省 bar。SVG 静�?�图 + ECharts JSON option 双轨输出",
+            "enum": [
+              "bar",
+              "line",
+              "pie",
+              "scatter",
+              "heatmap",
+              "histogram",
+              "boxplot",
+              "radar"
+            ],
+            "type": "string"
+          },
+          "datasetId": {
+            "description": "数据集编号（缺省取会话当前数据集�?",
+            "type": "string"
+          },
+          "mode": {
+            "description": "聚合方式：sum �? avg（柱状图/折线�?/饼图分组时使用），缺�? sum",
+            "type": "string"
+          },
+          "title": {
+            "description": "图表标题（缺省用列名自动生成�?",
+            "type": "string"
+          },
+          "topN": {
+            "description": "柱状�?/折线�?/饼图显示的最大分类数（超出折叠为「其他�?�），缺�? 10",
+            "type": "integer"
+          },
+          "valueColumn": {
+            "description": "数�?�列名（柱状�?/折线�?/饼图�? Y 值；散点图的 Y 轴）",
+            "type": "string"
+          },
+          "xColumn": {
+            "description": "散点�? X 轴列名（仅散点图�?",
+            "type": "string"
+          }
+        },
+        "required": [
+          "valueColumn"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_render_chart"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "stragent_save_profile"
+      },
+      "description": "保存命名输出预设（T-107）：bundle 校验通过后落库，此后 stragent_generate_report �? profile 参数传名即可�?",
+      "inputSchema": {
+        "properties": {
+          "bundle": {
+            "description": "预设 JSON：{\"reportType\":..,\"style\":..,\"industry\":..,\"depth\":..,\"audience\":..,\"requirements\":..}（键均可选，值过校验�?",
+            "type": "string"
+          },
+          "name": {
+            "description": "预设名（字母/数字/下划�?/连字�?/中文，≤64 字符�?",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "bundle"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_save_profile"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_anomalies"
+      },
+      "description": "六类时序/结构异常扫描（时序突�?/结构突变/时间缺口/主键重复/负�??/序列塌陷），返回发现清单（severity/kind/贡献�?/证据行号）与覆盖情况。（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "stragent_session_anomalies"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_attribution_chain"
+      },
+      "description": "某期的时序突变归因链：哪个维度�?�贡献最�? �? 组内哪个子维�? �? 量价分解（Δ合�? = Δ笔数×笔均�? + 笔数后×Δ笔均，无残差）与结论�?�period 形如 2017-09。（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {
+          "period": {
+            "description": "period 参数",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_session_attribution_chain"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_audit_report"
+      },
+      "description": "报告草稿自检（写�? finish 前必调）：�?�个数溯源校验�?�返回未溯源数字清单、算式错误与关系错误—�?�把 high 问题修掉或删掉对应结论再 finish。（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {
+          "report": {
+            "description": "�?终报告正�?",
+            "type": "string"
+          }
+        },
+        "required": [
+          "report"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_session_audit_report"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_column_profile"
+      },
+      "description": "单列统计画像：数值列�? {count, missing, min, max, sum, mean, median, p25, p75}（count 是实际参与统计的样本数，missing 含空值与脏�?�）；文本列�? {count, missing, distinct, topValues}。（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {
+          "column": {
+            "description": "列名（表头原文）",
+            "type": "string"
+          }
+        },
+        "required": [
+          "column"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_session_column_profile"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_correlations"
+      },
+      "description": "数�?�列两两皮尔逊相关（|r| 降序）：r、样本量 n、强度分档�?�相关不等于因果。（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "stragent_session_correlations"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_cross_tab"
+      },
+      "description": "维度交叉：主维度 × 自动挑的第二维度，各格的合计/笔数/行均（行�?=合计÷笔数，配产出率判定），并给出「行数最多与行均�?高是否同�?格�?�的结论。（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {
+          "dimension": {
+            "description": "分组维度列名",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dimension"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_session_cross_tab"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_drill_down"
+      },
+      "description": "分类下钻：某维度值的合计/笔数/单均（与全体单均对照）�?�组内第二维度分布（占比分母=该组合计）�?�前 20 行明细（带原始行号）。（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {
+          "dimension": {
+            "description": "分组维度列名",
+            "type": "string"
+          },
+          "group": {
+            "description": "group 参数",
+            "type": "string"
+          },
+          "metric": {
+            "description": "指标列名（数值列�?",
+            "type": "string"
+          },
+          "mode": {
+            "description": "聚合或排序模�?",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dimension",
+          "metric",
+          "group"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_session_drill_down"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_extremes"
+      },
+      "description": "关键数�?�列的最值定位：�?�?/�?小�?�落在哪个组、哪�?期�?�第几行（最�? 3 列）。（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "stragent_session_extremes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_group_aggregate"
+      },
+      "description": "按文本维度列对数值指标列分组聚合（sum �? avg），返回各组的�?��?�样本量与占比（share 分母�? denominator 写明；avg 或存在负值时 share �? null）�?�超�? limit 的组折成「其�? N 项�?��?�（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {
+          "dimension": {
+            "description": "分组维度列名",
+            "type": "string"
+          },
+          "limit": {
+            "description": "limit 参数",
+            "type": "number"
+          },
+          "metric": {
+            "description": "指标列名（数值列�?",
+            "type": "string"
+          },
+          "mode": {
+            "description": "聚合或排序模�?",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dimension",
+          "metric"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_session_group_aggregate"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_group_trend"
+      },
+      "description": "分组走势：滚�? 12 期基线，连续 �?3 期低于基�? 30% 才报「走弱�?�（只报低于侧，防恢复期误报）�?�（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {
+          "dimension": {
+            "description": "分组维度列名",
+            "type": "string"
+          },
+          "metric": {
+            "description": "指标列名（数值列�?",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dimension",
+          "metric"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_session_group_trend"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_group_yoy"
+      },
+      "description": "分组同比：整体与各组的同比并排，标记拖累组（落后整体 �?5pp）与样本不足组（<3 行）。（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {
+          "dimension": {
+            "description": "分组维度列名",
+            "type": "string"
+          },
+          "metric": {
+            "description": "指标列名（数值列�?",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dimension",
+          "metric"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_session_group_yoy"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_outliers"
+      },
+      "description": "IQR 异常值检测（1.5×IQR）：指定数�?�列返回该列的异常行（行�?+�?+偏离 IQR 倍数+正常区间），不传 column 返回全部数�?�列的概要�?�（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {
+          "column": {
+            "description": "列名（表头原文）",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "stragent_session_outliers"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_overview"
+      },
+      "description": "返回数据概况：行数�?�全部列名与推断类型、有效行数与单元格密度�?�开始分析前先调�?次�?�（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "stragent_session_overview"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_quality"
+      },
+      "description": "数据质量：空值率、重复行、每列缺失数、一致�?�形态�?�常数列—�?�影响结论可信度的部分�?�（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "stragent_session_quality"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_report_context"
+      },
+      "description": "取数据摘要（brief）的指定段落：按关键词筛选（如�?�分组�?��?�月度�?��?�异常�?�），返回命中的段落文本—�?�按�?取上下文，不整段塞入。（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {
+          "query": {
+            "description": "查询内容",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "stragent_session_report_context"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_session_series"
+      },
+      "description": "两列构建序列（x 列顺序即数据行序，y 为数值列），�?�? 120 点�?��?�用于看趋势与峰谷�?�（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请�? stragent_summarize_text�?",
+      "inputSchema": {
+        "properties": {
+          "x": {
+            "description": "x 参数",
+            "type": "string"
+          },
+          "y": {
+            "description": "y 参数",
+            "type": "string"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_session_series"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "stragent_summarize_text"
+      },
+      "description": "总结文本/混合数据集的正文材料（stragent_import_text 导入�? txt/md/docx/pdf）�?�三层路由自动（stuff/map-reduce/层级）：stuff �?30K 字直通，否则逐块要点再归并，块数 > 40 先节后�?��?�quote-first：要点必�? �?50 字原文短引用与段锚（�? N）；数字白名单只来自要点，归并不允许清单外数字�?�返�? summary 正文 + points（要�?/短引�?/段锚�?+ numbersWithAnchors + failedChunks + route/chunkCount/durationMs/totalTokens。混合数据集只�?�结正文；纯表格数据集报中文错误�?",
+      "inputSchema": {
+        "properties": {
+          "audience": {
+            "description": "受众画像（T-105，可选，�?300 字）：写给谁（如「施工方项目经理，非监测专业」）；非空时注入 persona 块并参与要点相关度重�?",
+            "type": "string"
+          },
+          "datasetId": {
+            "description": "显式数据�? id（缺省为会话当前数据集：具名会话严格隔离，default 会话回�??全局�?近导入）",
+            "type": "string"
+          },
+          "depth": {
+            "description": "详细程度（T-106，可选）：brief（缺�? 400 字）/standard�?800�?/deep�?1500）；显式 maxWords 优先�? depth 缺省",
+            "type": "string"
+          },
+          "focus": {
+            "description": "分析视角（可选，如�?�关注成本结构与风险」）；非空时�? BM25 相关度重排要点（lost-in-the-middle 缓解：最相关置首、次相关置尾�?",
+            "type": "string"
+          },
+          "maxPoints": {
+            "description": "回执携带的要点条数上限（verbosity，默�? 40；小上下文模型保持默认即可，长上下文模型可传 9999 取全量要点）",
+            "type": "integer"
+          },
+          "maxWords": {
+            "description": "目标篇幅字数上限（默�? 800�?100�?2000�?",
+            "type": "integer"
+          },
+          "requirements": {
+            "description": "附加输出要求（T-105，可选，�?2000 字）：�?�结口径等自由要求（如�?�只保留风险相关要点」）；与 focus 正交（focus=看什么，本参=怎么写）",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "stragent_summarize_text"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "stragent_whatif"
+      },
+      "description": "对已导入的数据集做场景模拟（what-if）：对指定列施加变换（乘/�?/设�?�），重算关键统计量，输出变换前后的对比与变化幅度�?�支持按分组列拆分对比�?�纯确定性，可重放复核�?�变换后的数据不落盘—�?�只是推算�??",
+      "inputSchema": {
+        "properties": {
+          "column": {
+            "description": "要变换的数�?�列名（缺省取第�?个数值列�?",
+            "type": "string"
+          },
+          "datasetId": {
+            "description": "数据集编号（缺省取会话当前数据集�?",
+            "type": "string"
+          },
+          "factor": {
+            "description": "变换因子：multiply=乘数�?1.1=�?10%）�?�add=加数、set=设�??",
+            "type": "number"
+          },
+          "groupBy": {
+            "description": "分组列名（缺�?=全局统计，不分组�?",
+            "type": "string"
+          },
+          "operation": {
+            "description": "变换操作：multiply（乘�?/ add（加�?/ set（设为），缺�? multiply",
+            "type": "string"
+          }
+        },
+        "required": [
+          "factor"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_whatif"
+    }
+  ]
+}

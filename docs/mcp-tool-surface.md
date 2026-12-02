@@ -1,6 +1,6 @@
 # MCP 工具面规范
 
-> 快照日期：2026-11-21　|　默认形态工具总数：**44**（运行时实测；T-155/T-190 按部署形态裁剪——
+> 快照日期：2026-12-02　|　默认形态工具总数：**44**（运行时实测；T-155/T-190 按部署形态裁剪——
 > ①沙箱未开时受控计算两档 `stragent_compute` / `stragent_compute_python` 不下发；②**视觉未就绪（未配视觉 Key）时 `stragent_analyze_image` 不下发**（2026-11-13 起生效）；③**db 未授权（未设 `STRAGENT_DB_TOOLS=1` 且 prefs 未开 `tools.db.enabled=true`）时 db_* 6 条不下发**（T-190，2026-11-21 起生效）。
 > 形态矩阵：默认 44 / 沙箱开启 46 / 视觉就绪 45 / 双就绪 47 / db 授权 50 / 三就绪 53（= 注册面全量）。
 > 数据来源：`gradlew :host:run --args="--list-tools"`（走与 MCP 客户端相同的 `tools/list` 分发路径）

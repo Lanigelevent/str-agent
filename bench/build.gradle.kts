@@ -41,7 +41,7 @@ tasks.register("externalBench", JavaExec::class) {
 //       gradle --offline :bench:benchmark -Pbench.updateBaseline   （通过后覆盖性能基线）
 tasks.register("benchmark", JavaExec::class) {
     group = "verification"
-    description = "运行 str-agent 评测基座，输出量化评分卡（8 套件）"
+    description = "运行 str-agent 评测基座，输出量化评分卡（13 套件）"
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("com.stragent.bench.BenchMainKt")
     val out = layout.buildDirectory.dir("reports").get().asFile

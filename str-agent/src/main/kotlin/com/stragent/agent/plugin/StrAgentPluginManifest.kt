@@ -29,7 +29,7 @@ data class StrAgentPluginManifest(
     val id: String = "str-agent",
     val name: String = "Str Agent",
     val kind: String = "agent-engine",
-    val version: String = "1.0.0",
+    val version: String = "1.1.0",
     val schemaVersion: Int = 2,
     val description: String = "数据分析 Agent 引擎：报告/追问/审查/编辑部多 Agent，自带 STEPX 能力桥与 localhost:7787 MCP 服务（任何 MCP 宿主即插即用）。",
     // —— the reference harness 对齐字段（事实来源）——
