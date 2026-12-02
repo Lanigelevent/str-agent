@@ -4,6 +4,12 @@ on:
     branches: [main, master]
   pull_request:
 
+# 同一 ref 上重复 push 时取消旧 run，避免并发踩踏与机时浪费
+# （GitHub Docs workflow syntax: queue:max 不可与 cancel-in-progress 同用）
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
