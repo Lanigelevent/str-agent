@@ -124,7 +124,17 @@ fun main(args: Array<String>) {
         "list-tools" -> {
             // 工具面以**运行时注册表**为准：走与 MCP 客户端完全相同的 tools/list 分发路径，
             // 避免静态快照与真实能力面漂移（曾有 mcp-tools.json 列出未注册的 web_search）。
-            printUtf8(bootstrap.mcpBridge.dispatch("tools/list", kotlinx.serialization.json.JsonObject(emptyMap())).toString())
+            val payload = bootstrap.mcpBridge.dispatch("tools/list", kotlinx.serialization.json.JsonObject(emptyMap())).toString()
+            val target = cli.target
+            if (target != null) {
+                // 机器可读输出的**文件通道**：绕开控制台/管道编码。
+                // printUtf8 只解决「直写 stdout」；经 Gradle JavaExec 转发时，子进程 stdout
+                // 会被按平台默认码重编码（Windows GBK 破坏 UTF-8，2026-12-02 快照门禁实证：
+                // 同一条命令 shell 重定向的字节非合法 UTF-8）。落文件则由本进程按 UTF-8 直写。
+                java.io.File(target).apply { parentFile?.mkdirs() }.writeBytes(payload.toByteArray(Charsets.UTF_8))
+            } else {
+                printUtf8(payload)
+            }
             return
         }
 

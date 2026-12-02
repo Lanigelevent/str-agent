@@ -30,16 +30,30 @@ def gradlew_cmd() -> list[str]:
     return ["gradlew.bat"] if os.name == "nt" else ["./gradlew"]
 
 
+OUT_REL = "build/list-tools.json"
+# JavaExec 的工作目录是模块目录（实测落 host/build/），根目录作兜底——两处都查
+OUT_CANDIDATES = [ROOT / "host" / "build" / "list-tools.json", ROOT / OUT_REL]
+
+
 def collect() -> dict:
-    out = subprocess.run(
-        gradlew_cmd() + ["-q", ":host:run", "--args=--list-tools"],
+    """通过**文件通道**取 tools/list，不经 stdout。
+
+    stdout 经 Gradle JavaExec 转发时会按平台默认码重编码子进程输出——Windows（GBK）
+    会把中文描述毁成 U+FFFD，同一份快照在 ubuntu CI 上全条不一致（2026-12-02 实证）。
+    host 的 `--list-tools <path>` 由本进程按 UTF-8 直写文件，跨平台字节一致。
+    """
+    for p in OUT_CANDIDATES:
+        if p.exists():
+            p.unlink()
+    r = subprocess.run(
+        gradlew_cmd() + ["-q", ":host:run", "--args=list-tools " + OUT_REL],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
-    text = out.stdout
-    start = text.find("{")
-    if start < 0:
-        raise SystemExit("未拿到 JSON 输出：\n" + (text + out.stderr)[-2000:])
-    data = json.loads(text[start:])
+    found = next((p for p in OUT_CANDIDATES if p.is_file()), None)
+    if found is None:
+        raise SystemExit("list-tools 未生成文件（rc=%d）：\n%s"
+                         % (r.returncode, (r.stdout + r.stderr)[-2000:]))
+    data = json.loads(found.read_text(encoding="utf-8"))
     tools = data.get("tools") or data.get("result", {}).get("tools") or []
     normalized = [
         {
