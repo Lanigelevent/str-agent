@@ -1,0 +1,83 @@
+[
+  {
+    "name": "perf-baseline-tier1-parse",
+    "baselineMs": 327,
+    "baselineMemoryMb": 0,
+    "samplesMs": [
+      309,
+      331,
+      351,
+      358,
+      366,
+      327
+    ]
+  },
+  {
+    "name": "perf-baseline-tier1-resident",
+    "baselineMs": 0,
+    "baselineMemoryMb": 26,
+    "samplesMs": [
+      0
+    ],
+    "samplesMemoryMb": [
+      26
+    ]
+  },
+  {
+    "name": "perf-baseline-tier1-peak",
+    "baselineMs": 0,
+    "baselineMemoryMb": 121,
+    "samplesMs": [
+      0
+    ],
+    "samplesMemoryMb": [
+      121,
+      196,
+      200,
+      221
+    ]
+  },
+  {
+    "name": "brief-latency-1000x20",
+    "baselineMs": 76,
+    "baselineMemoryMb": 0,
+    "samplesMs": [
+      88,
+      102,
+      103,
+      119,
+      76
+    ]
+  },
+  {
+    "name": "brief-latency-10000x20",
+    "baselineMs": 1206,
+    "baselineMemoryMb": 0,
+    "samplesMs": [
+      716,
+      717,
+      747,
+      748,
+      820,
+      911,
+      1063,
+      1099,
+      1129,
+      1167,
+      1286,
+      1327,
+      1206
+    ]
+  },
+  {
+    "name": "brief-latency-10000x20-peak",
+    "baselineMs": 0,
+    "baselineMemoryMb": 304,
+    "samplesMs": [
+      0
+    ],
+    "samplesMemoryMb": [
+      304
+    ]
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "suite": "external-chartqapro-vision",
+  "status": "awaiting-dataset",
+  "source": "ChartQAPro（Masry et al., 2025）：https://huggingface.co/datasets/ahmed-masry/ChartQAPro · https://github.com/vis-nlp/ChartQAPro · arXiv 2504.05506（test split 1,948 题 / 1,341 图）",
+  "notes": "ChartQAPro 子集题面清单（T-187）。题面与图片不进仓（上游未声明许可）：python scripts/fetch-chartqapro.py 把上游 test split 落到 bench/external/data/chartqapro/（已 gitignore）并在同目录生成 manifest.json，套件优先读数据目录里的 manifest；本文件只声明 schema 与缺省状态。题面为空 / 数据目录缺 / vision 后端未配置（STRAGENT_API_KEY + STRAGENT_VISION_MODEL）任一成立即显式 SKIP（退出 0、评分卡不含通过数，不伪造通过）。",
+  "schema": {
+    "id": "题 id（唯一；含数字，故不进报告正文）",
+    "image": "相对数据目录的图片路径（.png/.jpg/.jpeg/.webp/.gif/.bmp）",
+    "question": "上游 Question（只进记录；本套件走 extract_series 抽取链，不走自由问答）",
+    "answer": "gold 答案（上游 Answer）",
+    "answerType": "number | text | list（命中口径见 ExternalChartQaPro 类注释）",
+    "tolerance": "number 型相对容差，默认 0.05",
+    "questionType": "上游 Question Type（只进 notes 分组，不参与判分）"
+  },
+  "tasks": []
+}
