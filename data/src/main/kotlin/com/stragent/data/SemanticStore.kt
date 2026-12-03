@@ -36,6 +36,8 @@ private data class StoredTerm(
     val version: Int,
     val createdAt: Long,
     val updatedAt: Long,
+    val deprecatedAt: Long? = null,
+    val replacedBy: String? = null,
 )
 
 class SemanticStore(private val kv: DatasetStore) {
@@ -196,6 +198,7 @@ class SemanticStore(private val kv: DatasetStore) {
 
     private fun StoredTerm.toTerm() = SemanticTerm(
         id, name, aliases, definition, unit, constraints, source, version, createdAt, updatedAt,
+        deprecatedAt, replacedBy,
     )
 
     companion object {

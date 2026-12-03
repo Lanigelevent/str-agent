@@ -3379,6 +3379,15 @@ public final class com/stragent/core/security/SafeXml {
 	public final fun newSaxParser ()Ljavax/xml/parsers/SAXParser;
 }
 
+public final class com/stragent/core/semantic/Additivity : java/lang/Enum {
+	public static final field ADDITIVE Lcom/stragent/core/semantic/Additivity;
+	public static final field NON_ADDITIVE Lcom/stragent/core/semantic/Additivity;
+	public static final field SEMI_ADDITIVE Lcom/stragent/core/semantic/Additivity;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/stragent/core/semantic/Additivity;
+	public static fun values ()[Lcom/stragent/core/semantic/Additivity;
+}
+
 public final class com/stragent/core/semantic/MetricCatalog {
 	public static final field INSTANCE Lcom/stragent/core/semantic/MetricCatalog;
 	public static final field MAX_METRICS_IN_BRIEF I
@@ -3388,14 +3397,17 @@ public final class com/stragent/core/semantic/MetricCatalog {
 }
 
 public final class com/stragent/core/semantic/MetricDef {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;Z)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;ZLcom/stragent/core/semantic/Additivity;Ljava/lang/Long;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;ZLcom/stragent/core/semantic/Additivity;Ljava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()Ljava/util/List;
 	public final fun component11 ()I
 	public final fun component12 ()Ljava/lang/String;
 	public final fun component13 ()Ljava/util/Map;
 	public final fun component14 ()Z
+	public final fun component15 ()Lcom/stragent/core/semantic/Additivity;
+	public final fun component16 ()Ljava/lang/Long;
+	public final fun component17 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/util/List;
 	public final fun component4 ()Ljava/lang/String;
@@ -3404,13 +3416,15 @@ public final class com/stragent/core/semantic/MetricDef {
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()Ljava/util/List;
 	public final fun component9 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;Z)Lcom/stragent/core/semantic/MetricDef;
-	public static synthetic fun copy$default (Lcom/stragent/core/semantic/MetricDef;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;ZILjava/lang/Object;)Lcom/stragent/core/semantic/MetricDef;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;ZLcom/stragent/core/semantic/Additivity;Ljava/lang/Long;Ljava/lang/String;)Lcom/stragent/core/semantic/MetricDef;
+	public static synthetic fun copy$default (Lcom/stragent/core/semantic/MetricDef;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;ZLcom/stragent/core/semantic/Additivity;Ljava/lang/Long;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/semantic/MetricDef;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAdditivity ()Lcom/stragent/core/semantic/Additivity;
 	public final fun getAgg ()Ljava/lang/String;
 	public final fun getAliases ()Ljava/util/List;
 	public final fun getBuiltin ()Z
 	public final fun getDefinition ()Ljava/lang/String;
+	public final fun getDeprecatedAt ()Ljava/lang/Long;
 	public final fun getDimensions ()Ljava/util/List;
 	public final fun getExpression ()Ljava/lang/String;
 	public final fun getFields ()Ljava/util/Map;
@@ -3419,6 +3433,7 @@ public final class com/stragent/core/semantic/MetricDef {
 	public final fun getKey ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getOwner ()Ljava/lang/String;
+	public final fun getReplacedBy ()Ljava/lang/String;
 	public final fun getTests ()Ljava/util/List;
 	public final fun getUnit ()Ljava/lang/String;
 	public final fun getVersion ()I
@@ -3625,10 +3640,12 @@ public final class com/stragent/core/semantic/MetricTest$Companion {
 }
 
 public final class com/stragent/core/semantic/SemanticTerm {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJ)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJLjava/lang/Long;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJLjava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()J
+	public final fun component11 ()Ljava/lang/Long;
+	public final fun component12 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/util/List;
 	public final fun component4 ()Ljava/lang/String;
@@ -3637,15 +3654,17 @@ public final class com/stragent/core/semantic/SemanticTerm {
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()I
 	public final fun component9 ()J
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJ)Lcom/stragent/core/semantic/SemanticTerm;
-	public static synthetic fun copy$default (Lcom/stragent/core/semantic/SemanticTerm;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJILjava/lang/Object;)Lcom/stragent/core/semantic/SemanticTerm;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJLjava/lang/Long;Ljava/lang/String;)Lcom/stragent/core/semantic/SemanticTerm;
+	public static synthetic fun copy$default (Lcom/stragent/core/semantic/SemanticTerm;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJLjava/lang/Long;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/semantic/SemanticTerm;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAliases ()Ljava/util/List;
 	public final fun getConstraints ()Ljava/util/List;
 	public final fun getCreatedAt ()J
 	public final fun getDefinition ()Ljava/lang/String;
+	public final fun getDeprecatedAt ()Ljava/lang/Long;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
+	public final fun getReplacedBy ()Ljava/lang/String;
 	public final fun getSource ()Ljava/lang/String;
 	public final fun getUnit ()Ljava/lang/String;
 	public final fun getUpdatedAt ()J

@@ -60,10 +60,19 @@ data class MetricDef(
     val fields: Map<String, List<String>> = emptyMap(),
     /** 是否内置指标（内置指标不允许被同名用户定义覆盖） */
     val builtin: Boolean = false,
+    /** S3.1：聚合可加性——additive 可跨维度求和；semi_additive 仅部分维度可加；non_additive 不可加 */
+    val additivity: Additivity = Additivity.ADDITIVE,
+    /** S3.1：弃用时间戳（毫秒）；非空表示不再用于新报告 */
+    val deprecatedAt: Long? = null,
+    /** S3.1：被哪个 id 取代；deprecatedAt 非空时必填 */
+    val replacedBy: String? = null,
 ) {
     /** 归一后的名字键（冲突检测与查找共用） */
     val key: String get() = normalizeMetricName(name)
 }
+
+/** S3.1：聚合可加性 */
+enum class Additivity { ADDITIVE, SEMI_ADDITIVE, NON_ADDITIVE }
 
 /** 一条定义自检 */
 data class MetricTest(

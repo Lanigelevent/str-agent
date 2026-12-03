@@ -1,6 +1,7 @@
 package com.stragent.data
 
 import com.stragent.core.ports.DatasetStore
+import com.stragent.core.semantic.Additivity
 import com.stragent.core.semantic.MetricCatalog
 import com.stragent.core.semantic.MetricDef
 import com.stragent.core.semantic.MetricEngine
@@ -41,6 +42,9 @@ private data class StoredMetric(
     val fields: Map<String, List<String>> = emptyMap(),
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
+    val additivity: String = "ADDITIVE",
+    val deprecatedAt: Long? = null,
+    val replacedBy: String? = null,
 )
 
 @Serializable
@@ -153,6 +157,9 @@ class MetricStore(private val kv: DatasetStore) {
         fields = fields,
         createdAt = createdAt,
         updatedAt = updatedAt,
+        additivity = additivity.name,
+        deprecatedAt = deprecatedAt,
+        replacedBy = replacedBy,
     )
 
     private fun StoredMetric.toDef() = MetricDef(
@@ -170,6 +177,9 @@ class MetricStore(private val kv: DatasetStore) {
         owner = owner,
         fields = fields,
         builtin = false,
+        additivity = runCatching { Additivity.valueOf(additivity) }.getOrDefault(Additivity.ADDITIVE),
+        deprecatedAt = deprecatedAt,
+        replacedBy = replacedBy,
     )
 
     /** 版本判定口径：影响结果的字段全算，展示类字段（definition/owner）不算 */
