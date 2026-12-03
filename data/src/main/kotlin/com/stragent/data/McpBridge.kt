@@ -365,6 +365,30 @@ class McpBridge(
         executor = null
     }
 
+    /**
+     * S2.5 · 跨跳 trace context 的 HTTP 头回落：`_meta.traceparent` 优先，缺失时用
+     * 请求头 `traceparent`（+ `tracestate`）补进 `_meta`——stdio 没有头，只有 _meta
+     * 一条路；HTTP 客户端把 W3C trace-context 放头时服务端同样能续链。
+     *
+     * 只在 _meta 未给 traceparent 时注入（显式 _meta 优先，不被头覆盖）；
+     * 头值非法由 [McpTaskDispatch.traceparentOf] 统一按「没有上游链路」处理。
+     */
+    private fun withHeaderTraceparent(
+        params: JsonObject,
+        headerTraceparent: String?,
+        headerTracestate: String?,
+    ): JsonObject {
+        if ((params["_meta"] as? JsonObject)?.get("traceparent") != null) return params
+        if (headerTraceparent == null) return params
+        return buildJsonObject {
+            params.forEach { (k, v) -> put(k, v) }
+            put("_meta", buildJsonObject {
+                put("traceparent", headerTraceparent)
+                headerTracestate?.let { put("tracestate", it) }
+            })
+        }
+    }
+
     private fun handle(exchange: HttpExchange, token: String) {
         // 是否已经把响应头发出去过（SSE 一旦开流就不能再改状态码/Content-Type）
         var streamed = false
@@ -423,7 +447,15 @@ class McpBridge(
             val id = rpc["id"]
             requestIdElement = id
             val method = rpc["method"]?.let { (it as? JsonPrimitive)?.content } ?: ""
-            val params = rpc["params"] as? JsonObject ?: JsonObject(emptyMap())
+            // S2.5：跨跳 trace context——优先 `params._meta.traceparent`（stdio 的唯一通道，
+            // HTTP 客户端也可显式带），其次 HTTP 头（W3C trace-context 常放头；stdio 没有
+            // 头，只有 _meta 一条路）。头回落仅在 _meta 未给 traceparent 时生效——
+            // 显式 _meta 优先，不被头覆盖。
+            val params = withHeaderTraceparent(
+                rpc["params"] as? JsonObject ?: JsonObject(emptyMap()),
+                exchange.requestHeaders.getFirst("traceparent")?.takeIf { it.isNotBlank() },
+                exchange.requestHeaders.getFirst("tracestate")?.takeIf { it.isNotBlank() },
+            )
             // 协议版本（T-056 / D17 G-15）：无状态核心下版本由请求头声明，不再依赖 initialize。
             // 未知版本回 400 + JSON-RPC -32022（UnsupportedProtocolVersionError，带 supported/requested）。
             if (!negotiateProtocol(exchange, id, params)) return
