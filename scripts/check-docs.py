@@ -25,18 +25,19 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 
 REQUIRED_DOCS = [
-    "INDEX.md",
-    "ARCHITECTURE.md",
-    "DECISIONS.md",
-    "OPERATIONS.md",
-    "USAGE.md",
-    "TESTING.md",
-    "CONTRIBUTING.md",
-    "TROUBLESHOOTING.md",
+    "D1-overview.md",
+    "D2-architecture.md",
+    "D3-decisions.md",
 ]
 # 内部台账 D4–D8 与 memory/ 不进公开导出面：改为「存在则校验头字段，缺失则跳过」。
 # 公开仓（无这 7 份）也能全绿跑本脚本；内部仓照旧全部校验（S0.3 手册口径）。
-OPTIONAL_DOCS = []  # D4–D8 已迁入 records/，不再逐份校验
+OPTIONAL_DOCS = [
+    "D4-progress-log.md",
+    "D5-troubleshooting.md",
+    "D6-operations.md",
+    "D7-tasks.md",
+    "D8-记忆索引.md",
+]
 MEMORY_DOCS = ["MEMORY.md", "CONVENTIONS.md"]
 CORE_DOCS = REQUIRED_DOCS + OPTIONAL_DOCS  # 兼容旧引用：顺序与历史口径一致
 HEADER_FIELDS = ["创建：", "状态：", "权威范围："]
@@ -155,9 +156,6 @@ def iter_markdown_files() -> list[Path]:
 
 
 def check_headers(errors: list[str]) -> None:
-    # 合并版：元信息由 docs/INDEX.md 统一登记（权威范围/复核规则），逐份豁免。
-    index_path = DOCS / "INDEX.md"
-    index_text = read(index_path) if index_path.exists() else ""
     groups = [
         (REQUIRED_DOCS, DOCS, True),          # 缺失 = 错误
         (OPTIONAL_DOCS, DOCS, False),         # 缺失 = 跳过（公开仓口径）
@@ -169,11 +167,6 @@ def check_headers(errors: list[str]) -> None:
             if not path.exists():
                 if required:
                     errors.append(f"[缺失] {path.relative_to(ROOT)} 不存在")
-                continue
-            if name == "INDEX.md":
-                continue
-            covered_by_index = bool(index_text) and name in index_text and "权威范围" in index_text
-            if covered_by_index:
                 continue
             head = "\n".join(read(path).splitlines()[:8])
             for field in HEADER_FIELDS:
@@ -342,23 +335,35 @@ def check_d26_rating_consistency(errors: list[str]) -> None:
 
 
 def check_navigation(errors: list[str]) -> None:
-    """合并版导航：docs/INDEX.md 必须指向全部日常文档。"""
-    index_path = DOCS / "INDEX.md"
-    if not index_path.exists():
-        return
-    text = read(index_path)
-    for name in REQUIRED_DOCS:
-        if name == "INDEX.md":
-            continue
-        if name not in text:
-            errors.append(f"[导航] INDEX.md 缺少对 {name} 的指针")
+    d1 = DOCS / "D1-overview.md"
+    d8 = DOCS / "D8-记忆索引.md"
+    all_tokens = [
+        "D2-architecture.md",
+        "D3-decisions.md",
+        "D4-progress-log.md",
+        "D5-troubleshooting.md",
+        "D6-operations.md",
+        "D7-tasks.md",
+        "D8-记忆索引.md",
+        "mcp-tool-surface.md",
+        "D15-upgrade-report.md",
+    ]
+    # 只要求指向「本检出里存在」的文档——公开仓没有 D4–D8/D15，不应报导航缺失
+    required = [t for t in all_tokens if (DOCS / t).exists()]
+    targets: list[tuple[str, str]] = []
+    if d1.exists():
+        targets.append(("D1", read(d1)))
+    if d8.exists():  # D8 缺失（公开仓）时整项跳过，不用空文本比对
+        targets.append(("D8", read(d8)))
+    for name, text in targets:
+        for token in required:
+            if token not in text:
+                errors.append(f"[导航] {name} 缺少对 {token} 的指针")
 
 
 def check_adr_index(errors: list[str]) -> None:
     """T-078（D21 D-2）：D3 的 ADR 索引块由脚本生成，漂移即错（生成器是唯一更新路径）。"""
     import subprocess
-    if not (DOCS / "D3-decisions.md").exists():
-        return  # 原文已归档，ADR 索引由 docs/DECISIONS.md 维护
     script = ROOT / "scripts" / "gen-adr-index.py"
     if not script.exists():
         errors.append("[ADR索引] scripts/gen-adr-index.py 缺失")

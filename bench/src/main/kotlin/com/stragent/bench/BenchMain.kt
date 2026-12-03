@@ -93,6 +93,21 @@ fun main(args: Array<String>) {
         ExternalChartQaPro().run(),
     )
 
+    // S2.4：每套件分数发标准评测事件（`gen_ai.evaluation.result`）——
+    // score = 通过率（passed/total），观测端把评测分数与产品 trace 同流可见
+    suites.forEach { suite ->
+        val label = when {
+            suite.skipped -> "skipped"
+            suite.ok -> "passed"
+            else -> "failed"
+        }
+        com.stragent.core.observability.EvalEvents.emit(
+            evalName = "bench:${suite.name}",
+            score = suite.ratio,
+            label = label,
+        )
+    }
+
     // D15 T12: 性能回归基线对比（基线缺失时首跑自动写入）
     val perfResult = PerfRegression().check(
         current = buildPerfMetrics(suites),

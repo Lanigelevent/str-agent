@@ -90,12 +90,19 @@ class OAuthResourceServer(
     fun protectedResourceMetadata(): JsonObject = buildJsonObject {
         put("resource", config.audience)
         put("authorization_servers", JsonArray(listOf(JsonPrimitive(config.issuer))))
-        put("scopes_supported", JsonArray(config.requiredScopes.map { JsonPrimitive(it) }))
+        // S2.6：固定列出两个 tier（mcp:tools-basic / mcp:tools-write）
+        put("scopes_supported", JsonArray(listOf(
+            JsonPrimitive("mcp:tools-basic"),
+            JsonPrimitive("mcp:tools-write"),
+        )))
         // EventSource 不能设请求头，/events 额外接受 ?access_token=（见 McpBridge）
         put("bearer_methods_supported", JsonArray(listOf(JsonPrimitive("header"), JsonPrimitive("query"))))
     }
 
-    /** 校验访问令牌（离线；JWKS 按缓存取） */
+    /**
+     * 校验访问令牌（离线；JWKS 按缓存取）——只做 JWT 校验（签名/iss/aud/exp/nbf），
+     * 不检查作用域。作用域由调用方按需检查（[verifyForTool] 或 [checkAllScopes]）。
+     */
     fun verify(accessToken: String): OAuthVerdict {
         val jwt = parseJwt(accessToken) ?: return OAuthVerdict.Unauthorized("令牌格式非法（不是三段式 JWT）")
         val algorithm = (jwt.header["alg"] as? JsonPrimitive)?.contentOrNull
@@ -126,13 +133,34 @@ class OAuthResourceServer(
             return OAuthVerdict.Unauthorized("audience 不匹配：${audience.joinToString(",").ifEmpty { "缺失" }}")
         }
         val scopes = scopesOf(claims)
-        val missing = config.requiredScopes.filter { it !in scopes }
-        if (missing.isNotEmpty()) return OAuthVerdict.InsufficientScope(missing)
         return OAuthVerdict.Authorized(
             subject = (claims["sub"] as? JsonPrimitive)?.contentOrNull,
             scopes = scopes,
         )
     }
+
+    /**
+     * S2.6 · 按工具检查作用域——先做 JWT 校验（[verify]），再检查该工具所需的
+     * scope tier 是否在已授予的作用域里。缺则返回 [OAuthVerdict.InsufficientScope]
+     * （只带当前缺的那一个 scope，不是全部 requiredScopes）。
+     */
+    fun verifyForTool(toolName: String, accessToken: String): OAuthVerdict {
+        val verdict = verify(accessToken)
+        if (verdict is OAuthVerdict.Authorized) {
+            val needed = ToolScopePolicy.requiredFor(toolName).scope
+            if (needed !in verdict.scopes) {
+                return OAuthVerdict.InsufficientScope(listOf(needed))
+            }
+        }
+        return verdict
+    }
+
+    /**
+     * S2.6 迁移模式（STRAGENT_SCOPE_STRICT=0）：检查全部 [OAuthConfig.requiredScopes]
+     * （旧行为——缺任一即 403）。返回缺失列表或空列表。
+     */
+    fun checkAllScopes(grantedScopes: Set<String>): List<String> =
+        config.requiredScopes.filter { it !in grantedScopes }
 
     // ---- JWT ----
 

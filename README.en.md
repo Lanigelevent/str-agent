@@ -33,11 +33,11 @@ re-proven by CI on every run, not static claims):
 | Dimension | Value | Authoritative source |
 |---|---|---|
 | Version (single source) | `1.1.0` | `version` in root [build.gradle.kts](build.gradle.kts) (MCP `serverInfo.version` reads the same) |
-| Tool surface | 53 registered / 44 default | `--list-tools` at runtime; snapshot in `docs/mcp-tool-surface.md` |
+| Tool surface | 53 registered / 44 default | `--list-tools` at runtime; snapshot in [docs/mcp-tool-surface.md](docs/mcp-tool-surface.md) |
 | Tests | 1,500+ across six modules (public CI: five modules on ubuntu) | CI build-gate every run; local `./gradlew test` |
 | Line coverage | >= 87.77% (baseline gate enforced) | [bench/baseline/coverage-baseline.json](bench/baseline/coverage-baseline.json); `python scripts/coverage-gate.py` |
 | Evaluation | 13 bench suites + Spider 2.0-Lite & DAB external benches + ChartQAPro vision subset (gated on a vision backend; explicit SKIP otherwise) | `./gradlew :bench:benchmark` |
-| MCP protocol | 2026-07-28 stateless core + official Tasks extension + OAuth 2.1 resource server | `docs/mcp-tool-surface.md` header |
+| MCP protocol | 2026-07-28 stateless core + official Tasks extension + OAuth 2.1 resource server | [docs/mcp-tool-surface.md](docs/mcp-tool-surface.md) header |
 | MCP Registry | Published as `io.github.Lanigelevent/str-agent@1.1.0` (MCPB distribution) | [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io) · [Release v1.1.0](https://github.com/Lanigelevent/str-agent/releases/tag/v1.1.0) |
 | Static analysis | `lint.py` 0 errors (budgeted legacy warnings; zero for new files) | `python scripts/lint.py` exit code |
 | License | Apache-2.0 | [LICENSE](LICENSE) |
@@ -113,7 +113,7 @@ curl -s -H "Authorization: Bearer <token>" -H "Content-Type: application/json; c
 ```
 
 Expected: `result.tools` = current shape count (44 by default; more when sandbox/vision/db are
-authorized — always re-check with `--list-tools`). Full walkthrough: `docs/QUICKSTART.md`.
+authorized — always re-check with `--list-tools`). Full walkthrough: [docs/QUICKSTART.md](docs/QUICKSTART.md).
 
 ### Route B · stdio (client-spawned, no token)
 
@@ -335,8 +335,8 @@ A: Yes — a standard MCP server (stdio or Streamable HTTP). Config example unde
 | [docs/D1-overview.md](docs/D1-overview.md) | positioning, scope, roles, glossary |
 | [docs/D2-architecture.md](docs/D2-architecture.md) | module layering, six-step report pipeline, execution guarantees, honest limits |
 | [docs/D3-decisions.md](docs/D3-decisions.md) | why the system looks like this (ADR digests with accepted costs) |
-| `docs/mcp-tool-surface.md` | runtime tool-surface snapshot (44 default) |
-| `docs/QUICKSTART.md` | runnable CSV-to-verified-report walkthrough |
+| [docs/mcp-tool-surface.md](docs/mcp-tool-surface.md) | runtime tool-surface snapshot (44 default) |
+| [docs/QUICKSTART.md](docs/QUICKSTART.md) | runnable CSV-to-verified-report walkthrough |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | engineering gates and "how to change one tool" |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | community code of conduct (Contributor Covenant 2.1) |
 | [SECURITY.md](SECURITY.md) | trust model and disclosure |
@@ -345,7 +345,7 @@ A: Yes — a standard MCP server (stdio or Streamable HTTP). Config example unde
 
 ## Questions and feedback
 
-Start with `QUICKSTART` and the doc table; file issues via templates
+Start with [QUICKSTART](docs/QUICKSTART.md) and the doc table; file issues via templates
 (**Bug report** / **Feature proposal** — the proposal template embeds a positioning self-check;
 proposals touching declared non-goals get closed with a pointer to the decision log).
 
