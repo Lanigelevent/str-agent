@@ -293,6 +293,26 @@ class McpConformanceTest {
     }
 
     @Test
+    fun `未声明的 list 方法按协议拒绝（S2-1 适配）`() {
+        // 手册 S2.1 按 tools/prompts/resources 三方法循环断言缓存提示；本服务是
+        // **纯 tools 型**（capabilities 只声明 tools/tasks/elicitation/extensions，
+        // instructions 自述「仅作为工具存在」），prompts/list 与 resources/list
+        // 必须按 McpMethodNotFoundException(-32601) 拒绝——假装有这两个能力
+        // 才是协议违规。tools/list 的缓存提示由 T-163 覆盖（上条用例）。
+        val (bridge, _) = bridge(ProbeTool())
+        try {
+            for (method in listOf("prompts/list", "resources/list")) {
+                val e = assertFailsWith<McpMethodNotFoundException> {
+                    bridge.dispatch(method, JsonObject(emptyMap()))
+                }
+                assertEquals(method, e.method, "拒绝要指名方法：$e")
+            }
+        } finally {
+            bridge.stop()
+        }
+    }
+
+    @Test
     fun `路由头——现代请求缺 Mcp-Method 回 400 加 -32020，遗留客户端不受约束`() {
         val (bridge, token) = bridge(ProbeTool())
         val port = bridge.start(0)
