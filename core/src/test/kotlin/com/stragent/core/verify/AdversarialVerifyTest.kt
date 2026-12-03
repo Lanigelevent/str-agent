@@ -2,6 +2,7 @@ package com.stragent.core.verify
 
 import java.math.BigDecimal
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -507,5 +508,198 @@ West,72,43
         val briefWan = "样本统计：销售额 1,200 万。前 2 行样本：\n销售,12000000\n销售,500\n"
         val ok = verifyReport("销售额 1,200 万。", briefWan)
         assertTrue(ok.unsourced.isEmpty(), "brief 里带万单位的数字应能背书同形引用：${ok.unsourced}")
+    }
+
+    // ---------- S1.1 科学计数法归一 ----------
+
+    @Test
+    fun `S1-1 科学计数法按实际值归一`() {
+        assertEquals(120000.0, normalize("1.2e5"))
+        assertEquals(120000.0, normalize("1.2E+5"))
+        assertEquals(0.0012, normalize("1.2e-3"))
+        // 带单位/百分比同样按实际值：1.2e5万 = 1.2e9；1.2e5% = 1200
+        val wan = extractNaturalNumbers("合计 1.2e5万 元").single()
+        assertEquals(1.2e9, wan.value, 1e-6)
+        val pct = extractNaturalNumbers("占比 1.2e5%").single()
+        assertEquals(1200.0, pct.value, 1e-9)
+        // 超 double 量程的指数不展开也不炸：判 null（非有限数一律不作为依据）
+        assertEquals(null, normalize("1.2e999999"))
+    }
+
+    @Test
+    fun `S1-1 科学计数法不得被小值背书`() {
+        // brief 只有 1.2；报告写 1.2e5（=120000），必须判未溯源
+        val r = verifyReport("合计 1.2e5 元", "销售额合计 1.2 元。")
+        assertTrue(r.unsourced.any { it.value.contains("1.2e5") }, "1.2e5 不得被 1.2 背书：$r")
+    }
+
+    @Test
+    fun `S1-1 科学计数法与等值十进制互认`() {
+        val r = verifyReport("产能合计 1.2e5 台。", "产能合计 120000 台。")
+        assertTrue(r.unsourced.isEmpty(), "1.2e5 与 120000 等值，不得误报：${r.unsourced}")
+        val r2 = verifyReport("产能合计 120000 台。", "产能合计 1.2e5 台。")
+        assertTrue(r2.unsourced.isEmpty(), "brief 侧科学计数法必须能背书等值十进制：${r2.unsourced}")
+    }
+
+    @Test
+    fun `S1-1 负控 哈希串里的裸 e 数字不得造数`() {
+        // 十六进制哈希里的 `5e8` 不是科学计数法（尾数无小数点）——不得往白名单塞 5e8
+        val tokens = extractNumbers("封面哈希 a3f5e8b2c1d4e7f8a9b0c1d2")
+        assertTrue(tokens.none { it.value == 5e8 }, "哈希串被当成科学计数法造出假数：$tokens")
+        // 同一行的正常科学计数法（带小数点）仍要收
+        val mixed = extractNumbers("哈希 a3f5e8b2，合计 1.2e5")
+        assertTrue(mixed.any { it.value == 120000.0 }, "正常科学计数法必须收：$mixed")
+    }
+
+    // ---------- S1.2 中文字段名白名单 ----------
+
+    private val fieldBrief = """
+        - 销售额（数值列）：单位 元
+        - 渠道（文本列）
+    """.trimIndent()
+
+    @Test
+    fun `S1-2 中文字段名幻觉必须被拦截`() {
+        val r = verifyReport("其中「毛利额」同比增长 12%", fieldBrief)
+        assertTrue(r.fields.any { it.field == "毛利额" }, "应报不存在的中文字段：${r.fields}")
+    }
+
+    @Test
+    fun `S1-2 中文字段名正常引用不得误报`() {
+        val r = verifyReport("其中「销售额」同比增长 12%", fieldBrief)
+        assertTrue(r.fields.none { it.field.contains("销售额") }, "已存在的字段不应报错：${r.fields}")
+    }
+
+    @Test
+    fun `S1-2 负控 含空白与非字母结尾的强调短语不得误报`() {
+        // 「同比 12%」含空白、以 % 结尾；「第 3 章」含空白——都不是字段名
+        val r = verifyReport("「同比 12%」的说法要对照「第 3 章」核实。", fieldBrief)
+        assertTrue(r.fields.isEmpty(), "强调/序数短语误报为字段：${r.fields}")
+    }
+
+    @Test
+    fun `S1-2 负控 分析语汇被引号强调不得误报`() {
+        // 现实报告里「」常用来强调分析词（「增长」「同比」「毛利率」…）；
+        // 分析语汇清单不覆盖「毛利额/客单价」这类可幻觉的指标名（正控仍拦）
+        val sentences = listOf(
+            "所谓「增长」在这个样本里并不成立。",
+            "「同比」与「环比」两种口径都算了一遍。",
+            "这里的「波动」主要来自月末。",
+            "他对「结论」的表述偏保守。",
+        )
+        for (s in sentences) {
+            val r = verifyReport(s, fieldBrief)
+            assertTrue(r.fields.isEmpty(), "分析语汇被误报为字段：$s → ${r.fields}")
+        }
+        // 正控：形似字段的幻觉词仍必须被拦（不能被误报治理顺带放宽）
+        val r = verifyReport("「客单价」略高于行业均值。", fieldBrief)
+        assertTrue(r.fields.any { it.field == "客单价" }, "幻觉字段被误报治理顺带放行：${r.fields}")
+    }
+
+    @Test
+    fun `S1-2 负控 ASCII 引号内容维持旧口径`() {
+        // 作用域收敛：含中文才走「形似字段」判定；ASCII 多词引用仍按字段校验（不被放宽）
+        val issues = checkFields("其中「Total Revenue」同比增长 12%", setOf("销售额"))
+        assertTrue(issues.any { it.field == "Total Revenue" }, "ASCII 引号内容被错误放宽：$issues")
+    }
+
+    // ---------- S1.3 收紧假设句豁免 ----------
+
+    @Test
+    fun `S1-3 带指标词的举例句不得豁免`() {
+        // 手册口径：例如 + 年采购额 3800 万元（事实句包装成举例）
+        val r = verifyReport("例如，某客户年采购额 3800 万元", "销售额合计 100 万元。")
+        assertTrue(r.unsourced.any { it.value.contains("3800") }, "举例句里的编造金额必须被抓：${r.unsourced}")
+    }
+
+    @Test
+    fun `S1-3 纯格式举例仍豁免`() {
+        val r = verifyReport("例如，把 2024 记为基期", "年份 2024。")
+        assertTrue(r.unsourced.none { it.value.contains("2024") }, "纯格式举例不应误报：${r.unsourced}")
+    }
+
+    @Test
+    fun `S1-3 负控 纯举例句仍豁免（无指标词无单位）`() {
+        // 隔离用例：不带指标词/金额单位/格式词的纯举例必须继续豁免（否则收紧过度）
+        val r = verifyReport("例如，随机抽 5 个样本复核。", "销售额合计 100 万元。")
+        assertTrue(r.unsourced.isEmpty(), "纯举例句被误报：${r.unsourced}")
+    }
+
+    @Test
+    fun `S1-3 负控 金额单位单独即拦（词表外的指标也算事实）`() {
+        // 只靠金额单位（客户/付了 都不在指标词表里）——MONEY_UNIT 判据独立生效
+        val r = verifyReport("例如，某客户付了 3800 万元", "销售额合计 100 万元。")
+        assertTrue(r.unsourced.any { it.value.contains("3800") }, "带金额单位的举例被放行：${r.unsourced}")
+    }
+
+    @Test
+    fun `S1-3 负控 强假设句仍豁免`() {
+        // 「假设」是强假设：即使带指标词也豁免（语义上就是没发生的事）
+        val r = verifyReport("假设销售额达到 120.5 万元，则需追加投入。", "销售额合计 100 万元。")
+        assertTrue(r.unsourced.isEmpty(), "强假设句被误报：${r.unsourced}")
+    }
+
+    // ---------- S1.4 统一算式容差 ----------
+
+    @Test
+    fun `S1-4 算式容差与正文同口径（大数档位收紧）`() {
+        // 手册用例：0.06% 误差应通过（1000 落在 0.1% 档）
+        val ok = verifyReport("合计 100 × 10 = 1000.6", "合计 1000。")
+        assertTrue(ok.arithmetic.isEmpty(), "0.06% 误差应通过：${ok.arithmetic}")
+        // 大数档位：20000 落在 0.05% 档（容差 5）——0.2% 偏差（20）旧口径会放过，新口径必须抓
+        val bad = verifyReport("20000 ÷ 2 = 10020", "合计 10000。")
+        assertTrue(bad.arithmetic.isNotEmpty(), "0.2% 偏差必须被抓（旧 0.5% 口径会放过）：${bad.arithmetic}")
+    }
+
+    @Test
+    fun `S1-4 负控 小值占比不得被绝对底放宽`() {
+        // 纯 tolerance() 在 |v|<10 时给 0.05 绝对底——会放过 14% 的相对误差；
+        // 算式取 min(分档, 0.5% 相对)，必须仍抓住（相对上限保护）
+        val r = verifyReport("占比算式 1 ÷ 3 = 0.38", "合计 1。")
+        assertTrue(r.arithmetic.isNotEmpty(), "占比类算式的 14% 相对误差被放过：${r.arithmetic}")
+    }
+
+    @Test
+    fun `S1-4 负控 精度内的小值算式仍放行`() {
+        val r = verifyReport("1 ÷ 3 = 0.3333", "合计 1。")
+        assertTrue(r.arithmetic.isEmpty(), "四舍五入到 4 位的小值算式被误报：${r.arithmetic}")
+    }
+
+    // ---------- S1.5 结构数定位改用 token 偏移 ----------
+
+    @Test
+    fun `S1-5 重复数字按自身位置判断（手册用例）`() {
+        // 第一个 2024 是年份（豁免），第二个 2024 是增长率（不应豁免）
+        val r = verifyReport("2024 年营收 500 万，同比增长 2024%", "营收 500 万")
+        assertTrue(r.unsourced.any { it.value.contains("2024") }, "第二个 2024（增长率）被第一个年份豁免洗白：${r.unsourced}")
+        assertTrue(r.unsourced.none { it.value == "500" || it.value.contains("500") }, "brief 里的 500 万被误报：${r.unsourced}")
+    }
+
+    @Test
+    fun `S1-5 负控 序数语境只豁免序数本身（同行重复判别控制）`() {
+        // 修复前：第二个 3 按第一个 3 的位置判断——rawPos 命中「第 3」的「第」前缀，
+        // 数据主张的 3 被序数豁免洗白（值为 3 的 issue 计数为 0）；修复后按 token
+        // 自身偏移判断，序数 3 仍豁免、数据主张的 3 必须报（计数恰为 1）。
+        val r = verifyReport("第 3 章讲了 3 个论点。", "本报告无数据。")
+        assertEquals(1, r.unsourced.count { it.value == "3" }, "序数 3 误报或数据主张的 3 被代言放行：${r.unsourced}")
+    }
+
+    @Test
+    fun `S1-5 负控 零与一语境只豁免结构语境（同行重复判别控制）`() {
+        // 修复前：第二个 1 按第一个 1 的位置判断——「第 1 项」的「第」前缀代言了「共 1 例」；
+        // 修复后按自身偏移判断，「例」不是量词必须报（计数恰为 1），序数 1 仍豁免。
+        val r = verifyReport("第 1 项已处理，共 1 例。", "本报告无数据。")
+        assertEquals(1, r.unsourced.count { it.value == "1" }, "序数 1 误报或量词外的 1 被代言放行：${r.unsourced}")
+    }
+
+    @Test
+    fun `S1-5 负控 isStructural 按 start 参数定位（单元级判别控制）`() {
+        val line = "第 3 章讲了 3 个论点。"
+        // 第一个 3（序数，start=2）：豁免
+        assertTrue(isStructural("3", line, 3.0, false, start = 2), "序数 3 应豁免")
+        // 第二个 3（数据主张，start=8）：不豁免——修复前两者都按 indexOf=2 判断
+        assertTrue(!isStructural("3", line, 3.0, false, start = 8), "数据主张的 3 被序数位置代言豁免")
+        // start=-1（未传偏移）：维持旧行为（indexOf 首现），向后兼容
+        assertTrue(isStructural("3", line, 3.0, false), "未传 start 时维持旧口径")
     }
 }

@@ -134,8 +134,9 @@ MUTANTS = [
         id="arithmetic-tolerance-unbounded",
         file="core",
         note="任何算式都算对",
-        old="val matched = abs(expected - claimed.value) <= maxOf(abs(expected) * 0.005, 0.0005)",
-        new="val matched = abs(expected - claimed.value) <= 1e18",
+        # S1.4 统一容差后锚点更新（旧单行 maxOf 公式已不存在）
+        old="        val matched = abs(expected - claimed.value) <=\n            minOf(tolerance(expected), abs(expected) * 0.005)",
+        new="        val matched = abs(expected - claimed.value) <=\n            1e18",
     ),
     dict(
         id="claim-requires-no-leading-space",
@@ -167,8 +168,16 @@ MUTANTS = [
         id="structural-exemption-disabled",
         file="report",
         note="结构性数字不再豁免（年份/序号全报）",
-        old="            if (isStructural(item.raw, line, item.value, inFormula)) continue",
+        # S1.5：调用处改为传 item.start，锚点同步更新
+        old="            if (isStructural(item.raw, line, item.value, inFormula, item.start)) continue",
         new="            if (false) continue",
+    ),
+    dict(
+        id="structural-position-ignores-start",
+        file="core",
+        note="S1.5 退化：rawPos 不看 token 偏移，回到 indexOf 首现（同行重复数字被第一个代言）",
+        old="    val rawPos = if (start >= 0) start else trimmed.indexOf(raw)",
+        new="    val rawPos = trimmed.indexOf(raw)",
     ),
     dict(
         id="zero-one-always-structural",
@@ -206,8 +215,31 @@ MUTANTS = [
         id="hypothetical-number-cap-10",
         file="core",
         note="假设句豁免放宽到 10 个数字",
-        old="    return countNumbers(line) <= 2",
-        new="    return countNumbers(line) <= 10",
+        # S1.3 重写 isHypothetical 后锚点更新（旧锚点 `return countNumbers(line) <= 2` 已不存在）
+        old="    if (countNumbers(line) > 2) return false",
+        new="    if (countNumbers(line) > 10) return false",
+    ),
+    # ---------- S1.1–S1.3 新增覆盖（S1.6：阶段 1 修复此前无变异体的三处）----------
+    dict(
+        id="scientific-notation-not-expanded",
+        file="core",
+        note="S1.1 退化：科学计数法不展开（1.2e5 解析不到实际值）",
+        old="    val expanded = expandScientific(text)",
+        new="    val expanded = text",
+    ),
+    dict(
+        id="chinese-field-check-bypassed",
+        file="core",
+        note="S1.2 退化：中文引号内容一律跳过（字段门禁对主场景关闭）",
+        old="                if (!looksLikeField) continue",
+        new="                if (true) continue",
+    ),
+    dict(
+        id="weak-example-exempts-factual",
+        file="core",
+        note="S1.3 退化：弱举例不再查事实主张（举例句包装事实被豁免）",
+        old="    if (!strong && (FACTUAL_CLAIM.containsMatchIn(line) || MONEY_UNIT.containsMatchIn(line))) return false",
+        new="    if (false && !strong && (FACTUAL_CLAIM.containsMatchIn(line) || MONEY_UNIT.containsMatchIn(line))) return false",
     ),
     dict(
         id="formula-issue-kind-unsourced",

@@ -162,7 +162,8 @@ fun verifyReport(report: String, brief: String): VerificationResult {
         }
 
         for (item in extractNaturalNumbers(line)) {
-            if (isStructural(item.raw, line, item.value, inFormula)) continue
+            // S1.5：传 token 自身偏移——同行重复数字按各自语境判断（不再被第一个 occurrence 代言）
+            if (isStructural(item.raw, line, item.value, inFormula, item.start)) continue
             checked += 1
             if (hitsBriefToken(item)) continue
             if (authorized.contains(item.value)) continue

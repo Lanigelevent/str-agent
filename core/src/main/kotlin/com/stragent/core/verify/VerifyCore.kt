@@ -20,7 +20,13 @@ private val NORMALIZE_PLUS = Regex("^[+＋]")
 private val NUMERIC_TEXT = Regex("^-?\\d*\\.?\\d+$")
 private val NUMBER_NEIGHBOR = Regex("[\\d/\\-]")
 private val SAMPLE_MARKER = Regex("\\n\\s*前\\s*\\d+\\s*行样本\\s*[：:]")
-private val HYPOTHETICAL_MARKER = Regex("假设|若该|如果是|假如|例如|比如|打个比方|设 .{0,8} 为|待查")
+// S1.3：假设句拆成强弱两档——强假设语义上就是假设，出现即豁免；
+// 弱举例（例如/比如）常被用来把**事实**包装成例子，需再确认不是事实主张。
+private val STRONG_HYPOTHETICAL = Regex("假设|若该|如果是|假如|设 .{0,8} 为")  // lint:allow zh-first（门禁正则本体：中文触发词不可 i18n）
+private val WEAK_EXAMPLE = Regex("例如|比如|打个比方|待查")  // lint:allow zh-first（同上）
+// 数字后跟金额/数量量级 = 量化事实（举例句里出现即按事实主张处理；
+// 手册原实现只看指标词，`例如，某客户年采购额 3800 万元` 会漏网——词表不含「采购额」）
+private val MONEY_UNIT = Regex("\\d\\s*(元|万元|亿元|万亿|千|万|亿)")  // lint:allow zh-first（同上）
 private val FORMAT_EXAMPLE_MARKER = Regex("写法|书写|混着|两种.{0,8}(负号|格式|写法|符号)|解析不出|非数值|文本型|千分位|百分号|记为|写作")
 private val LABEL2_PATTERN = Regex("^-\\s*([^：:]+)[：:]")
 private val STRUCT_YEAR = Regex("^[12]\\d{3}$")
@@ -62,14 +68,36 @@ private fun asciiNumeric(raw: String): String {
     return sb.toString()
 }
 
+/** 科学计数法（S1.1）：1.2e5 / 1.2E+5 / 1.2e-3 —— 指数须落在 double 量程内 */
+private val SCIENTIFIC = Regex("^(-?\\d+(?:\\.\\d+)?)[eE]([+-]?\\d+)$")
+
+/**
+ * 把科学计数法展开成普通十进制串；非科学计数法或指数越界时原样返回。
+ *
+ * 指数超出 ±308 即超出 double 有限域：不展开（避免 10^百万量级的字符串膨胀），
+ * 交回 NUMERIC_TEXT 判 null —— 与「非有限数一律不作为依据」同口径。
+ */
+private fun expandScientific(text: String): String {
+    val m = SCIENTIFIC.matchEntire(text) ?: return text
+    val exp = m.groupValues[2].toIntOrNull() ?: return text
+    if (exp < -308 || exp > 308) return text
+    return java.math.BigDecimal(m.groupValues[1])
+        .scaleByPowerOfTen(exp)
+        .stripTrailingZeros()
+        .toPlainString()
+}
+
 /** 归一化：去千分位、去百分号、去单位前后缀，转数值 */
 internal fun normalize(raw: String): Double? {
     val text = asciiNumeric(raw)
         .replace(NORMALIZE_SPACES, "")
         .replace(NORMALIZE_PERCENT, "")
         .replace(NORMALIZE_PLUS, "")
-    if (!NUMERIC_TEXT.matches(text)) return null
-    val value = text.toDoubleOrNull() ?: return null
+    // S1.1：NUMERIC_TEXT 不认 e/E——先把科学计数法展开成普通十进制（1.2e5 → 120000），
+    // 否则「1.2e5」会被拆成 1.2 与 5，实际值 120000 的声称要么误判、要么被 1.2 背书
+    val expanded = expandScientific(text)
+    if (!NUMERIC_TEXT.matches(expanded)) return null
+    val value = expanded.toDoubleOrNull() ?: return null
     return if (value.isFinite()) value else null
 }
 
@@ -240,8 +268,12 @@ internal fun extractNumbers(text: String): List<NumToken> {
  * 曾尝试「千分位三位一组」拆分，但 `333,305,270` 这类 CSV 行与千分位天然同形，
  * 拆分会把行内多个值并成一个更大的假数（比旧口径更危险），因此撤销。
  * T-043 最终选择契约层修复：样本行数值不作为引用依据，见 [citableBriefText]。
+ *
+ * S1.1 科学计数法后缀 `(?:[eE][+-]?\d+)?` **只接在带小数点的尾数后**（1.2e5）。
+ * 裸整数尾 e（哈希/型号里的 `5e8`、`f5e8b2`）不吸收——否则 brief 的哈希行会往
+ * 白名单里塞 5×10^8 的假数，门禁被反向放宽（S1.1 负控钉住）。
  */
-internal val NUMBER_TOKEN = Regex("[+＋\\-－−]?[\\d０-９][\\d０-９,]*(?:\\.\\d+)?\\s*(万亿|千亿|百万|万|亿|千|%|％)?")
+internal val NUMBER_TOKEN = Regex("[+＋\\-－−]?[\\d０-９][\\d０-９,]*(?:\\.\\d+(?:[eE][+-]?\\d+)?)?\\s*(万亿|千亿|百万|万|亿|千|%|％)?")
 
 /**
  * brief 里允许被报告引用的部分：样本段之前（T-043）。
@@ -307,10 +339,20 @@ internal fun countNumbers(line: String): Int {
     return count
 }
 
-/** 假设句豁免：触发词 + 数字 ≤2 个（纯举例才整行豁免） */
+/**
+ * 假设句豁免（S1.3 收紧）：触发词 + 数字 ≤2 个（纯举例才整行豁免）。
+ *
+ * 强假设（假设/若该/如果是/假如/设…为）出现即豁免；弱举例（例如/比如/打个比方/待查）
+ * 还要确认该行不是事实主张——带指标词（采购/金额/销售额…）或带金额数量单位的数字，
+ * 说明这句话在陈述量化事实，不豁免（否则「例如，某客户年采购额 3800 万元」直接放行）。
+ */
 internal fun isHypothetical(line: String): Boolean {
-    if (!HYPOTHETICAL_MARKER.containsMatchIn(line)) return false
-    return countNumbers(line) <= 2
+    val strong = STRONG_HYPOTHETICAL.containsMatchIn(line)
+    val weak = WEAK_EXAMPLE.containsMatchIn(line)
+    if (!strong && !weak) return false
+    if (countNumbers(line) > 2) return false
+    if (!strong && (FACTUAL_CLAIM.containsMatchIn(line) || MONEY_UNIT.containsMatchIn(line))) return false
+    return true
 }
 
 /** 格式举例豁免：只认具体的脏数据指示词（不含「形态」「格式」这两个通用词） */
@@ -318,7 +360,11 @@ internal fun isFormatExample(line: String): Boolean =
     FORMAT_EXAMPLE_MARKER.containsMatchIn(line) && !FACTUAL_CLAIM.containsMatchIn(line)
 
 /** 带事实主张的行不能靠「写法/千分位」整行豁免（T-051：否则编造数可借格式词逃逸） */
-private val FACTUAL_CLAIM = Regex("合计|均值|中位数|占比|增长|下降|利润|销售额|成本|行数|列数|总量|最大|最小|平均|环比|同比")
+private val FACTUAL_CLAIM = Regex(
+    "合计|均值|中位数|占比|增长|下降|利润|销售额|成本|行数|列数|总量|最大|最小|平均|环比|同比" +
+        // S1.3 追加：量化指标词（举例句包装事实时最常出现的词类；手册原表只到「成本」)
+        "|采购|金额|收入|营收|支出|费用|单价|价格|销量|产量|产值|投资|预算|税额|欠款|库存",  // lint:allow zh-first（门禁规则本体）
+)
 
 /** 取「- 标签：…」行首的标签名 */
 internal fun label2Of(line: String): String =
@@ -338,7 +384,7 @@ internal data class ArithmeticCheck(
     val claimedRange: IntRange,
 )
 
-private const val EXPR = "(?:百分之\\s*[零一二三四五六七八九十百千万亿两\\d０-９.,]+(?:点[零一二三四五六七八九\\d０-９]+)?|[零一二三四五六七八九十百千万亿两]+(?:点[零一二三四五六七八九]+)?(?:万元|亿元|元)?|[+＋\\-－−]?[\\d０-９][\\d０-９,]*(?:\\.\\d+)?\\s*(?:万亿|千亿|百万|亿|万|千|%|％)?)"
+private const val EXPR = "(?:百分之\\s*[零一二三四五六七八九十百千万亿两\\d０-９.,]+(?:点[零一二三四五六七八九\\d０-９]+)?|[零一二三四五六七八九十百千万亿两]+(?:点[零一二三四五六七八九]+)?(?:万元|亿元|元)?|[+＋\\-－−]?[\\d０-９][\\d０-９,]*(?:\\.\\d+(?:[eE][+-]?\\d+)?)?\\s*(?:万亿|千亿|百万|亿|万|千|%|％)?)"
 
 /** 操作数与运算符之间允许出现的量词（「1,000 行 × 120.5」） */
 private const val SEP = "[\\s个行元人单次倍条项]*"
@@ -435,7 +481,13 @@ internal fun checkArithmeticAll(line: String): List<ArithmeticCheck> {
         val claimedRange = claimedStart until (eq.range.last + 1 + claimGroup.range.last + 1)
         if (!claimedRanges.add(claimedRange)) continue
         val expected = evaluateChain(operands.map { it.value }, ops) ?: continue
-        val matched = abs(expected - claimed.value) <= maxOf(abs(expected) * 0.005, 0.0005)
+        // S1.4 统一算式容差：与正文比对同用分档容差（tolerance），但**加相对上限保护**——
+        // tolerance 在 |v| < 10 时由 0.05 绝对底托住（那是为跨源比较里「均值约 230」这类
+        // 四舍五入设计的）；算式是同一式子算出来的数，0.05 的绝对底会放过占比类
+        // 5–15% 的相对误差（实测「1 ÷ 3 = 0.38」相对差 14%）。因此取 min(分档, 0.5% 相对)：
+        // 大数更严（0.1%/0.05%，与正文一致），小值不宽于原 0.5% 相对口径。
+        val matched = abs(expected - claimed.value) <=
+            minOf(tolerance(expected), abs(expected) * 0.005)
         out.add(
             ArithmeticCheck(
                 operators = ops,
@@ -472,10 +524,18 @@ internal fun jsToFixed1(v: Double): String =
     java.math.BigDecimal(v).setScale(1, java.math.RoundingMode.HALF_UP).toPlainString()
 
 /** 结构性数字：年份（带时间词）、章节号、100 分、0 与 1（仅限量词/序号语境）、纯序号 */
-internal fun isStructural(raw: String, line: String, value: Double? = null, inFormula: Boolean = false): Boolean {
+internal fun isStructural(
+    raw: String,
+    line: String,
+    value: Double? = null,
+    inFormula: Boolean = false,
+    start: Int = -1,
+): Boolean {
     val numeric = value ?: normalize(raw) ?: return true
     val trimmed = line.trim()
-    val rawPos = trimmed.indexOf(raw)
+    // S1.5：调用方传 token 偏移时按**自身位置**判断——同一行两个相同数字时，
+    // indexOf 会永远命中第一个的语境（第二个增长率被第一个年份豁免洗白）。
+    val rawPos = if (start >= 0) start else trimmed.indexOf(raw)
     if (STRUCT_YEAR.matches(raw.replace(THOUSAND_SEPARATOR, "")) &&
         STRUCT_TIME_WORD.containsMatchIn(line)
     ) return true
@@ -519,7 +579,13 @@ internal fun extractFields(brief: String): Set<String> {
     return fields
 }
 
-internal val NOT_A_FIELD = Regex("总体概览|关键发现|风险|行动建议|数据质量|异常|趋势|对比|摘要|报告|样本|行号|统计|维度|指标$|口径|字段$|列$")
+internal val NOT_A_FIELD = Regex(
+    "总体概览|关键发现|风险|行动建议|数据质量|异常|趋势|对比|摘要|报告|样本|行号|统计|维度|指标$|口径|字段$|列$" +
+        // S1.2 追加：分析语汇常被「」引用做强调（「同比 12%」以外的纯词形态），
+        // 不补会把它们误报成幻觉字段（误报控制测试钉住）；不含「毛利额/客单价」等可幻觉的指标名
+        "|增长|下降|上升|下滑|提升|同比|环比|占比|合计|均值|中位数|总量|峰值|谷值|波动|变化|" +  // lint:allow zh-first（门禁规则本体）
+        "结论|建议|原因|问题|特点|规律|分布|结构|数据|分析|结果",
+)
 
 internal data class FieldIssueRaw(val field: String, val context: String)
 
@@ -532,8 +598,18 @@ internal fun checkFields(line: String, fields: Set<String>): List<FieldIssueRaw>
             val name = match.groupValues[1].trim()
             if (name.isEmpty() || fields.contains(name) || seen.contains(name)) continue
             if (NOT_A_FIELD.containsMatchIn(name)) continue
-            // 含非 ASCII 的「」内容不是字段名（中文引号日常用于强调）
-            if (NON_ASCII.containsMatchIn(name)) continue
+            // S1.2：中文引号内容**不再一律跳过**（本项目的主场景就是中文报告，「」若整段跳过，
+            // 字段门禁在主场景等于关闭）。只在「形似字段名」时才当字段校验：
+            // 2–20 字、不含空白、以字母（含汉字，Char.isLetter 对 CJK 为 true）结尾。
+            // 于是「毛利额」（未定义字段）被拦，「同比 12%」「第 3 章」这类强调/序数被跳过。
+            // 作用域收敛（与手册的一处偏离）：只对含非 ASCII 的引用启用本判定——
+            // ASCII 引号内容维持旧口径，避免顺带放宽英文多词字段名的校验。
+            if (NON_ASCII.containsMatchIn(name)) {
+                val looksLikeField = name.length in 2..20 &&
+                    name.none { it.isWhitespace() } &&
+                    name.lastOrNull()?.isLetter() == true
+                if (!looksLikeField) continue
+            }
             seen.add(name)
             issues.add(FieldIssueRaw(name, if (line.length > 90) line.take(90) + "…" else line))
         }
