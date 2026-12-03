@@ -1,6 +1,7 @@
 package com.stragent.core.report
 
 import com.stragent.core.ai.GenerationCancelled
+import com.stragent.core.observability.StructuredLogger
 import com.stragent.core.ports.ChatResult
 import com.stragent.core.ports.LlmClient
 import kotlin.test.Test
@@ -86,6 +87,42 @@ class ReportGateTest {
         assertTrue(outcome.failed, "不修订不等于放行：硬伤照实标记")
         assertEquals(dirtyReport, outcome.report)
         assertTrue(outcome.issues.any { it.kind == "unsourced_number" })
+    }
+
+    // ---- S2.4：门禁结论发标准评测事件 ----
+
+    @Test
+    fun `门禁失败——评测事件在场且 score 为零（手册验证口径）`() {
+        val captured = mutableListOf<String>()
+        val original = StructuredLogger.globalOut()
+        StructuredLogger.setGlobalOut { line -> captured.add(line) }
+        try {
+            runReportGate(dirtyReport, brief, maxRevisions = 0) { _, _, _ -> GateRevision(cleanReport) }
+        } finally {
+            StructuredLogger.setGlobalOut(original)
+        }
+        val events = captured.filter { it.contains("gen_ai.evaluation.result") }
+        assertEquals(1, events.size, "一次门禁运行恰好一条评测事件：$captured")
+        assertTrue(events.single().contains("\"gen_ai.evaluation.score.value\":\"0.0\""), "失败 score=0：$events")
+        assertTrue(events.single().contains("\"gen_ai.evaluation.name\":\"report_gate\""), "评测名：$events")
+        assertTrue(events.single().contains("failed:hard="), "标签带硬问题数：$events")
+    }
+
+    @Test
+    fun `门禁通过——评测事件 score 为一`() {
+        val captured = mutableListOf<String>()
+        val original = StructuredLogger.globalOut()
+        StructuredLogger.setGlobalOut { line -> captured.add(line) }
+        try {
+            val outcome = runReportGate(cleanReport, brief) { _, _, _ -> GateRevision(cleanReport) }
+            assertFalse(outcome.failed)
+        } finally {
+            StructuredLogger.setGlobalOut(original)
+        }
+        val events = captured.filter { it.contains("gen_ai.evaluation.result") }
+        assertEquals(1, events.size, "一次门禁运行恰好一条评测事件：$captured")
+        assertTrue(events.single().contains("\"gen_ai.evaluation.score.value\":\"1.0\""), "通过 score=1：$events")
+        assertTrue(events.single().contains("\"gen_ai.evaluation.score.label\":\"passed\""), "标签：$events")
     }
 
     @Test

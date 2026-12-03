@@ -4,6 +4,7 @@ import com.stragent.core.ai.AgentFindingCard
 import com.stragent.core.ai.ChatOptions
 import com.stragent.core.ai.GenerationCancelled
 import com.stragent.core.ai.chatStep
+import com.stragent.core.observability.EvalEvents
 import com.stragent.core.ports.LlmClient
 import com.stragent.core.verify.VerificationResult
 import com.stragent.core.verify.countHardIssues
@@ -86,6 +87,11 @@ fun runReportGate(
     while (true) {
         val assessed = assessReport(current, brief, targetChars, structured, findings, language)
         if (assessed.hardIssues == 0 || revisions >= maxRevisions) {
+            emitGateOutcome(
+                failed = assessed.hardIssues > 0,
+                hardIssues = assessed.hardIssues,
+                revisions = revisions,
+            )
             return GateOutcome(
                 report = current,
                 failed = assessed.hardIssues > 0,
@@ -107,6 +113,7 @@ fun runReportGate(
         }
         // 修订失败/空稿：保留已有报告，标记失败（不把一整份报告换成一个异常）
         if (revised == null || revised.report.isBlank()) {
+            emitGateOutcome(failed = true, hardIssues = assessed.hardIssues, revisions = revisions)
             return GateOutcome(
                 report = current,
                 failed = true,
@@ -136,12 +143,27 @@ fun assessAnswer(answer: String, brief: String): GateOutcome {
     val claimIssues = checkClaimTracing(answer, brief).map { GateIssue("untraced_claim", "定性断言证据缺失：$it") } // lint:allow zh-first（T-192 审计文案）
     val issues = numericIssues(verification) + claimIssues + review.issues.map { GateIssue(it.kind, it.detail) }
     val hard = countHardIssues(verification) + if (review.hard) 1 else 0
-    return GateOutcome(
+    val outcome = GateOutcome(
         report = answer,
         failed = hard > 0,
         issues = issues,
         revisions = 0,
         hardIssues = hard,
+    )
+    emitGateOutcome(outcome.failed, outcome.hardIssues, outcome.revisions)
+    return outcome
+}
+
+/**
+ * S2.4：门禁结论发标准评测事件（`gen_ai.evaluation.result`）——观测端把门禁
+ * 失败/通过挂到事件流，与 span 同流可见。failed → score 0.0（手册口径），
+ * passed → 1.0；label 带硬问题数供快速过滤。
+ */
+private fun emitGateOutcome(failed: Boolean, hardIssues: Int, revisions: Int) {
+    EvalEvents.emit(
+        evalName = "report_gate",
+        score = if (failed) 0.0 else 1.0,
+        label = if (failed) "failed:hard=$hardIssues,revisions=$revisions" else "passed",
     )
 }
 
