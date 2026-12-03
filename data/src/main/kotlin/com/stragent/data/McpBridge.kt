@@ -397,12 +397,12 @@ class McpBridge(
         try {
             // ① 鉴权先行（AD-029）：临时令牌必须（省得同设备上别的进程扫端口白嫖）。
             //    OAuth 开启时只认 JWT；静态 token 一律不认（否则绕开过期与作用域）。
-            val principal = authGate.ensureAuthorized(exchange, token) ?: return
+            val auth = authGate.ensureAuthorized(exchange, token) ?: return
             // ② 鉴权通过后才限流（T-156 P2-13 按主体分桶）：未鉴权请求不消耗令牌桶。
             //    OAuth 模式按 JWT sub 分桶（多用户互不挤占）；静态模式单凭据=全局等价。
             val blocked = when {
                 rateLimiter == null -> false
-                oauth != null -> !oauthBuckets.tryAcquire(principal)
+                oauth != null -> !oauthBuckets.tryAcquire(auth.principal)
                 else -> !rateLimiter.tryAcquire()
             }
             if (blocked) {
@@ -464,6 +464,12 @@ class McpBridge(
             // 回包，不是请求，不适用路由头）。
             if (rpc.containsKey("method")) {
                 McpProtocol.validateRoutingHeaders({ exchange.requestHeaders.getFirst(it) }, method, params)
+            }
+            // S2.6：按工具检查作用域——tools/call 需要该工具对应的 scope tier
+            // （BASIC 可读、WRITE 才能写；STRAGENT_SCOPE_STRICT=0 回到单 scope 旧行为）
+            if (method == "tools/call") {
+                val toolName = McpToolNames.exposed((params["name"] as? JsonPrimitive)?.content ?: "")
+                if (!authGate.ensureToolScope(exchange, toolName, auth.scopes)) return
             }
             // 会话 id：MCP Streamable HTTP 标准头；缺省 default（向后兼容）
             val sessionId = exchange.requestHeaders.getFirst(SESSION_HEADER)
