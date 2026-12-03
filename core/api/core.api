@@ -1677,15 +1677,6 @@ public final class com/stragent/core/observability/CollectingSpanExporter : com/
 	public final fun spans ()Ljava/util/List;
 }
 
-public final class com/stragent/core/observability/EvalEvents {
-	public static final field EVAL_NAME Ljava/lang/String;
-	public static final field INSTANCE Lcom/stragent/core/observability/EvalEvents;
-	public static final field NAME Ljava/lang/String;
-	public static final field SCORE_LABEL Ljava/lang/String;
-	public static final field SCORE_VALUE Ljava/lang/String;
-	public final fun emit (Ljava/lang/String;DLjava/lang/String;)V
-}
-
 public final class com/stragent/core/observability/FileMetricsExporter : com/stragent/core/observability/OtelMetrics$MetricsExporter {
 	public fun <init> (Ljava/io/File;)V
 	public fun close ()V

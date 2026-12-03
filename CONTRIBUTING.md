@@ -1,8 +1,8 @@
 # 贡献指南
 
 感谢关注 STR AGENT。开 PR 之前请先读
-[docs/mcp-tool-surface.md](docs/mcp-tool-surface.md)（工具面）与
-[docs/QUICKSTART.md](docs/QUICKSTART.md)（可运行走查）。
+`docs/mcp-tool-surface.md`（工具面）与
+`docs/QUICKSTART.md`（可运行走查）。
 
 ## 工程门禁
 

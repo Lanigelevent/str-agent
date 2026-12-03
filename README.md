@@ -32,11 +32,11 @@ actual data, and every analysis step is replayable on demand.
 | 维度 | 现值 | 权威出处 |
 |---|---|---|
 | 版本号（唯一源） | `1.1.0` | 根 [build.gradle.kts](build.gradle.kts) 的 `version`（MCP `serverInfo.version` 读同值） |
-| 工具面规模 | 注册 53 条、默认形态下发 44 条 | `./gradlew :host:run --args="--list-tools"` 现取；快照 [docs/mcp-tool-surface.md](docs/mcp-tool-surface.md) |
+| 工具面规模 | 注册 53 条、默认形态下发 44 条 | `./gradlew :host:run --args="--list-tools"` 现取；快照 `docs/mcp-tool-surface.md` |
 | 全量测试 | 1,500+ 例 / 六模块（公开 CI ubuntu 五模块全量） | CI build-gate 每次实跑；本地 `./gradlew test` |
 | 覆盖率（LINE） | ≥ 87.77%（基线门禁强制） | [bench/baseline/coverage-baseline.json](bench/baseline/coverage-baseline.json)；`python scripts/coverage-gate.py` |
 | 评测基座 | 13 套件（bench）+ Spider 2.0-Lite 外部基准 + DAB 子集 + ChartQAPro 视觉子集（vision 门控，缺后端显式 SKIP） | `./gradlew :bench:benchmark` |
-| MCP 协议 | 2026-07-28 无状态核心 + Tasks 官方扩展 + OAuth 2.1 资源服务器 | [docs/mcp-tool-surface.md](docs/mcp-tool-surface.md) 头部 |
+| MCP 协议 | 2026-07-28 无状态核心 + Tasks 官方扩展 + OAuth 2.1 资源服务器 | `docs/mcp-tool-surface.md` 头部 |
 | MCP Registry | 已发布 `io.github.Lanigelevent/str-agent@1.1.0`（MCPB 分发） | [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io) · [Release v1.1.0](https://github.com/Lanigelevent/str-agent/releases/tag/v1.1.0) |
 | 静态分析 | `lint.py` 0 Errors（存量警告预算制，新文件零警告） | `python scripts/lint.py` 退出码 |
 | 许可 | Apache-2.0 | [LICENSE](LICENSE) |
@@ -167,14 +167,14 @@ MCP 客户端把服务器命令配成 `host\build\install\str-agent-mcp\bin\str-
 STRAGENT_OAUTH_ISSUER=https://idp.example.com docker compose up -d --build
 ```
 
-拿到 JWT 后请求与路线 A 同形（`http://127.0.0.1:7787/mcp`，`Authorization: Bearer <JWT>`）；容器内 `STRAGENT_HTTP_BIND=0.0.0.0` 由 compose 固定，数据卷为 `str-agent-data`。**T-146（BREAKING）**：compose 未设 `STRAGENT_OAUTH_ISSUER` 时 `up` 在启动前直接报错退出；启用 OAuth 后静态 Bearer token 失效，token 从 IdP 签发。容器 OAuth 全链需真实 IdP 环境（见 [QUICKSTART](docs/QUICKSTART.md)）。
+拿到 JWT 后请求与路线 A 同形（`http://127.0.0.1:7787/mcp`，`Authorization: Bearer <JWT>`）；容器内 `STRAGENT_HTTP_BIND=0.0.0.0` 由 compose 固定，数据卷为 `str-agent-data`。**T-146（BREAKING）**：compose 未设 `STRAGENT_OAUTH_ISSUER` 时 `up` 在启动前直接报错退出；启用 OAuth 后静态 Bearer token 失效，token 从 IdP 签发。容器 OAuth 全链需真实 IdP 环境（见 `QUICKSTART`）。
 
 ### 溯源回放与导出（可选）
 
 - `stragent_provenance`：取溯源清单并**当场重放**，核对报告中数字来自哪一行。
 - `stragent_export_report`：xlsx / docx / pdf / pptx / html / landing；有溯源时自动插「报告元信息」节（数据集名 + 短哈希 + 数据时点）。
 
-更完整的走查与协议字段见 [QUICKSTART](docs/QUICKSTART.md) 与 [mcp-tool-surface.md](docs/mcp-tool-surface.md)。
+更完整的走查与协议字段见 `QUICKSTART` 与 `mcp-tool-surface.md`。
 
 ## 我要改代码（开发者）
 
@@ -351,8 +351,8 @@ A：能——标准 MCP 服务器（stdio 或 Streamable HTTP）。配置示例�
 | [docs/D1-overview.md](docs/D1-overview.md) | 定位、适用范围、角色、术语表 |
 | [docs/D2-architecture.md](docs/D2-architecture.md) | 模块分层、报告管线六步、执行保证、诚实限制 |
 | [docs/D3-decisions.md](docs/D3-decisions.md) | 系统为什么长成这样（ADR 摘要，含被接受的代价） |
-| [docs/mcp-tool-surface.md](docs/mcp-tool-surface.md) | MCP 工具面运行时快照（默认 44 条） |
-| [docs/QUICKSTART.md](docs/QUICKSTART.md) | 从 CSV 到已验证报告的可运行走查 |
+| `docs/mcp-tool-surface.md` | MCP 工具面运行时快照（默认 44 条） |
+| `docs/QUICKSTART.md` | 从 CSV 到已验证报告的可运行走查 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 工程门禁与「改一个工具的完整流程」 |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | 社区行为准则（Contributor Covenant 2.1） |
 | [SECURITY.md](SECURITY.md) | 信任模型与安全披露渠道 |
@@ -361,7 +361,7 @@ A：能——标准 MCP 服务器（stdio 或 Streamable HTTP）。配置示例�
 
 ## 提问与反馈
 
-使用问题先查 [QUICKSTART](docs/QUICKSTART.md) 与上方文档表；提交 issue 请用模板
+使用问题先查 `QUICKSTART` 与上方文档表；提交 issue 请用模板
 （**Bug 报告** / **能力提案**）。能力提案模板内置定位过滤器自查——涉及自带 UI、NL2SQL、
 SaaS 托管等已声明非目标的提案会被关闭并指向决策文档。
 
