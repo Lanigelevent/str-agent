@@ -18,6 +18,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,6 +59,18 @@ class ToolsPortTest {
             ),
             names,
         )
+    }
+
+    @Test
+    fun `tools_list——形状与 MCP tools-list 对齐（resultType 加缓存提示）`() {
+        // S2.2：内部扩展口的目录结果与 MCP tools/list 同形状——判别字段 +
+        // 缓存提示齐全，客户端（外部 Agent）一套解析逻辑吃两个口。
+        val response = execAbility(datasets, "stragent_tools_list", "{}")
+        val result = response["result"] as JsonObject
+        assertEquals("complete", result["resultType"]!!.jsonPrimitive.content, "判别字段：$result")
+        assertEquals(300_000L, result["ttlMs"]!!.jsonPrimitive.long, "缓存提示 ttlMs：$result")
+        assertEquals("session", result["cacheScope"]!!.jsonPrimitive.content, "缓存提示 cacheScope：$result")
+        assertTrue(result["tools"] is JsonArray, "目录仍在：$result")
     }
 
     @Test

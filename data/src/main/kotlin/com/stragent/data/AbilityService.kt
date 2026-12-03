@@ -431,8 +431,14 @@ object StrAgentAbilities {
      *  对外扩展口：stragent_tools_list / stragent_tools_call 把 agent 工具目录开放给
      *  外部 Agent（stepfun.ts 注释里的 A2A 方向——App 作为被调方）。 */
     fun dispatch(datasets: AbilityDatasets, method: String, params: JsonObject, extraTools: List<AgentTool> = emptyList()): JsonObject = when (method) {
+        // S2.2：形状与 MCP tools/list 对齐——resultType 判别字段 + 缓存提示
+        //（ttlMs/cacheScope）。目录由调用方传入的 extraTools 决定、每次现算，
+        // 新鲜度提示按 session 口径给 5 分钟，客户端自行决定缓存策略。
         "stragent_tools_list" -> buildJsonObject {
+            put("resultType", "complete")
             put("tools", kotlinx.serialization.json.JsonArray(toolsCatalog(datasets, extraTools)))
+            put("ttlMs", 300_000L)
+            put("cacheScope", "session")
         }
         "stragent_tools_call" -> {
             val name = params["name"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
