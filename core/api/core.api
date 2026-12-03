@@ -1690,8 +1690,12 @@ public final class com/stragent/core/observability/FileSpanExporter : com/strage
 }
 
 public final class com/stragent/core/observability/GenAiAttrs {
+	public static final field FINISH_REASONS Ljava/lang/String;
+	public static final field INPUT_TOKENS Ljava/lang/String;
 	public static final field INSTANCE Lcom/stragent/core/observability/GenAiAttrs;
 	public static final field OPERATION_NAME Ljava/lang/String;
+	public static final field OUTPUT_TOKENS Ljava/lang/String;
+	public static final field PROVIDER_NAME Ljava/lang/String;
 	public static final field SYSTEM Ljava/lang/String;
 	public static final field TOOL_NAME Ljava/lang/String;
 	public static final field USAGE_TOTAL_TOKENS Ljava/lang/String;

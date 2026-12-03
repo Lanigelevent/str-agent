@@ -110,7 +110,10 @@ class InsightTraceTest {
         val attrs = root.attributesSnapshot()
 
         assertEquals("generate", attrs["gen_ai.operation.name"])
-        assertEquals("str_agent", attrs["gen_ai.system"])
+        // S2.3：semconv v1.37.0 起 system → provider.name（直接替换，旧名不在场——
+        // 双写仅在观测端只认旧名时按 ADR-045 补）
+        assertEquals("str_agent", attrs["gen_ai.provider.name"])
+        assertFalse(attrs.containsKey("gen_ai.system"), "旧名已按 semconv 改名移除：$attrs")
         assertEquals(1234L, attrs["gen_ai.usage.total_tokens"])
         assertEquals("editorial-v1", attrs["str_agent.engine.id"])
         assertEquals(true, attrs["str_agent.autonomous"])

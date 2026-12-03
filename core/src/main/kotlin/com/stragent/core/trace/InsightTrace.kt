@@ -124,10 +124,12 @@ data class InsightTrace(
         }
         rootSpan
             // GenAI 语义约定：操作名与 token 用量（本服务只拿得到 total_tokens，
-            // 输入/输出拆分不在 LlmClient 契约里——不拆成两个编出来的数）。
+            // 输入/输出拆分不在 LlmClient 契约里——不拆成两个编出来的数，S2.3 偏离见 ADR-045）。
             // T-164：属性名走单一映射层（GenAiAttrs），conventions 改名只动一处。
             .set(GenAiAttrs.OPERATION_NAME, "generate")
-            .set(GenAiAttrs.SYSTEM, "str_agent")
+            // S2.3：semconv v1.37.0 起 system → provider.name（直接替换，不双写——
+            // 若观测端只认旧名，按 ADR-045 补双写一个版本周期）
+            .set(GenAiAttrs.PROVIDER_NAME, "str_agent")
             .set(GenAiAttrs.USAGE_TOTAL_TOKENS, totalTokens.toLong())
             .set("str_agent.engine.id", engineId ?: "unknown")
             .set("str_agent.autonomous", autonomous)

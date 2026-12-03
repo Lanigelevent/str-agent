@@ -69,7 +69,7 @@ class OtelReportTraceTest {
                 val attrs = root.attributesSnapshot()
                 assertEquals("otel样本", attrs["str_agent.dataset.name"])
                 assertEquals("generate", attrs["gen_ai.operation.name"])
-                assertEquals("str_agent", attrs["gen_ai.system"])
+                assertEquals("str_agent", attrs["gen_ai.provider.name"])
                 val tokens = attrs["gen_ai.usage.total_tokens"] as Long
                 assertTrue(tokens > 0, "假模型也报 token 数：$attrs")
                 val expectedCost = Math.round(tokens / 1000.0 * 0.01 * 1_000_000.0) / 1_000_000.0

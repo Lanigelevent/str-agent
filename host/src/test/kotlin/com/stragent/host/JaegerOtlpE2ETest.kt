@@ -11,6 +11,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -188,7 +189,9 @@ class JaegerOtlpE2ETest {
 
                     // GenAI 语义与 token 计数
                     assertEquals("generate", reportSpan.tag("gen_ai.operation.name"))
-                    assertEquals("str_agent", reportSpan.tag("gen_ai.system"))
+                    // S2.3：semconv v1.37.0 起 system → provider.name（wire 级改名落地）
+                    assertEquals("str_agent", reportSpan.tag("gen_ai.provider.name"))
+                    assertNull(reportSpan.tag("gen_ai.system"), "旧名不得出现在导出 wire：$reportSpan")
                     assertTrue((reportSpan.tag("gen_ai.usage.total_tokens")?.toLongOrNull() ?: 0L) > 0)
                     assertEquals("execute_tool", toolSpan.tag("gen_ai.operation.name"))
                     assertEquals("stragent_generate_report", toolSpan.tag("gen_ai.tool.name"))
