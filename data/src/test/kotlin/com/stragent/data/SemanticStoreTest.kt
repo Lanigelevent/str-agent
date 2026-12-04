@@ -30,6 +30,28 @@ class SemanticStoreTest {
 
     private fun tempDir() = Files.createTempDirectory("str-agent-sem").toFile()
 
+    // ---- S3.6 弃用链 ----
+
+    @Test
+    fun `弃用术语默认不出现——includeDeprecated 过滤`() {
+        val kv = MapStore()
+        val store = SemanticStore(kv)
+        assertTrue(store.upsertFromFile(TermEntry("sales", "销售额", definition = "不含退货")))
+        assertTrue(
+            store.upsertFromFile(
+                TermEntry("sales_old", "旧销售额", definition = "含退货", deprecatedAt = 1L, replacedBy = "sales"),
+            ),
+        )
+        // 默认：弃用项不进列表（新报告不该引用旧口径）
+        val active = store.listTerms()
+        assertEquals(1, active.size)
+        assertEquals("sales", active.single().id)
+        // 显式：弃用链保留（文件导出/审计面）
+        val all = store.listTerms(includeDeprecated = true)
+        assertEquals(2, all.size)
+        assertTrue(all.any { it.id == "sales_old" && it.deprecatedAt == 1L && it.replacedBy == "sales" })
+    }
+
     // ---- 基本 CRUD ----
 
     @Test

@@ -107,9 +107,9 @@ class SemanticFileCodec(
 
     private val idPattern = Regex("^[a-z][a-z0-9_]{0,63}$")
 
-    /** 导出：terms/metrics 按 id 排序，同内容字节一致（S3.5 哈希比对的前提） */
+    /** 导出：terms/metrics 按 id 排序，同内容字节一致（S3.5 哈希比对的前提）。S3.6：含弃用链（历史面保留） */
     fun export(): String {
-        val terms = termStore.listTerms().sortedBy { it.id }.map { it.toEntry() }
+        val terms = termStore.listTerms(includeDeprecated = true).sortedBy { it.id }.map { it.toEntry() }
         val metrics = metricStore.listAll().sortedBy { it.id }.map { it.toEntry() }
         return json.encodeToString(SemanticFile(1, terms, metrics))
     }
@@ -134,7 +134,7 @@ class SemanticFileCodec(
         val metricIds = file.metrics.map { it.id }
         require(metricIds.toSet().size == metricIds.size) { "文件内指标 id 重复" } // lint:allow zh-first（文件格式校验消息）
 
-        val existingTerms = termStore.listTerms().associateBy { it.id }
+        val existingTerms = termStore.listTerms(includeDeprecated = true).associateBy { it.id }
         val fileTermIdSet = termIds.toSet()
         // schema 规则 4：replacedBy 指向已存在的 id（文件内优先，其次库内）
         val knownTermIds = fileTermIdSet + existingTerms.keys

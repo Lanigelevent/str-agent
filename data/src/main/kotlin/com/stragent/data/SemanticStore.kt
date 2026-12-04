@@ -44,9 +44,17 @@ private data class StoredTerm(
 class SemanticStore(private val kv: DatasetStore) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** 读全部术语（按 updatedAt 降序，新的在前） */
-    fun listTerms(): List<SemanticTerm> =
-        loadRaw().sortedByDescending { it.updatedAt }
+    /**
+     * 读全部术语（按 updatedAt 降序，新的在前）。
+     *
+     * S3.6：默认**过滤已弃用项**（deprecatedAt 非空 = 不再用于新报告）——
+     * 报告路径、语义块注入、目录查询都走默认值，弃用口径不静默漏进新报告；
+     * 文件导出等需要保留弃用链的历史面显式传 `includeDeprecated = true`。
+     */
+    fun listTerms(includeDeprecated: Boolean = false): List<SemanticTerm> =
+        loadRaw()
+            .filter { includeDeprecated || it.deprecatedAt == null }
+            .sortedByDescending { it.updatedAt }
             .map { it.toTerm() }
 
     /** 按术语名归一查找 */

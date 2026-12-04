@@ -6,6 +6,7 @@ import com.stragent.core.ai.GenerationCancelled
 import com.stragent.core.ai.chatStep
 import com.stragent.core.observability.EvalEvents
 import com.stragent.core.ports.LlmClient
+import com.stragent.core.semantic.SemanticTerm
 import com.stragent.core.verify.VerificationResult
 import com.stragent.core.verify.countHardIssues
 import com.stragent.core.verify.verifyReport
@@ -66,6 +67,8 @@ data class GateOutcome(
  * @param structured 是否结构化报告类型（决定是否检查四段结构块）
  * @param findings Agent 引擎的采编日志（经典路径为空；用于发现覆盖检查）
  * @param language 报告语言档位（T-173）：写作审计的套话词表与结构块标记按语言取
+ * @param deprecatedTerms S3.6：已弃用术语（deprecatedAt 非空）——报告文本引用其名即报
+ *        `deprecated_term` 软问题（弃用口径不该进新报告，但报告已生成时如实标记不静默）
  */
 fun runReportGate(
     report: String,
@@ -77,6 +80,7 @@ fun runReportGate(
     cancelSignal: () -> Boolean = { false },
     onRound: ((round: Int, hardIssues: Int) -> Unit)? = null,
     language: ReportLanguage = ReportLanguage.ZH,
+    deprecatedTerms: List<SemanticTerm> = emptyList(),
     revise: (issues: List<GateIssue>, currentReport: String, round: Int) -> GateRevision,
 ): GateOutcome {
     var current = report
@@ -85,7 +89,9 @@ fun runReportGate(
     var truncated = false
 
     while (true) {
-        val assessed = assessReport(current, brief, targetChars, structured, findings, language)
+        val assessed = assessReport(
+            current, brief, targetChars, structured, findings, language, deprecatedTerms,
+        )
         if (assessed.hardIssues == 0 || revisions >= maxRevisions) {
             emitGateOutcome(
                 failed = assessed.hardIssues > 0,
@@ -176,6 +182,7 @@ private fun assessReport(
     structured: Boolean,
     findings: List<AgentFindingCard>,
     language: ReportLanguage = ReportLanguage.ZH,
+    deprecatedTerms: List<SemanticTerm> = emptyList(),
 ): GateAssessment {
     val verification = verifyReport(report, brief)
     val audit = WritingAudit.audit(report, targetChars, structured, language)
@@ -190,6 +197,13 @@ private fun assessReport(
         review.issues.forEach { add(GateIssue(it.kind, it.detail)) }
         // T-192：定性断言实体级回链——软问题（显式降级不静默，不触发修订不计 hard）
         checkClaimTracing(report, brief).forEach { add(GateIssue("untraced_claim", "定性断言证据缺失：$it")) } // lint:allow zh-first（T-192 审计文案，与既有 gate 文案同源）
+        // S3.6：报告引用了已弃用术语——弃用链保留旧定义指向新定义，新报告不该沿用旧口径
+        deprecatedTerms.forEach { term ->
+            if (term.name.isNotBlank() && report.contains(term.name)) {
+                val replaced = term.replacedBy?.let { "（已被 $it 取代）" } ?: "" // lint:allow zh-first（门禁文案，用户面可读）
+                add(GateIssue("deprecated_term", "术语「${term.name}」已弃用$replaced：报告仍引用弃用口径")) // lint:allow zh-first（S3.6 门禁文案，用户面可读）
+            }
+        }
     }
     val hard = countHardIssues(verification) +
         (if (audit.hard) 1 else 0) +

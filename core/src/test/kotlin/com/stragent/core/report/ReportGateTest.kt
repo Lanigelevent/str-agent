@@ -126,6 +126,35 @@ class ReportGateTest {
     }
 
     @Test
+    fun `报告引用弃用术语触发门禁——deprecated_term 软问题`() {
+        val deprecated = com.stragent.core.semantic.SemanticTerm(
+            id = "sales_old",
+            name = "旧销售额",
+            source = "file",
+            createdAt = 1L,
+            updatedAt = 1L,
+            deprecatedAt = 2L,
+            replacedBy = "sales",
+        )
+        // 干净报告但引用了弃用术语名 → deprecated_term 软问题（不判失败、不触发修订）
+        val reportMentioningOld = "## 总体概览\n\n旧销售额合计 1500 元。\n"
+        val outcome = runReportGate(
+            reportMentioningOld, brief,
+            deprecatedTerms = listOf(deprecated),
+        ) { _, _, _ -> GateRevision(reportMentioningOld) }
+        assertFalse(outcome.failed, "弃用引用是软问题，不判失败")
+        assertTrue(
+            outcome.issues.any { it.kind == "deprecated_term" },
+            "弃用引用必报 deprecated_term：${outcome.issues.map { it.kind }}",
+        )
+        // 报告不引用弃用术语 → 无该问题
+        val clean = runReportGate(cleanReport, brief, deprecatedTerms = listOf(deprecated)) { _, _, _ ->
+            GateRevision(cleanReport)
+        }
+        assertTrue(clean.issues.none { it.kind == "deprecated_term" }, "未引用不应报")
+    }
+
+    @Test
     fun `修订抛普通异常——保留原稿并标记失败，不把报告换成异常`() {
         val outcome = runReportGate(dirtyReport, brief) { _, _, _ -> error("网络抖动") }
         assertTrue(outcome.failed)
