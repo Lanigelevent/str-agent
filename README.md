@@ -209,7 +209,7 @@ registry/       MCP Registry 发布口径
 
 依赖方向单向：`host → data → str-agent → core`；`bench` / `engine-duckdb` → `core` 为旁路（AD-011 / C-02，`./gradlew apiCheck` 判公开面漂移）。
 
-文档入口：[docs/INDEX.md](docs/INDEX.md)（唯一导航、权威映射、取数命令）；历史与证据：[records/INDEX.md](records/INDEX.md)（原文冻结，历史链接豁免）。
+文档入口：[docs/INDEX.md](docs/INDEX.md)（唯一导航、权威映射、取数命令）；历史与证据：`records/INDEX.md`（原文冻结，历史链接豁免）。
 
 ## 测试
 
@@ -249,7 +249,7 @@ python scripts/secret-scan.py
 - `git add <显式路径>`，禁止 `git add -A`；提交前 `git status` 核对暂存清单。
 - PR 附相关测试与门禁实测输出；新门禁配「故意造 FAIL」的负控证据。
 - 贡献指南入口按端区分（纯文本，不做跨端链接）：Gitea 端 `docs/CONTRIBUTING.md`；GitHub 端 `CONTRIBUTING.md`。
-- 接手顺序：[docs/INDEX.md](docs/INDEX.md) → [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) → 数值现取（[docs/INDEX.md](docs/INDEX.md) §6）→ 待办（[records/D7-tasks.md](records/D7-tasks.md)）→ 运维（[docs/OPERATIONS.md](docs/OPERATIONS.md)）。
+- 接手顺序：[docs/INDEX.md](docs/INDEX.md) → [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) → 数值现取（[docs/INDEX.md](docs/INDEX.md) §6）→ 待办（`records/D7-tasks.md`）→ 运维（[docs/OPERATIONS.md](docs/OPERATIONS.md)）。
 - 惠及发版的仓规：公开面变更必 `apiDump`；生成文件必 `--write`；金标必 LF；依赖版本不升；推送需显式授权。
 
 ## 许可证

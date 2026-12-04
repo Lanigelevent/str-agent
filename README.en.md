@@ -210,7 +210,7 @@ registry/       MCP Registry publication notes
 
 Dependency direction is one-way: `host → data → str-agent → core`; `bench` / `engine-duckdb` → `core` are side paths (AD-011 / C-02; `./gradlew apiCheck` detects public-surface drift).
 
-Docs entry: [docs/INDEX.md](docs/INDEX.md) (single navigation, authority map, value lookup). History and evidence: [records/INDEX.md](records/INDEX.md) (frozen, historical links exempt).
+Docs entry: [docs/INDEX.md](docs/INDEX.md) (single navigation, authority map, value lookup). History and evidence: `records/INDEX.md` (frozen, historical links exempt).
 
 ## Testing
 
@@ -250,7 +250,7 @@ Three red lines: hand-editing generated files (`ReportLibData.kt` etc.) turns `-
 - Use `git add <explicit path>`; `git add -A` is forbidden; check `git status` before committing.
 - PRs must attach the relevant test and gate output; new gates need negative-control evidence (deliberately injected FAIL).
 - Contribution guide, by remote (plain text, no cross-remote links): Gitea checkout `docs/CONTRIBUTING.md`; GitHub checkout `CONTRIBUTING.md`.
-- Onboarding order: [docs/INDEX.md](docs/INDEX.md) → [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) → value lookup ([docs/INDEX.md](docs/INDEX.md) §6) → tasks ([records/D7-tasks.md](records/D7-tasks.md)) → operations ([docs/OPERATIONS.md](docs/OPERATIONS.md)).
+- Onboarding order: [docs/INDEX.md](docs/INDEX.md) → [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) → value lookup ([docs/INDEX.md](docs/INDEX.md) §6) → tasks (`records/D7-tasks.md`) → operations ([docs/OPERATIONS.md](docs/OPERATIONS.md)).
 - Release-related rules: public-surface changes require `apiDump`; generated files require `--write`; golden fixtures must stay LF; do not bump dependency versions; pushing requires explicit authorization.
 
 ## License
