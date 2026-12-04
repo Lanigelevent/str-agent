@@ -1,373 +1,261 @@
 # STR AGENT · Deterministic Provenance-Gated Data Analysis Agent
 
+![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![CI](https://github.com/Lanigelevent/str-agent/actions/workflows/ci.yml/badge.svg)
-![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)
-![JDK](https://img.shields.io/badge/JDK-17%2B-blue.svg)
-![MCP](https://img.shields.io/badge/MCP-2026--07--28-green.svg)
-![Tests](https://img.shields.io/badge/tests-1500%2B-brightgreen.svg)
+![JDK](https://img.shields.io/badge/JDK-17%2B-blue)
+![MCP](https://img.shields.io/badge/MCP-2026--07--28-green)
 
-**[中文文档](README.md)** | English
+[简体中文](README.md) | [English](README.en.md)
 
-> Hand off "import data -> compute metrics -> generate a Chinese industry report" to a single
-> tool call — **every number in the generated report is machine-verified against the actual data
-> and traceable back to source rows**. Technically a pure-JVM agent plugin assembled as a headless
-> MCP server (stdio / Streamable HTTP), pluggable into any MCP client.
+## Project Overview
 
-**TL;DR** — a deterministic, provenance-gated data-analysis agent: every number in a generated
-report is machine-verified against the data, and every analysis step is replayable on demand.
+Hand off "import data → clean → compute metrics → write a report" to a single tool call: pick the data, call `generate_report`, and a Chinese analysis report is produced — with **every number traceable back to source rows**.
 
-## Table of contents
+Technically it is a pure-JVM agent plugin: a UI-less core plugin library, assembled by a reference host into a headless MCP server (stdio / HTTP transports), pluggable into any MCP client. Numbers are audited by code; the report text is written by a model; SQL is supplied by the caller.
 
-- [Current status](#current-status) · [Why it is different](#why-it-is-different-gates-are-code-not-models) · [What problems it solves](#what-problems-it-solves) · [Capabilities](#capabilities)
-- [I want to use it](#i-want-to-use-it-user) · [ README](#i-want-to-change-code-developer)
-- [Architecture](#architecture-and-module-responsibilities) · [Key design decisions](#key-design-decisions-adr) · [Configuration](#configuration-data-locations-and-environment-variables)
-- [Data & security](#data--security) · [Quality gates](#quality-gates-and-their-boundaries) · [Known limitations](#known-limitations)
-- [CI & delivery](#ci-and-delivery-status) · [Troubleshooting](#troubleshooting) · [FAQ](#faq)
-- [Release](#release-and-versioning) · [Docs](#documentation-map) · [Questions](#questions-and-feedback) · [Contributing](#contributing) · [Acknowledgements](#references-and-acknowledgements)
+Scope (read first): no bundled UI or installer (AD-020), no natural-language-to-SQL (AD-013/AD-024), no arbitrary Python/pandas execution platform, no SaaS / multi-tenancy; networked `web_search` / `web_fetch` stay off the public tool surface. The product does: data → deterministic gates → Chinese report. Report-quality conclusions must be verified by you; this page does not vouch for them.
 
-## Current status
-
-Values are point-in-time snapshots; **code and CI win when they drift** (public numbers are
-re-proven by CI on every run, not static claims):
-
-| Dimension | Value | Authoritative source |
-|---|---|---|
-| Version (single source) | `1.1.0` | `version` in root [build.gradle.kts](build.gradle.kts) (MCP `serverInfo.version` reads the same) |
-| Tool surface | 53 registered / 44 default | `--list-tools` at runtime; snapshot in `docs/mcp-tool-surface.md` |
-| Tests | 1,500+ across six modules (public CI: five modules on ubuntu) | CI build-gate every run; local `./gradlew test` |
-| Line coverage | >= 87.77% (baseline gate enforced) | [bench/baseline/coverage-baseline.json](bench/baseline/coverage-baseline.json); `python scripts/coverage-gate.py` |
-| Evaluation | 13 bench suites + Spider 2.0-Lite & DAB external benches + ChartQAPro vision subset (gated on a vision backend; explicit SKIP otherwise) | `./gradlew :bench:benchmark` |
-| MCP protocol | 2026-07-28 stateless core + official Tasks extension + OAuth 2.1 resource server | `docs/mcp-tool-surface.md` header |
-| MCP Registry | Published as `io.github.Lanigelevent/str-agent@1.1.0` (MCPB distribution) | [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io) · [Release v1.1.0](https://github.com/Lanigelevent/str-agent/releases/tag/v1.1.0) |
-| Static analysis | `lint.py` 0 errors (budgeted legacy warnings; zero for new files) | `python scripts/lint.py` exit code |
-| License | Apache-2.0 | [LICENSE](LICENSE) |
-
-## Why it is different: gates are code, not models
-
-Most LLM report generators rely on LLM self-review — which can fabricate. STR AGENT takes the
-opposite path:
-
-- **Numeric whitelist gate** (`verifyReport`): every number in a report is extracted, normalized
-  (full-width digits, magnitude units, Unicode minus), and checked against a whitelist **derived
-  from the data itself** — anything outside is flagged as unprovenanced.
-- **Formula recheck**: arithmetic in the report is recomputed from data; `50.6%` is checked as `0.506`.
-- **Claim-level tracing**: subjects of qualitative claims must exist in the evidence corpus,
-  otherwise flagged as unsupported.
-- **Provenance manifest**: every tool call is recorded (args hash + result hash + dataset hash +
-  **data as-of time**) and can be **deterministically replayed** (`stragent_provenance`).
-- **Mutation gate guards the guard**: the verifier itself is mutation-tested in CI (kill rate >= 80%).
-
-## What problems it solves
-
-Three recurring business failures, each turned into a **rollback-able / checkable / replay-able** action:
-
-1. **"Where did this number come from?"** — every number lands in the whitelist;
-   `stragent_provenance` replays the whole chain on demand.
-2. **"Manual spreadsheet rollups copy errors"** — import infers column types and returns the
-   reasoning; files over 10k rows use deterministic systematic sampling with `sourceRow` back-links.
-3. **"Same analysis, different results"** — dual-engine data layer shares one normalization;
-   `engine-parity` cross-checks per sample; reports always run on tier-1.
-
-A typical run (local-only by default):
-
-1. Start the reference host (JDK 17) -> `tools/list` (44 tools in default shape).
-2. `stragent_import_table` a CSV -> get a content-fingerprint `datasetId`.
-3. `stragent_get_group_aggregate` -> `stragent_list_rows` -> `stragent_generate_report`
-   (bring your own LLM endpoint via `STRAGENT_API_KEY`).
-
-> By-design branch: without an LLM key, data and deterministic audit tools still work; only the
-> report chain is unavailable. The gates keep working.
-
-## Capabilities
-
-| Area | What you get |
+| Key fact | Value |
 |---|---|
-| 53 registered tools (44 default) | Import (CSV/xlsx/ods/docx/PDF/parquet/text) · profile · aggregate · trend · correlation · forecast · what-if · regression · hypothesis test · charts · export |
-| Dual engine | tier-1 in-memory (<= 10k rows; reports always here) + tier-2 DuckDB, cross-checked per sample |
-| Semantic layer | Executable metric definitions with write-time conflict detection |
-| Report gate | Deterministic `ReportGate`: hard issues -> bounded LLM revision -> still failing => `gateFailed=true`, never silently passes |
-| MCP native | stdio + Streamable HTTP, MCP 2026-07-28 compliance, OAuth 2.1 resource server, async tasks (handles survive restart), elicitation, progress streaming |
-| Privacy shield (opt-in) | Outbound PII masking (deterministic per-request `[[P1]]` placeholders) + **secrets & high-entropy token fallback** (11 curated prefixes + Shannon entropy; filenames/domains/UUIDs untouched) |
-| Injection hardening | Per-cell rule neutralization (R1-R8) + adversarial corpus + import-time scan receipts + **injection scan on all four db return paths** (visibility, not blocking) |
-| Provenance freshness | Manifest carries **dataset as-of time**; exports embed an auto "report metadata" section — annotation, not validity judgment |
-| Honest degradation | Semantic review may fail — and **says so** (`qualityNotes`), never silently claims audited |
+| Platform | JVM 17+ (verified on Windows; Linux + JDK 17 container verified; macOS not verified). Pure JVM, no Android / GUI dependency |
+| Dependencies | JDK 17 to build/run; bundled Gradle Wrapper 8.10.2 (SHA-256 pinned); `core` / `str-agent` have zero third-party runtime deps; the host module adds PDFBox and Batik; tier-2 uses DuckDB JDBC; Python 3 only for gate scripts |
+| Network | The tool never initiates network calls; HTTP binds `127.0.0.1:7787` (Bearer) by default. Outbound only: your LLM endpoint, vision endpoint, optional read-only object-storage import, optional OTel export, and in-report-chain `web_search` |
+| License | Proprietary on Gitea; Apache-2.0 on the GitHub mirror (see "License") |
 
-## I want to use it (user)
 
-**Prerequisites**: JDK 17+ with `JAVA_HOME`; no Gradle install needed (wrapper pinned by SHA-256).
+## Table of Contents
 
-### Route A · HTTP long-running server (recommended)
+- [Project Overview](#project-overview)
+- [Use Cases](#use-cases)
+- [Core Features](#core-features)
+- [Installation & Usage](#installation--usage)
+- [Configuration](#configuration)
+- [Usage Examples](#usage-examples)
+- [Repository Layout](#repository-layout)
+- [Testing](#testing)
+- [Contributing](#contributing)
+- [License](#license)
 
-```bash
-./gradlew :host:installDist
-STRAGENT_HOME=~/.str-agent host/build/install/str-agent-mcp/bin/str-agent-mcp
+## Use Cases
 
-# separate terminal: fetch token (32 hex chars)
-host/build/install/str-agent-mcp/bin/str-agent-mcp token
+- Import CSV / Excel data and generate a Chinese analysis report with numeric provenance.
+- Scenarios where every number must trace to source rows and each analysis must be replayable.
+- Calling data-analysis capabilities from an MCP client (Claude Desktop, etc.) over stdio or HTTP.
+- Intranet / offline environments: loopback-only HTTP by default; zero outbound when OTel is unconfigured.
+
+Not suitable for:
+
+- A standalone desktop app or installer; NL-to-SQL; an arbitrary Python/pandas execution platform.
+- SaaS / multi-tenant / high availability; many concurrent jobs (Tasks are in-process, bounded, lost on restart).
+- Expecting gates to guarantee correctness of conclusions — gates guarantee numeric provenance only.
+
+## Core Features
+
+| Capability | Description | Entry |
+|---|---|---|
+| Four data contracts | `stragent_import_table` / `stragent_column_profile` / `stragent_group_aggregate` / `stragent_list_rows`, field-by-field cross-language golden tests | MCP `tools/call` |
+| Report generation | Data → deterministic gates → Chinese report; every number must enter the `allowed_numbers` whitelist | `stragent_generate_report` |
+| Numeric provenance and formula recheck | Pure-code `verifyReport`: numbers outside the whitelist are "unprovenanced"; formulas must recompute from sourced operands | `core/verify` |
+| Provenance ledger | Every tool call records parameters + result hash + dataset hash; replayable on demand | `stragent_provenance` |
+| Dual-track data layer | tier-1 in-memory engine (≤ 10,000 rows; the report path always uses it); tier-2 DuckDB serves exploration and intermediate aggregation only | `engine-duckdb/`; `engine-parity` per-sample comparison |
+| Report export | `.xlsx` / `.docx` / `.pdf` / `.pptx` / offline `.html` | Report tools |
+| Elicitation | Two-round form → validate → re-ask; returns `cancel` immediately when no channel exists | `stragent_elicit_input` |
+| Progress and streaming | `_meta.progressToken` progress frames; SSE with `Accept: text/event-stream`; token-by-token body reassembly | MCP headers / `_meta` |
+
+### Known Limitations
+
+| Limitation | Meaning | How to check |
+|---|---|---|
+| Numeric gate is not a semantic gate | `verifyReport` checks numeric and formula provenance; claim quality relies on coarse heuristics and may miss complex phrasing | `:core:test --tests "com.stragent.core.verify.*"` |
+| Report caliber = sample caliber | Reports over > 10,000 rows use deterministic systematic sampling; numbers describe the sample | import receipt `rows` / `analyzedRows` / `sampling.fingerprint` |
+| Incomplete i18n | Model-facing text (tool descriptions / receipts / prompts) is deliberately zh-first; `messages_en` covers framework keys only | `core/src/main/resources/i18n/messages_en.properties` |
+| tier-2 is exploration-only | Large wide tables cannot be reported online; reports always use tier-1 | `bench:benchmark` `engine-parity` |
+| No real-IdP OAuth interop | OAuth 2.1 verified only against an RS256 self-built stub; remote bind refuses to start without an issuer (fail-closed) | `OAuthResourceServerTest` / `T146RemoteFailClosedTest` |
+| Single runner, single concurrency; CI is not a sandbox | Jobs run with the runner user's privileges and can read that user's files | Keep repo and instance private |
+| macOS not verified | Linux verified; macOS uncovered | Run the full gates on the target platform |
+| Task recovery is handle-level | After restart, terminal task handles remain readable within TTL; non-terminal become failed (no resume); persistence is best-effort | `McpTaskStorePersistenceTest` |
+| License difference (now resolved) | Apache-2.0 is declared on both remotes from 2026-12-03; the legacy proprietary `LICENSE.txt` on Gitea must be replaced with the delivery | See "License" |
+
+## Installation & Usage
+
+### Requirements
+
+| Item | Requirement |
+|---|---|
+| JDK | 17+, with `JAVA_HOME` set |
+| Build | Bundled Gradle Wrapper 8.10.2 (no preinstalled Gradle); first build needs network for dependencies |
+| Console | On Windows run `chcp 65001` first, or Chinese banners/receipts render garbled (server data is UTF-8) |
+| Python | 3.x, gate scripts only; not needed to run the product |
+| Docker | Only for the container path |
+
+### Route A: long-running HTTP service (recommended)
+
+```cmd
+gradlew.bat :host:installDist
+set STRAGENT_HOME=%USERPROFILE%\.str-agent
+host\build\install\str-agent-mcp\bin\str-agent-mcp.bat
 ```
 
-```bash
-curl -s -H "Authorization: Bearer <token>" -H "Content-Type: application/json; charset=utf-8" \
-  --data-binary '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
-  http://127.0.0.1:7787/mcp
+Expected banner (excerpt; the fingerprint differs per install):
+
+```text
+Str Agent · headless MCP host started
+  MCP bridge : http://127.0.0.1:7787/mcp (Bearer auth)
+  MCP token  : auth enabled (fingerprint xxxxxxxx; use --token for the full value)
 ```
 
-Expected: `result.tools` = current shape count (44 by default; more when sandbox/vision/db are
-authorized — always re-check with `--list-tools`). Full walkthrough: `docs/QUICKSTART.md`.
+Fetch the token in another window (prints the 32-hex value only):
 
-### Route B · stdio (client-spawned, no token)
-
-Point your MCP client at
-`host/build/install/str-agent-mcp/bin/str-agent-mcp --transport stdio` — process boundary is the
-trust boundary:
-
-```json
-{
-  "mcpServers": {
-    "str-agent": {
-      "command": "host/build/install/str-agent-mcp/bin/str-agent-mcp",
-      "args": ["--transport", "stdio"]
-    }
-  }
-}
+```cmd
+host\build\install\str-agent-mcp\bin\str-agent-mcp.bat token
 ```
 
-Smoke test:
+### Route B: stdio (host-launched, no token)
 
-```bash
-echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | \
-  host/build/install/str-agent-mcp/bin/str-agent-mcp --transport stdio
-```
+Configure the MCP client with `host\build\install\str-agent-mcp\bin\str-agent-mcp.bat --transport stdio`; the process boundary is the trust boundary, so no Bearer is needed.
 
-Expected: exactly one JSON-RPC line on stdout; banner goes to stderr.
+### Route C: container (HTTP transport)
 
-### Route C · Container (HTTP + OAuth 2.1)
-
-```bash
+```cmd
 STRAGENT_OAUTH_ISSUER=https://idp.example.com docker compose up -d --build
 ```
 
-Without `STRAGENT_OAUTH_ISSUER` compose fails fast before starting (fail-closed); with OAuth
-enabled, static Bearer tokens stop working. Data volume: `str-agent-data`.
+With a JWT, requests match Route A (`http://127.0.0.1:7787/mcp`, `Authorization: Bearer <JWT>`); the data volume is `str-agent-data`. Compose fixes `STRAGENT_HTTP_BIND=0.0.0.0` inside the container. `up` aborts before start when `STRAGENT_OAUTH_ISSUER` is unset; with OAuth enabled, static Bearer tokens stop working.
 
-### Provenance replay & export (optional)
+## Configuration
 
-- `stragent_provenance`: fetch the provenance manifest and **replay it on the spot**.
-- `stragent_export_report`: xlsx / docx / pdf / pptx / html / landing; with provenance present,
-  exports embed a "report metadata" section (dataset + short hash + data as-of).
-
-## I want to change code (developer)
-
-```bash
-# Full gate (complete list in CONTRIBUTING.md)
-./gradlew test
-./gradlew :bench:benchmark
-python scripts/lint.py
-python scripts/check-docs.py
-./gradlew apiCheck
-```
-
-Module map and dependency direction in "Architecture" below; the full "how to change one tool"
-workflow lives in [CONTRIBUTING.md](CONTRIBUTING.md). Three core disciplines:
-**zero third-party runtime dependencies** (pure JDK, AD-004), **every verifier needs a negative
-control** (prove it really compares), **honest boundaries in KDoc and docs**.
-
-## Architecture and module responsibilities
-
-```
-core/           analysis/report/verification — pure Kotlin, zero third-party runtime deps, single source of semantic truth
-str-agent/      agent engine plugin: editorial orchestration, agent loop, resumable checkpoints, plugin contracts
-data/           port adapter layer: HTTP LLM client, storage, MCP bridge, OAuth, PII shield
-engine-duckdb/  tier-2 columnar engine (DuckDB)
-bench/          13 eval suites + external benches (Spider/DAB/ChartQAPro) + perf regression gate + coverage baseline
-host/           reference host + headless MCP bridge + seven export formats
-docs/           curated design docs (overview/architecture/decisions/tool surface/quickstart)
-scripts/        engineering gates (lint/doc consistency/mutation/secret scan/export pipeline)
-```
-
-Dependency direction one-way: `host -> data -> str-agent -> core`; `bench` and `engine-duckdb` depend on `core` sideways.
-
-## Key design decisions (ADR)
-
-Full decision log in [docs/D3-decisions.md](docs/D3-decisions.md). The decisions that most shape
-this repo, each restatable in one sentence:
-
-| ADR | One-sentence conclusion |
-|---|---|
-| AD-003 | Audit is code (`verifyReport`), not LLM-as-judge — chose deterministic review over model self-review |
-| AD-004 | Zero-dependency table parsing: ZIP + JDK SAX, no POI — the cost is maintaining the parsing surface |
-| AD-007 | MCP bridge binds 127.0.0.1 + Bearer by default — loopback-safe default; remote needs explicit config |
-| AD-013 / AD-024 | No NL-to-SQL; only execute caller-provided single SELECT/WITH — execute, don't generate |
-| AD-019 | Dual-track data layer: reports always tier-1, tier-2 a separate module — scale and trust are not mutually exclusive |
-| AD-020 | Product shape = pure agent plugin (no bundled UI/APK) — hosts stay pluggable |
-| AD-025 | The runtime registry is the single source for the tool surface — docs are snapshots, must carry dates |
-| AD-028 | Every report exit must pass the deterministic gate — consistency across all exits |
-| AD-037 | Protocol upgrades: declared version + stateless core + 12-month deprecation window |
-| AD-039 | External benches choose offline-replayable subsets; gates are "relative baseline + explicit SKIP" — a SKIP is evidence too |
-
-## Configuration, data locations and environment variables
-
-**Data locations** (`STRAGENT_HOME`, default `~/.str-agent`):
+### Data locations (`STRAGENT_HOME`, default `~/.str-agent`)
 
 | Location | Contents | Safe to delete? |
 |---|---|---|
-| `<home>/kv/` | datasets (content-fingerprint keyed), user metrics, semantic memory | deleting empties persisted data |
-| `<home>/checkpoints/` | agent / editorial phase checkpoints | deleting abandons in-flight resumes |
-| `<home>/prefs.properties` | preferences (incl. MCP token) | deleting regenerates token |
-| `<home>/api-key` or env | LLM API key | env or key file only, never in repo/prefs |
-| `<home>/tasks.jsonl` | task-handle persistence | safe; terminal tasks still resolvable within TTL |
+| `<home>/kv/` | datasets (content-fingerprint keyed, 32MB per set), user metrics, semantic/session memory | Deleting empties persisted datasets and metrics |
+| `<home>/checkpoints/` | phase checkpoints (atomic rename, POSIX 600) | Deleting abandons in-flight resumes |
+| `<home>/prefs.properties` | preferences (incl. MCP token, `llm.nativeTools`, `agent.checkpoint`) | Deleting regenerates the token; plaintext keys must never be written here |
+| `<home>/api-key` | LLM API key (optional) | Env var or key file only; never in the repo |
+| `<home>/logs/` | runtime logs | Safe |
+| `<home>/tasks.jsonl` | task-handle persistence (best-effort) | Safe; abandons handle recovery |
 
-**Common environment variables** (defaults live in code):
+### Environment variables
 
-| Variable | Default | When to set |
+| Variable | Value / default | When to set |
 |---|---|---|
-| `STRAGENT_HOME` | `~/.str-agent` | data/log location; Docker uses the `str-agent-data` volume |
-| `STRAGENT_HTTP_BIND` | `127.0.0.1` | LAN/container reach; **remote bind requires `STRAGENT_OAUTH_ISSUER` or startup refuses** |
-| `STRAGENT_API_KEY` | none | report chain calls your LLM endpoint |
-| `STRAGENT_SANDBOX` | off | on = arbitrary Python (**RCE**); only with trusted callers |
-| `STRAGENT_OAUTH_ISSUER` | off | remote bind switches to OAuth 2.1 resource server (RS256) |
-| `STRAGENT_PII_SHIELD` | off | outbound PII masking + secrets/entropy fallback |
-| `STRAGENT_DB_TOOLS` | off | explicit authorization for the 6 db_* tools |
-| `STRAGENT_TASKS_FILE` | `<home>/tasks.jsonl` | task-handle persistence path override |
-| `STRAGENT_BENCH_EXTERNAL_DIR` | none | external bench data dir (explicit SKIP without data) |
-| `STRAGENT_BENCH_CHARTQAPRO_DIR` | bench/external/data/chartqapro | ChartQAPro subset data dir (question text/images stay out of the repo) |
-| `STRAGENT_VISION_MODEL` / `STRAGENT_VISION_BASE_URL` | none | ChartQAPro vision-eval model name / endpoint override (with `STRAGENT_API_KEY`; missing either → suite SKIPs) |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | none | traces/metrics/logs export; unset = zero cost, no network |
+| `STRAGENT_HOME` | `~/.str-agent` | Change data/log location; Docker uses the `str-agent-data` volume |
+| `STRAGENT_HTTP_BIND` | `127.0.0.1` | For LAN/container reachability; remote bind requires `STRAGENT_OAUTH_ISSUER` or refuses to start |
+| `STRAGENT_API_KEY` | none | The report chain calls your LLM endpoint |
+| `STRAGENT_SANDBOX` | off | Enables arbitrary Python (equivalent to granting RCE); only with trusted callers |
+| `STRAGENT_OAUTH_ISSUER` | off | Switches remote bind to an OAuth 2.1 resource server (RS256 only) |
+| `STRAGENT_OTEL_FILE` | none | Writes traces to local JSONL when no collector exists |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | none | Enables trace/metric/log export; unset = zero outbound |
+| `STRAGENT_BENCH_EXTERNAL_DIR` | none | External SQL bench data dir (explicit SKIP when missing) |
+| `STRAGENT_VISION_MODEL` / `STRAGENT_VISION_BASE_URL` | none | ChartQAPro vision model name / endpoint overrides |
+| `llm.nativeTools` (prefs) | off | `on` enables native function calling (falls back to text on 400) |
+| `agent.checkpoint` (prefs) | on | `off` disables resume |
 
-## Data & security
+### Security constraints
 
-Every row below is a **checkable fact** for intranet/offline use. Trust model and disclosure:
-[SECURITY.md](SECURITY.md):
+- HTTP `/mcp` and `/events` enforce Bearer auth (CSPRNG 128-bit / 32-hex token, constant-time compare, only an 8-hex fingerprint in the banner).
+- Non-loopback listening requires explicit `STRAGENT_HTTP_BIND=0.0.0.0` plus `STRAGENT_OAUTH_ISSUER`; remote bind defaults to 10 req/s (burst 20).
+- Writes are constrained by an allowlist and `STRAGENT_HOME`; xlsx/ods/docx extraction is capped at 256MB total (larger is rejected as a suspected zip bomb).
+- SQL is read-only: single SELECT / WITH, 50k-row cap, 5s watchdog; the hard guarantee is a read-only database account.
+- The Python sandbox is off by default; enabling it equals granting RCE and is not OS-level isolation.
+- Outbound LLM traffic can pass an opt-in PII shield (`STRAGENT_PII_SHIELD=1`); passwords in the provenance ledger are redacted as `***`.
 
-| Surface | Fact |
+## Usage Examples
+
+**Example 1: list tools (no `initialize` needed)**
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/list"}
+```
+
+```cmd
+curl -s -H "Authorization: Bearer <token>" -H "Content-Type: application/json; charset=utf-8" --data-binary @req.json http://127.0.0.1:7787/mcp
+```
+
+Expected: `result.tools` contains the current surface (take it from `--list-tools`), starting with `stragent_import_table`. Protocol `2026-07-28` is stateless at the core; `tools/list` / `tools/call` do not require `initialize`.
+
+**Example 2: import a 4-row CSV**
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"stragent_import_table","arguments":{"name":"quickstart","csv":"store,category,sales,count\nEast,A,1200,10\nWest,A,800,8\nEast,B,500,5\nWest,B,700,6"}}}
+```
+
+Expected: `datasetId` is a content fingerprint (the same CSV returns the same id), `rows` 4, `persisted` true. The request body must be UTF-8; GBK bytes still return 200 but garble column names, and aggregation later fails with "dimension column not found".
+
+**Example 3: group-aggregate and inspect source rows**
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"stragent_get_group_aggregate","arguments":{"datasetId":"<datasetId>","dimension":"store","metric":"sales","mode":"sum"}}}
+```
+
+Expected: `total` 2, `items` = East 1700 (share 0.53125) / West 1500 (share 0.46875); tools declaring `outputSchema` return both `structuredContent` and text. `stragent_list_rows` links back via `sourceRow`.
+
+## Repository Layout
+
+```text
+core/           Analysis logic, the single source of truth (csv / dataset / brief / report / ai / verify / engine)
+                Pure Kotlin, zero third-party deps, `android.*` forbidden
+str-agent/      Agent engine plugin: toolset, editorial pipeline, plugin form
+data/           Adapters: file store / HTTP LLM / prefs / MCP bridge / tool registry
+engine-duckdb/  tier-2 columnar engine (DuckDB)
+bench/          Evaluation harness + perf / concurrency gates + coverage baseline
+host/           Reference host + headless MCP bridge process
+fixtures/       Golden files (vendored; never edit values; LF pinned)
+docs/           Daily docs: INDEX + 8 files (ARCHITECTURE / DECISIONS / OPERATIONS / USAGE / TESTING / CONTRIBUTING / TROUBLESHOOTING) + MIGRATION
+records/        Append-only records, verbatim (CHANGELOG / D4 progress / D7 tasks / D8 memory / archived docs)
+scripts/        Gate scripts (lint / check-docs / coverage-gate / gen-report-libs / secret-scan / publish …)
+registry/       MCP Registry publication notes
+.gitea/workflows   CI definitions (this remote); the GitHub remote adds ci.yml / heavy-gates.yml
+```
+
+Dependency direction is one-way: `host → data → str-agent → core`; `bench` / `engine-duckdb` → `core` are side paths (AD-011 / C-02; `./gradlew apiCheck` detects public-surface drift).
+
+Docs entry: [docs/INDEX.md](docs/INDEX.md) (single navigation, authority map, value lookup). History and evidence: [records/INDEX.md](records/INDEX.md) (frozen, historical links exempt).
+
+## Testing
+
+```cmd
+:: Full test suite (six modules)
+gradlew.bat cleanTest :core:test :str-agent:test :data:test :engine-duckdb:test :host:test :bench:test --no-daemon
+gradlew.bat :bench:benchmark
+
+:: Coverage gate (JaCoCo requires explicit -Pcoverage)
+gradlew.bat test jacocoTestReport -Pcoverage
+python scripts/coverage-gate.py
+
+:: Static, docs, generated artifacts, public-API compatibility
+python scripts/lint.py
+python scripts/check-docs.py
+python scripts/gen-report-libs.py --check
+python scripts/make-pptx-template.py --check
+gradlew.bat apiCheck
+
+:: Secrets, full-history scan
+python scripts/secret-scan.py --self-test
+python scripts/secret-scan.py
+```
+
+| Item | Description |
 |---|---|
-| **Network** | tools make no outbound calls; the only egress = your LLM endpoint / vision / OTel / optional object-storage import |
-| **Local auth** | HTTP requires Bearer (CSPRNG 128-bit, constant-time compare); non-loopback bind requires explicit bind **and OAuth issuer or startup refuses**; remote bind rate-limited 10 req/s |
-| **Paths** | writes gated by whitelist + `STRAGENT_HOME`; decompression capped 256MB (zip-bomb import failure) |
-| **SQL read-only** | single SELECT/WITH only + 50k row cap + 5s watchdog; **hard guarantee is a read-only DB account**, tool checks are defense-in-depth |
-| **Python sandbox** | default off; `STRAGENT_SANDBOX=1` = **RCE authorization** (import whitelist/no network/restricted builtins/10s process-tree kill). **Not OS-level isolation** |
-| **Data at rest** | datasets = content fingerprints; provenance stores SQL structure+hash, **password fields masked** |
-| **Privacy & return paths** | outbound LLM traffic through PII shield (opt-in); db return-path injection scan always on (visibility); provenance/export carry data as-of |
-| **Supply chain** | per-artifact SHA-256 verification metadata + wrapper SHA-256 + Docker images pinned by digest; full-history secret scan in CI |
+| Passing criterion | Gradle failure = 1; `lint.py` / `check-docs.py` / `coverage-gate.py` failure = 1; external benches without data exit 0 with an explicit SKIP (scorecards carry no pass count and must not be read as passing) |
+| CI (Gitea) | `.gitea/workflows/smoke.yml`: smoke probe + build-gate, on push/PR/manual |
+| CI (GitHub) | `.github/workflows/ci.yml` + `heavy-gates.yml`; the badge points at ci.yml |
+| Not covered | Real-model report quality (opt-in `STRAGENT_REAL_LLM_KEY=... ./gradlew :host:realLlmTest --rerun`), mutation testing of the verifier (`python scripts/mutation-verify.py`, required after changing `core/verify`), external benches, Docker image, macOS |
 
-## Quality gates and their boundaries
-
-🔴 **"Gates green" is not "delivery fully verified"**:
-
-| # | Not covered by default gates | How to verify separately |
-|---|---|---|
-| 1 | Python sandbox (default off) | explicit `STRAGENT_SANDBOX=1` + corresponding tests |
-| 2 | Real-model report quality (needs key) | opt-in real-endpoint evaluation (single-vendor, single-batch) |
-| 3 | Verifier mutation test (required after core/verify changes) | `python scripts/mutation-verify.py` (exit 1 below 80% kill rate) |
-| 4 | External benches (missing data or vision backend → explicit SKIP ≠ pass) | Spider/DAB: `STRAGENT_BENCH_EXTERNAL_DIR=… ./gradlew :bench:externalBench`; ChartQAPro: `python scripts/fetch-chartqapro.py` first, then `STRAGENT_API_KEY` + `STRAGENT_VISION_MODEL` + `:bench:benchmark` |
-| 5 | Docker image & container smoke | `docker build -t str-agent-mcp:verify .` |
-| 6 | macOS | zero coverage (self-test on target platform); Windows/Linux dual CI fully green |
-
-Three red lines: hand-editing generated files -> `--check` goes red; touching the public API
-without `apiDump` -> `apiCheck` red; secrets in the repo (incl. prefs/reports/logs) ->
-`secret-scan.py` red (full-history scan).
-
-## Known limitations
-
-| Limitation | Meaning |
-|---|---|
-| Real-model evidence: session-model + DeepSeek vendor batches (both single-batch) | two evidence tiers: (1) session-model batch (human consistency kappa=0.748 passed); (2) **DeepSeek deepseek-flash vendor batch** (2026-11-29: 8/8 reports generated, mean rubric 7.75 all high-grade, zero hard defects, gates clean - scorecard and bodies archived); conclusions stay batch-scoped, not extrapolated across models |
-| Numeric gate is not a semantic gate | `verifyReport` checks numbers and formulas; fairness/opinion rely on coarse heuristics and can miss complex phrasing |
-| Report scope = sample scope | > 10k-row files report on deterministic systematic sampling; numbers are sample-scoped (`sourceRow` back-links) |
-| i18n incomplete | model-facing surface is deliberately zh-first; English resources are framework keys only |
-| tier-2 is exploration-only | reports always tier-1 (<= 10k rows or sampled into memory); million-row columns cannot be reported online |
-| OAuth 2.1 without real-IdP interop | remote auth tested only against an RS256 stub; OTel verified only on Jaeger |
-| Task-handle recovery is handle-level | terminal tasks survive restart; non-terminal honestly become `failed` (no fake resume); persistence is best-effort |
-| macOS zero coverage | Windows/Linux dual CI fully green; macOS needs self-testing |
-
-## CI and delivery status
-
-| Channel | What runs | Trigger |
-|---|---|---|
-| GitHub Actions (ubuntu) | five-module tests + bench + lint + docs | push / PR / manual |
-| Internal CI (self-hosted Windows) | same gates + coverage baseline + full-history secret scan | push / PR |
-
-Supply chain: wrapper SHA-256 pinned + per-artifact verification metadata + Docker images pinned by manifest digest.
-
-## Troubleshooting
-
-| Symptom | First step |
-|---|---|
-| Import OK, later aggregate says "dimension column not found" | request body was not UTF-8 (GBK bytes silently corrupt column names) |
-| Fewer tools than documented | catalog pruning is by design (sandbox/vision/db are authorization-gated; `--list-tools` is truth) |
-| Remote bind fails at startup | `STRAGENT_OAUTH_ISSUER` missing (fail-closed is by design) |
-| Report returns `gateFailed: true` | numeric gate not cleared — check `qualityNotes` and replay via `stragent_provenance` |
-| `[[P1]]` placeholders appear in receipts | PII shield on and the model rewrote a placeholder — restore failed and left a mark |
-| Numbers do not match the source file | > 10k rows use systematic sampling — follow `sourceRow` back-links |
-| Gradle dependency resolution fails | check network/mirror availability (public repo uses Maven Central) |
-
-## FAQ
-
-**Q: Are the numbers really trustworthy?**
-A: The gate guarantees "every number comes from the data or a recomputable formula" — not
-semantic correctness; fairness of conclusions relies on coarse heuristics (see limitations).
-
-**Q: Why no built-in NL2SQL?**
-A: A design decision (AD-013/024): execute caller-provided single read-only SELECTs only —
-"execute, don't generate" buys auditability.
-
-**Q: Do I need an LLM key?**
-A: No — import, profile, aggregate, export and provenance replay all work deterministically;
-only the report chain needs your endpoint.
-
-**Q: Does my data leave my machine?**
-A: Not by default; the only egress is endpoints you configure. With the PII shield on, outbound
-text is masked first (placeholders live only for the request).
-
-**Q: Claude Desktop / Cline compatible?**
-A: Yes — a standard MCP server (stdio or Streamable HTTP). Config example under "Route B".
-
-## Release and versioning
-
-- Version single source = `version` in root `build.gradle.kts`; MCP `serverInfo.version` reads it.
-- Public API guarded by BCV (`apiCheck`); "public-surface growth is a deliberate act".
-- SemVer; breaking changes ride the 12-month MCP deprecation window (current protocol compatible until 2027-07).
-
-## Documentation map
-
-| Doc | Contents |
-|---|---|
-| [docs/D1-overview.md](docs/D1-overview.md) | positioning, scope, roles, glossary |
-| [docs/D2-architecture.md](docs/D2-architecture.md) | module layering, six-step report pipeline, execution guarantees, honest limits |
-| [docs/D3-decisions.md](docs/D3-decisions.md) | why the system looks like this (ADR digests with accepted costs) |
-| `docs/mcp-tool-surface.md` | runtime tool-surface snapshot (44 default) |
-| `docs/QUICKSTART.md` | runnable CSV-to-verified-report walkthrough |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | engineering gates and "how to change one tool" |
-| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | community code of conduct (Contributor Covenant 2.1) |
-| [SECURITY.md](SECURITY.md) | trust model and disclosure |
-| [FIXTURES.md](FIXTURES.md) | test dataset sources and licensing |
-| [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) | PR gate checklist + positioning self-check |
-
-## Questions and feedback
-
-Start with `QUICKSTART` and the doc table; file issues via templates
-(**Bug report** / **Feature proposal** — the proposal template embeds a positioning self-check;
-proposals touching declared non-goals get closed with a pointer to the decision log).
-
-See [CHANGELOG.md](CHANGELOG.md) for release history and
-[ACCESSIBILITY.md](ACCESSIBILITY.md) for the accessibility statement.
+Three red lines: hand-editing generated files (`ReportLibData.kt` etc.) turns `--check` red; changing the public surface without `apiDump` turns `apiCheck` red; committing keys/tokens turns `secret-scan.py` red.
 
 ## Contributing
 
-PRs welcome — read [CONTRIBUTING.md](CONTRIBUTING.md) first. This repo deliberately carries an
-unusual set of engineering gates (mutation testing, doc consistency, public-API snapshot checks);
-CONTRIBUTING explains why each exists. Use the
-[PR template](.github/PULL_REQUEST_TEMPLATE.md); conduct per
-[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (Contributor Covenant 2.1).
+- Branch/commit format: `feat|fix|test|docs|bench: one line (T-xxx)` with what / why / how verified.
+- Use `git add <explicit path>`; `git add -A` is forbidden; check `git status` before committing.
+- PRs must attach the relevant test and gate output; new gates need negative-control evidence (deliberately injected FAIL).
+- Contribution guide, by remote (plain text, no cross-remote links): Gitea checkout `docs/CONTRIBUTING.md`; GitHub checkout `CONTRIBUTING.md`.
+- Onboarding order: [docs/INDEX.md](docs/INDEX.md) → [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) → value lookup ([docs/INDEX.md](docs/INDEX.md) §6) → tasks ([records/D7-tasks.md](records/D7-tasks.md)) → operations ([docs/OPERATIONS.md](docs/OPERATIONS.md)).
+- Release-related rules: public-surface changes require `apiDump`; generated files require `--write`; golden fixtures must stay LF; do not bump dependency versions; pushing requires explicit authorization.
 
 ## License
 
-[Apache License 2.0](LICENSE).
+**Apache License 2.0** (unified on both remotes by the 2026-12-03 decision, including the patent grant): use, modify and distribute under the license terms (keep copyright and license notices, state changes).
 
-## References and acknowledgements
-
-- [MCP (Model Context Protocol)](https://modelcontextprotocol.io) — tool-surface protocol base; the in-house bridge aligns field-by-field with the official 2026-07-28 spec.
-- [DuckDB](https://duckdb.org) — tier-2 columnar engine (JDBC).
-- [Apache PDFBox](https://pdfbox.apache.org) / Batik — PDF rendering and export upstream.
-- [Spider 2.0-Lite](https://spider2-sql.github.io) and DAB — external evaluation benches (explicit SKIP without data).
-- Test dataset sources and licensing: [FIXTURES.md](FIXTURES.md).
+- The GitHub `LICENSE` already contains the Apache-2.0 text; the legacy proprietary `LICENSE.txt` on Gitea is **pending replacement** with Apache-2.0 in the delivery (this docs merge does not replace that file).
+- Third-party runtime dependencies keep their own licenses (kotlinx-* Apache-2.0, DuckDB JDBC MIT, PDFBox Apache-2.0, Batik Apache-2.0; see [docs/DECISIONS.md](docs/DECISIONS.md) AD-004/AD-040/AD-042/AD-043); test dataset sources and licensing are listed in `FIXTURES.md` on the GitHub checkout (public-only file, plain text here).

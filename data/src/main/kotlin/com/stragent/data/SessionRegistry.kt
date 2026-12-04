@@ -48,18 +48,11 @@ class SessionRegistry(private val datasets: AbilityDatasets) {
 /**
  * 当前请求的会话上下文（ThreadLocal，与 [com.stragent.core.ports.ProgressBus] 同形制：
  * 传输层（McpBridge/McpStdio）设置，业务层读取，签名零改动穿透 dispatch）。
- *
- * S2.7：另存 principal（鉴权主体）——任务句柄绑定主体，句柄持有不等于身份认证。
- * 静态 token 模式恒为 "static-token"；OAuth 模式取 JWT sub；stdio 无 OAuth 时为 "local"。
  */
 object McpSessionContext {
     private val holder = ThreadLocal<String>()
-    private val principalHolder = ThreadLocal<String>()
 
     fun current(): String = holder.get() ?: SessionRegistry.DEFAULT_SESSION
-
-    /** S2.7：当前请求的鉴权主体（任务句柄绑定用） */
-    fun currentPrincipal(): String = principalHolder.get() ?: "local"
 
     fun <T> with(sessionId: String, block: () -> T): T {
         val prev = holder.get()
@@ -68,17 +61,6 @@ object McpSessionContext {
             block()
         } finally {
             if (prev == null) holder.remove() else holder.set(prev)
-        }
-    }
-
-    /** S2.7：在当前会话上下文中设置鉴权主体 */
-    fun <T> withPrincipal(principal: String, block: () -> T): T {
-        val prev = principalHolder.get()
-        principalHolder.set(principal)
-        return try {
-            block()
-        } finally {
-            if (prev == null) principalHolder.remove() else principalHolder.set(prev)
         }
     }
 }

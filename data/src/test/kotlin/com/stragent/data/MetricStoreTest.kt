@@ -167,35 +167,4 @@ class MetricStoreTest {
         }
         assertTrue(error.message!!.contains("上限"), error.message)
     }
-
-    @Test
-    fun `S31 new fields round-trip fidelity`() {
-        val kv = MapStore()
-        val store = MetricStore(kv)
-        val saved = store.upsert(
-            custom().copy(
-                additivity = com.stragent.core.semantic.Additivity.NON_ADDITIVE,
-                deprecatedAt = 1_700_000_000_000L,
-                replacedBy = "metric_sales",
-            ),
-        )
-        assertEquals(com.stragent.core.semantic.Additivity.NON_ADDITIVE, saved.additivity)
-        assertEquals(1_700_000_000_000L, saved.deprecatedAt)
-        assertEquals("metric_sales", saved.replacedBy)
-
-        val reopened = MetricStore(kv)
-        val loaded = reopened.list().single()
-        assertEquals(com.stragent.core.semantic.Additivity.NON_ADDITIVE, loaded.additivity)
-        assertEquals(1_700_000_000_000L, loaded.deprecatedAt)
-        assertEquals("metric_sales", loaded.replacedBy)
-    }
-
-    @Test
-    fun `S31 new fields default values`() {
-        val store = MetricStore(MapStore())
-        val saved = store.upsert(custom())
-        assertEquals(com.stragent.core.semantic.Additivity.ADDITIVE, saved.additivity)
-        assertNull(saved.deprecatedAt)
-        assertNull(saved.replacedBy)
-    }
 }

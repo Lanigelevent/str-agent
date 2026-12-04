@@ -77,7 +77,6 @@ class McpTaskStore(
         val id: String,
         val tool: String,
         val sessionId: String,
-        val principal: String,
         val createdAt: Long,
         ttlMs: Long,
     ) {
@@ -155,7 +154,6 @@ class McpTaskStore(
             put("id", task.id)
             put("tool", task.tool)
             put("sessionId", task.sessionId)
-            put("principal", task.principal)
             put("status", task.status.wire)
             put("createdAt", task.createdAt)
             put("updatedAt", task.updatedAt)
@@ -183,7 +181,6 @@ class McpTaskStore(
                             val id = str("id") ?: return@runCatching
                             val tool = str("tool") ?: return@runCatching
                             val sessionId = str("sessionId") ?: return@runCatching
-                            val principal = str("principal") ?: "local"  // S2.7：旧数据无 principal → 默认 local  // lint:allow zh-first
                             val createdAt = lng("createdAt") ?: return@runCatching
                             val statusWire = str("status") ?: return@runCatching
                             val expiresAt = lng("expiresAt") ?: (createdAt + DEFAULT_TTL_MS)
@@ -191,7 +188,6 @@ class McpTaskStore(
                                 id = id,
                                 tool = tool,
                                 sessionId = sessionId,
-                                principal = principal,
                                 createdAt = createdAt,
                                 ttlMs = clampTtl(null),
                             )
@@ -232,7 +228,7 @@ class McpTaskStore(
     }
 
     /** 新建任务；满了先清理，仍满则抛错（调用方决定错误码） */
-    fun create(tool: String, sessionId: String, principal: String, ttlMs: Long?): Task {
+    fun create(tool: String, sessionId: String, ttlMs: Long?): Task {
         sweep()
         if (tasks.size >= maxTasks && !evictOldestTerminal()) {
             throw IllegalStateException("任务数已达上限（$maxTasks），请稍后重试")
@@ -242,7 +238,6 @@ class McpTaskStore(
             id = "task_" + UUID.randomUUID().toString().replace("-", ""),
             tool = tool,
             sessionId = sessionId,
-            principal = principal,
             createdAt = now,
             ttlMs = clampTtl(ttlMs),
         )
@@ -251,11 +246,10 @@ class McpTaskStore(
         return task
     }
 
-    /** 取任务；终态且过期视为不存在（顺手清理）。S2.7：按 principal 检查归属——跨主体取句柄被拒绝 */
-    fun get(id: String, principal: String): Task? {
+    /** 取任务；终态且过期视为不存在（顺手清理） */
+    fun get(id: String): Task? {
         sweep()
         val task = tasks[id] ?: return null
-        if (task.principal != principal) return null  // S2.7：跨主体拒绝  // lint:allow zh-first
         if (task.status.terminal && clock() > task.expiresAt) {
             tasks.remove(id, task)
             return null
@@ -263,18 +257,18 @@ class McpTaskStore(
         return task
     }
 
-    /** 续期（客户端轮询保活）；上限 [MAX_TTL_MS]，返回 null = 不存在/已过期/跨主体 */
-    fun update(id: String, principal: String, ttlMs: Long?): Task? {
-        val task = get(id, principal) ?: return null
+    /** 续期（客户端轮询保活）；上限 [MAX_TTL_MS]，返回 null = 不存在/已过期 */
+    fun update(id: String, ttlMs: Long?): Task? {
+        val task = get(id) ?: return null
         val extension = clampTtl(ttlMs)
         task.expiresAt = maxOf(task.expiresAt, clock() + extension)
         task.updatedAt = clock()
         return task
     }
 
-    /** 请求取消：只置标志 + 登记协作式取消，状态交给执行线程如实收尾。S2.7：按 principal 检查归属 */
-    fun requestCancel(id: String, principal: String): Task? {
-        val task = get(id, principal) ?: return null
+    /** 请求取消：只置标志 + 登记协作式取消，状态交给执行线程如实收尾 */
+    fun requestCancel(id: String): Task? {
+        val task = get(id) ?: return null
         task.cancelRequested = true
         task.updatedAt = clock()
         McpRequestCancellation.cancel(task.sessionId, task.id)
@@ -318,15 +312,15 @@ class McpTaskStore(
         }
     }
 
-    fun cancel(id: String, principal: String, reason: String? = null): Boolean {
-        val task = tasks[id]?.takeIf { it.principal == principal } ?: return false  // S2.7：跨主体拒绝  // lint:allow zh-first
-        task.cancelReason = reason
-        task.status = Status.CANCELLED
-        task.statusMessage = reason ?: "cancelled"
-        task.updatedAt = clock()
-        task.expiresAt = clock() + defaultTtlMs
-        persist(task)
-        return true
+    fun cancel(id: String, reason: String? = null) {
+        tasks[id]?.let {
+            it.cancelReason = reason
+            it.status = Status.CANCELLED
+            it.statusMessage = reason ?: "cancelled"
+            it.updatedAt = clock()
+            it.expiresAt = clock() + defaultTtlMs
+            persist(it)
+        }
     }
 
     /**
@@ -335,8 +329,8 @@ class McpTaskStore(
      * 官方语义：任务在等待客户端输入期间，`tasks/get` 带 `inputRequests`；
      * 客户端经 `tasks/update` 交付 `inputResponses` 后任务继续。
      */
-    fun awaitInput(id: String, principal: String, requests: Map<String, JsonObject>): CompletableFuture<Map<String, JsonObject>>? {
-        val task = get(id, principal) ?: return null  // S2.7：按 principal 检查归属  // lint:allow zh-first
+    fun awaitInput(id: String, requests: Map<String, JsonObject>): CompletableFuture<Map<String, JsonObject>>? {
+        val task = tasks[id] ?: return null
         val future = CompletableFuture<Map<String, JsonObject>>()
         task.inputRequests = requests
         task.answers = future
@@ -353,8 +347,8 @@ class McpTaskStore(
      * 只交付**仍在等待**的 key；未知或已满足的 key 一律忽略（官方口径）。
      * 返回实际接收的条数。
      */
-    fun deliverAnswers(id: String, principal: String, responses: Map<String, JsonObject>): Int {
-        val task = get(id, principal) ?: return 0  // S2.7：按 principal 检查归属  // lint:allow zh-first
+    fun deliverAnswers(id: String, responses: Map<String, JsonObject>): Int {
+        val task = tasks[id] ?: return 0
         val future = task.answers ?: return 0
         val accepted = responses.filterKeys { it in task.inputRequests.keys }
         if (accepted.isEmpty()) return 0

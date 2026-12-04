@@ -321,12 +321,7 @@ class InsightOrchestrator(
 
         // ---- 发稿门禁（T-044 / AD-028）：引擎无关后置管线，经典路径不再裸奔 ----
         onStage?.invoke("发稿门禁", null)
-        // S3.6：报告引用已弃用术语 → deprecated_term 软门禁（弃用链保留旧定义指向新定义）
-        val deprecatedTerms = semantic.filter { it.deprecatedAt != null }
-        val gated = gateReport(
-            base, brief, target, typeId, onStage, cancelSignal, reportLanguage,
-            deprecatedTerms = deprecatedTerms,
-        )
+        val gated = gateReport(base, brief, target, typeId, onStage, cancelSignal, reportLanguage)
 
         // 修订后的正文才是最终稿：语义审查必须看终稿，否则审的是已废弃的旧版本
         if (cancelSignal()) throw GenerationCancelled()
@@ -357,7 +352,6 @@ class InsightOrchestrator(
         onStage: ((String, ChapterProgress?) -> Unit)?,
         cancelSignal: () -> Boolean,
         language: ReportLanguage,
-        deprecatedTerms: List<com.stragent.core.semantic.SemanticTerm> = emptyList(),
     ): InsightResult {
         val outcome = runReportGate(
             report = base.report,
@@ -369,8 +363,6 @@ class InsightOrchestrator(
             cancelSignal = cancelSignal,
             // T-173：写作审计的语言档位——由本次调用的覆盖层解析（与提示词同源）
             language = language,
-            // S3.6：弃用术语门禁——报告文本引用弃用口径即报软问题
-            deprecatedTerms = deprecatedTerms,
             onRound = { round, hard ->
                 onStage?.invoke("发稿门禁（第 $round 轮修订：$hard 处硬伤）", null)
             },
