@@ -5,10 +5,12 @@ import com.stragent.core.ports.DatasetStore
 import com.stragent.data.MetricStore
 import com.stragent.data.SemanticStore
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -107,6 +109,47 @@ class SemanticFileToolsTest {
         assertFailsWith<IllegalArgumentException> {
             invoke(semanticImportTool(s.semantic, s.metrics), buildJsonObject {
                 put("text", """{"schemaVersion":2,"terms":[]}""")
+            })
+        }
+    }
+
+    @Test
+    fun `check 工具一致与不一致判定`() {
+        val s = stores()
+        val tool = semanticCheckTool(s.semantic, s.metrics)
+        assertEquals("stragent_semantic_check", tool.name)
+        // 导入种子术语 → 导出运行时口径 → 落盘 → check 一致
+        invoke(semanticImportTool(s.semantic, s.metrics), buildJsonObject {
+            put("text", """{"schemaVersion":1,"terms":[{"id":"sales","name":"销售额","definition":"不含退货"}],"metrics":[]}""")
+        })
+        val exported = textOf(invoke(semanticExportTool(s.semantic, s.metrics)))
+        val file = File(System.getProperty("java.io.tmpdir"), "str-agent-semantic-check-test.json")
+        file.writeText(exported, Charsets.UTF_8)
+        val ok = invoke(tool, buildJsonObject { put("path", file.absolutePath) })
+        assertTrue(ok["match"]!!.jsonPrimitive.booleanOrNull!!, "文件与运行时一致应报 match=true")
+
+        // 改一个 definition → 不一致（手册 S3.5 验证口径）
+        val modified = exported.replace("不含退货", "含退货")
+        file.writeText(modified, Charsets.UTF_8)
+        val bad = invoke(tool, buildJsonObject { put("path", file.absolutePath) })
+        assertFalse(bad["match"]!!.jsonPrimitive.booleanOrNull!!, "改 definition 后应报 match=false")
+        assertTrue(file.delete())
+    }
+
+    @Test
+    fun `check 缺 path 参数拒绝`() {
+        val s = stores()
+        assertFailsWith<IllegalArgumentException> {
+            invoke(semanticCheckTool(s.semantic, s.metrics))
+        }
+    }
+
+    @Test
+    fun `check 文件不存在拒绝`() {
+        val s = stores()
+        assertFailsWith<IllegalArgumentException> {
+            invoke(semanticCheckTool(s.semantic, s.metrics), buildJsonObject {
+                put("path", "build/nope-semantic.json")
             })
         }
     }

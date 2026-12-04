@@ -5,9 +5,15 @@ import com.stragent.data.MetricStoreLike
 import com.stragent.data.SemanticFileCodec
 import com.stragent.data.SemanticStore
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import java.io.File
+import java.security.MessageDigest
 
 /**
  * S3.4：语义文件导出/导入工具（S3.3 codec 的人可执行入口）。
@@ -44,6 +50,89 @@ fun semanticExportTool(
         return buildJsonObject {
             put("text", text)
             put("bytes", text.toByteArray(Charsets.UTF_8).size)
+        }
+    }
+}
+
+/**
+ * S3.5 规范化 JSON（与 scripts/semantic-check.py 同口径）：
+ * sort_keys + 紧凑分隔符（","/":"），键序稳定 ⇒ 同内容字节一致。
+ * 用途：文件哈希 vs 运行时导出哈希比对（两侧都过这一条通道，口径不可能分叉）。
+ */
+private fun canonicalJson(element: JsonElement, sb: StringBuilder) {
+    when (element) {
+        is JsonObject -> {
+            sb.append('{')
+            element.entries.sortedBy { it.key }.forEachIndexed { i, (k, v) ->
+                if (i > 0) sb.append(',')
+                sb.append(JsonPrimitive(k).toString())
+                sb.append(':')
+                canonicalJson(v, sb)
+            }
+            sb.append('}')
+        }
+        is JsonArray -> {
+            sb.append('[')
+            element.forEachIndexed { i, v ->
+                if (i > 0) sb.append(',')
+                canonicalJson(v, sb)
+            }
+            sb.append(']')
+        }
+        is JsonPrimitive -> sb.append(element.toString()) // JsonLiteral（数字/原始文本）为其子类，同口径 // lint:allow zh-first（代码注释说明，D19/D21 语言定位）
+        else -> sb.append("null")
+    }
+}
+
+private fun canonicalHash(text: String): String {
+    val parsed = try {
+        kotlinx.serialization.json.Json.parseToJsonElement(text)
+    } catch (e: Exception) {
+        throw IllegalArgumentException("语义文件不是合法 JSON：${e.message}") // lint:allow zh-first（用户面错误消息，D19/D21 语言定位）
+    }
+    val sb = StringBuilder()
+    canonicalJson(parsed, sb)
+    return MessageDigest.getInstance("SHA-256")
+        .digest(sb.toString().toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+}
+
+fun semanticCheckTool(
+    semantic: SemanticStore,
+    metrics: MetricStoreLike,
+): AgentTool = object : AgentTool {
+    override val name = "stragent_semantic_check"
+    override val description =
+        "校验语义文件与运行时口径是否一致（规范化哈希双侧比对）。" + // lint:allow zh-first（工具描述=调用方引导面，用户语言定位 D19/D21）
+            "用途：CI 发现「文件改了但没导入」——文件哈希与运行时导出哈希不一致即报。" + // lint:allow zh-first（工具描述=调用方引导面，用户语言定位 D19/D21）
+            "参数：path（语义文件路径）。" // lint:allow zh-first（工具描述=调用方引导面，用户语言定位 D19/D21）
+
+    override val parametersSchema = buildJsonObject {
+        put("type", "object")
+        put("properties", buildJsonObject {
+            put("path", buildJsonObject {
+                put("type", "string")
+                put("description", "语义文件路径（stragent_semantic_export 输出的落盘文件）") // lint:allow zh-first（参数描述=调用方引导面，用户语言定位 D19/D21）
+            })
+        })
+        put("required", JsonArray(listOf(JsonPrimitive("path"))))
+    }
+
+    // 只读：哈希比对不动任何状态
+    override fun invoke(args: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+        val path = args.string("path")
+            ?: throw IllegalArgumentException("缺少参数 path（语义文件路径）") // lint:allow zh-first（用户面错误消息，D19/D21 语言定位）
+        val file = File(path)
+        if (!file.isFile) {
+            throw IllegalArgumentException("语义文件不存在：$path") // lint:allow zh-first（用户面错误消息，D19/D21 语言定位）
+        }
+        val fileHash = canonicalHash(file.readText(Charsets.UTF_8))
+        val runtimeHash = canonicalHash(SemanticFileCodec(semantic, metrics).export())
+        return buildJsonObject {
+            put("match", fileHash == runtimeHash)
+            put("fileHash", fileHash)
+            put("runtimeHash", runtimeHash)
+            put("fileBytes", file.length())
         }
     }
 }
