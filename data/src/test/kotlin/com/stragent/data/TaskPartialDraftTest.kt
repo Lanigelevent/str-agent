@@ -23,7 +23,7 @@ class TaskPartialDraftTest {
     @Test
     fun `正文增量按章归档，同章重写覆盖旧片段`() {
         val store = McpTaskStore()
-        val task = store.create("t", "s", null)
+        val task = store.create("t", "s", "local", null)
         store.recordPartial(task.id, chapter = 1, attempt = 1, text = "第一章旧")
         store.recordPartial(task.id, chapter = 2, attempt = 1, text = "第二章")
         assertEquals("第一章旧\n\n第二章", store.partialDraft(task.id))
@@ -42,7 +42,7 @@ class TaskPartialDraftTest {
     @Test
     fun `没有增量时不带草稿字段`() {
         val store = McpTaskStore()
-        val task = store.create("t", "s", null)
+        val task = store.create("t", "s", "local", null)
         val snapshot = store.snapshot(task)
         assertNull(snapshot["partialDraft"], "没有增量就不该有草稿字段：$snapshot")
         assertNull(snapshot["partialVerified"])
@@ -51,7 +51,7 @@ class TaskPartialDraftTest {
     @Test
     fun `草稿随快照给出并标明未过门禁`() {
         val store = McpTaskStore()
-        val task = store.create("t", "s", null)
+        val task = store.create("t", "s", "local", null)
         store.recordPartial(task.id, chapter = 1, attempt = 1, text = "已成稿的一段")
         val snapshot = store.snapshot(task)
         assertEquals("已成稿的一段", snapshot["partialDraft"]!!.jsonPrimitive.content)
@@ -62,7 +62,7 @@ class TaskPartialDraftTest {
     @Test
     fun `草稿回传有上限——长报告不撑爆轮询响应`() {
         val store = McpTaskStore()
-        val task = store.create("t", "s", null)
+        val task = store.create("t", "s", "local", null)
         val long = "字".repeat(20_000)
         store.recordPartial(task.id, chapter = 1, attempt = 1, text = long)
         val snapshot = store.snapshot(task)

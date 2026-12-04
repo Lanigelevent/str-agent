@@ -365,6 +365,30 @@ class McpBridge(
         executor = null
     }
 
+    /**
+     * S2.5 · 跨跳 trace context 的 HTTP 头回落：`_meta.traceparent` 优先，缺失时用
+     * 请求头 `traceparent`（+ `tracestate`）补进 `_meta`——stdio 没有头，只有 _meta
+     * 一条路；HTTP 客户端把 W3C trace-context 放头时服务端同样能续链。
+     *
+     * 只在 _meta 未给 traceparent 时注入（显式 _meta 优先，不被头覆盖）；
+     * 头值非法由 [McpTaskDispatch.traceparentOf] 统一按「没有上游链路」处理。
+     */
+    private fun withHeaderTraceparent(
+        params: JsonObject,
+        headerTraceparent: String?,
+        headerTracestate: String?,
+    ): JsonObject {
+        if ((params["_meta"] as? JsonObject)?.get("traceparent") != null) return params
+        if (headerTraceparent == null) return params
+        return buildJsonObject {
+            params.forEach { (k, v) -> put(k, v) }
+            put("_meta", buildJsonObject {
+                put("traceparent", headerTraceparent)
+                headerTracestate?.let { put("tracestate", it) }
+            })
+        }
+    }
+
     private fun handle(exchange: HttpExchange, token: String) {
         // 是否已经把响应头发出去过（SSE 一旦开流就不能再改状态码/Content-Type）
         var streamed = false
@@ -373,12 +397,12 @@ class McpBridge(
         try {
             // ① 鉴权先行（AD-029）：临时令牌必须（省得同设备上别的进程扫端口白嫖）。
             //    OAuth 开启时只认 JWT；静态 token 一律不认（否则绕开过期与作用域）。
-            val principal = authGate.ensureAuthorized(exchange, token) ?: return
+            val auth = authGate.ensureAuthorized(exchange, token) ?: return
             // ② 鉴权通过后才限流（T-156 P2-13 按主体分桶）：未鉴权请求不消耗令牌桶。
             //    OAuth 模式按 JWT sub 分桶（多用户互不挤占）；静态模式单凭据=全局等价。
             val blocked = when {
                 rateLimiter == null -> false
-                oauth != null -> !oauthBuckets.tryAcquire(principal)
+                oauth != null -> !oauthBuckets.tryAcquire(auth.principal)
                 else -> !rateLimiter.tryAcquire()
             }
             if (blocked) {
@@ -423,7 +447,15 @@ class McpBridge(
             val id = rpc["id"]
             requestIdElement = id
             val method = rpc["method"]?.let { (it as? JsonPrimitive)?.content } ?: ""
-            val params = rpc["params"] as? JsonObject ?: JsonObject(emptyMap())
+            // S2.5：跨跳 trace context——优先 `params._meta.traceparent`（stdio 的唯一通道，
+            // HTTP 客户端也可显式带），其次 HTTP 头（W3C trace-context 常放头；stdio 没有
+            // 头，只有 _meta 一条路）。头回落仅在 _meta 未给 traceparent 时生效——
+            // 显式 _meta 优先，不被头覆盖。
+            val params = withHeaderTraceparent(
+                rpc["params"] as? JsonObject ?: JsonObject(emptyMap()),
+                exchange.requestHeaders.getFirst("traceparent")?.takeIf { it.isNotBlank() },
+                exchange.requestHeaders.getFirst("tracestate")?.takeIf { it.isNotBlank() },
+            )
             // 协议版本（T-056 / D17 G-15）：无状态核心下版本由请求头声明，不再依赖 initialize。
             // 未知版本回 400 + JSON-RPC -32022（UnsupportedProtocolVersionError，带 supported/requested）。
             if (!negotiateProtocol(exchange, id, params)) return
@@ -432,6 +464,12 @@ class McpBridge(
             // 回包，不是请求，不适用路由头）。
             if (rpc.containsKey("method")) {
                 McpProtocol.validateRoutingHeaders({ exchange.requestHeaders.getFirst(it) }, method, params)
+            }
+            // S2.6：按工具检查作用域——tools/call 需要该工具对应的 scope tier
+            // （BASIC 可读、WRITE 才能写；STRAGENT_SCOPE_STRICT=0 回到单 scope 旧行为）
+            if (method == "tools/call") {
+                val toolName = McpToolNames.exposed((params["name"] as? JsonPrimitive)?.content ?: "")
+                if (!authGate.ensureToolScope(exchange, toolName, auth.scopes)) return
             }
             // 会话 id：MCP Streamable HTTP 标准头；缺省 default（向后兼容）
             val sessionId = exchange.requestHeaders.getFirst(SESSION_HEADER)
@@ -461,7 +499,7 @@ class McpBridge(
             if (progressToken != null && method == "tools/call" && acceptsEventStream(exchange)) {
                 // 客户端带了 progressToken 且明确接受 SSE → 走渐进响应（同一条流上：进度帧… + 结果帧）
                 streamed = true
-                serveStreamed(exchange, progressToken, id, method, params, sessionId, requestKey)
+                serveStreamed(exchange, progressToken, id, method, params, sessionId, requestKey, auth.principal)  // S2.7
                 return
             }
             val result = McpSessionContext.with(sessionId) {
@@ -470,7 +508,9 @@ class McpBridge(
                         // 没协商 SSE 的调用保持原行为：进度落 stderr（宿主日志可见），响应仍是单帧 JSON
                         log.info(message, "transport" to "stdio-fallback")
                     }) {
-                        dispatch(method, params, requestKey)
+                        McpSessionContext.withPrincipal(auth.principal) {  // S2.7：任务句柄绑定主体  // lint:allow zh-first
+                            dispatch(method, params, requestKey)
+                        }
                     }
                 }
             }
@@ -523,6 +563,7 @@ class McpBridge(
         params: JsonObject,
         sessionId: String,
         requestId: String,
+        principal: String,  // S2.7
     ) {
         val writer = SseProgressWriter(exchange)
         var counter = 0L
@@ -536,7 +577,9 @@ class McpBridge(
                         val estimate = if (counter == 1L) estimateTotalMs?.invoke() else null
                         writer.frame(McpFrames.progress(progressToken, counter, message, estimate))
                     }) {
-                        dispatch(method, params, requestId)
+                        McpSessionContext.withPrincipal(principal) {  // S2.7
+                            dispatch(method, params, requestId)
+                        }
                     }
                 }
             }

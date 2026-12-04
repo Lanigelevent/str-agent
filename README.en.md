@@ -20,8 +20,7 @@ Scope (read first): no bundled UI or installer (AD-020), no natural-language-to-
 | Platform | JVM 17+ (verified on Windows; Linux + JDK 17 container verified; macOS not verified). Pure JVM, no Android / GUI dependency |
 | Dependencies | JDK 17 to build/run; bundled Gradle Wrapper 8.10.2 (SHA-256 pinned); `core` / `str-agent` have zero third-party runtime deps; the host module adds PDFBox and Batik; tier-2 uses DuckDB JDBC; Python 3 only for gate scripts |
 | Network | The tool never initiates network calls; HTTP binds `127.0.0.1:7787` (Bearer) by default. Outbound only: your LLM endpoint, vision endpoint, optional read-only object-storage import, optional OTel export, and in-report-chain `web_search` |
-| License | Proprietary on Gitea; Apache-2.0 on the GitHub mirror (see "License") |
-
+| License | Proprietary on 内部 Git 服务; Apache-2.0 on the GitHub mirror (see "License") |
 
 ## Table of Contents
 
@@ -74,7 +73,7 @@ Not suitable for:
 | Single runner, single concurrency; CI is not a sandbox | Jobs run with the runner user's privileges and can read that user's files | Keep repo and instance private |
 | macOS not verified | Linux verified; macOS uncovered | Run the full gates on the target platform |
 | Task recovery is handle-level | After restart, terminal task handles remain readable within TTL; non-terminal become failed (no resume); persistence is best-effort | `McpTaskStorePersistenceTest` |
-| License difference (now resolved) | Apache-2.0 is declared on both remotes from 2026-12-03; the legacy proprietary `LICENSE.txt` on Gitea must be replaced with the delivery | See "License" |
+| License difference (now resolved) | Apache-2.0 is declared on both remotes from 2026-12-03; the legacy proprietary `LICENSE.txt` on 内部 Git 服务 must be replaced with the delivery | See "License" |
 
 ## Installation & Usage
 
@@ -205,7 +204,7 @@ docs/           Daily docs: INDEX + 8 files (ARCHITECTURE / DECISIONS / OPERATIO
 records/        Append-only records, verbatim (CHANGELOG / D4 progress / D7 tasks / D8 memory / archived docs)
 scripts/        Gate scripts (lint / check-docs / coverage-gate / gen-report-libs / secret-scan / publish …)
 registry/       MCP Registry publication notes
-.gitea/workflows   CI definitions (this remote); the GitHub remote adds ci.yml / heavy-gates.yml
+.内部 Git 服务/workflows   CI definitions (this remote); the GitHub remote adds ci.yml / heavy-gates.yml
 ```
 
 Dependency direction is one-way: `host → data → str-agent → core`; `bench` / `engine-duckdb` → `core` are side paths (AD-011 / C-02; `./gradlew apiCheck` detects public-surface drift).
@@ -238,7 +237,7 @@ python scripts/secret-scan.py
 | Item | Description |
 |---|---|
 | Passing criterion | Gradle failure = 1; `lint.py` / `check-docs.py` / `coverage-gate.py` failure = 1; external benches without data exit 0 with an explicit SKIP (scorecards carry no pass count and must not be read as passing) |
-| CI (Gitea) | `.gitea/workflows/smoke.yml`: smoke probe + build-gate, on push/PR/manual |
+| CI (内部 Git 服务) | `.内部 Git 服务/workflows/smoke.yml`: smoke probe + build-gate, on push/PR/manual |
 | CI (GitHub) | `.github/workflows/ci.yml` + `heavy-gates.yml`; the badge points at ci.yml |
 | Not covered | Real-model report quality (opt-in `STRAGENT_REAL_LLM_KEY=... ./gradlew :host:realLlmTest --rerun`), mutation testing of the verifier (`python scripts/mutation-verify.py`, required after changing `core/verify`), external benches, Docker image, macOS |
 
@@ -248,8 +247,10 @@ Three red lines: hand-editing generated files (`ReportLibData.kt` etc.) turns `-
 
 - Branch/commit format: `feat|fix|test|docs|bench: one line (T-xxx)` with what / why / how verified.
 - Use `git add <explicit path>`; `git add -A` is forbidden; check `git status` before committing.
-- PRs must attach the relevant test and gate output; new gates need negative-control evidence (deliberately injected FAIL).
-- Contribution guide, by remote (plain text, no cross-remote links): Gitea checkout `docs/CONTRIBUTING.md`; GitHub checkout `CONTRIBUTING.md`.
+- PRs are accepted: attach the relevant test and gate output; new gates need negative-control evidence (deliberately injected FAIL).
+- Questions and defects: repo Issues (内部 Git 服务 channel in root `SECURITY.md`; sensitive disclosures prefix the title with `[security]` and leave details empty).
+- Conduct and security: `CODE_OF_CONDUCT.md` on the GitHub checkout (public-only file, plain text here); the security policy is root `SECURITY.md` on both remotes.
+- Contribution guide, by remote (plain text, no cross-remote links): 内部 Git 服务 checkout `docs/CONTRIBUTING.md`; GitHub checkout `CONTRIBUTING.md`.
 - Onboarding order: [docs/INDEX.md](docs/INDEX.md) → [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) → value lookup ([docs/INDEX.md](docs/INDEX.md) §6) → tasks (`records/D7-tasks.md`) → operations ([docs/OPERATIONS.md](docs/OPERATIONS.md)).
 - Release-related rules: public-surface changes require `apiDump`; generated files require `--write`; golden fixtures must stay LF; do not bump dependency versions; pushing requires explicit authorization.
 
@@ -257,5 +258,5 @@ Three red lines: hand-editing generated files (`ReportLibData.kt` etc.) turns `-
 
 **Apache License 2.0** (unified on both remotes by the 2026-12-03 decision, including the patent grant): use, modify and distribute under the license terms (keep copyright and license notices, state changes).
 
-- The GitHub `LICENSE` already contains the Apache-2.0 text; the legacy proprietary `LICENSE.txt` on Gitea is **pending replacement** with Apache-2.0 in the delivery (this docs merge does not replace that file).
+- The GitHub `LICENSE` already contains the Apache-2.0 text; the legacy proprietary `LICENSE.txt` on 内部 Git 服务 is **pending replacement** with Apache-2.0 in the delivery (this docs merge does not replace that file).
 - Third-party runtime dependencies keep their own licenses (kotlinx-* Apache-2.0, DuckDB JDBC MIT, PDFBox Apache-2.0, Batik Apache-2.0; see [docs/DECISIONS.md](docs/DECISIONS.md) AD-004/AD-040/AD-042/AD-043); test dataset sources and licensing are listed in `FIXTURES.md` on the GitHub checkout (public-only file, plain text here).
