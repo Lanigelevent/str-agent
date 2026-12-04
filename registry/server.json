@@ -1,0 +1,37 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Lanigelevent/str-agent",
+  "description": "Provenance-gated data-analysis MCP server: every report number machine-verified against data.",
+  "title": "Str Agent",
+  "version": "1.1.0",
+  "repository": {
+    "id": "1466295497",
+    "url": "https://github.com/Lanigelevent/str-agent",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/Lanigelevent/str-agent/releases/download/v1.1.0/str-agent-mcp-1.1.0.mcpb",
+      "version": "1.1.0",
+      "fileSha256": "dc2a8d75725d10fa5b3cfda592bb79413637a713c826d648a12fbe727bdb8f19",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "STRAGENT_API_KEY",
+          "description": "Optional: your LLM endpoint key (OpenAI-compatible); enables the report-generation chain. Deterministic tools work without it.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": true
+        }
+      ]
+    }
+  ],
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "status": "preparation-not-published",
+      "protocol_version_target": "2026-07-28",
+      "note": "server.json aligned to official 2025-12-11 schema + mcp-publisher flow (T-216). Package: MCPB via GitHub Release v1.1.0 (validated; sha256 dc2a8d75725d10fa5b3cfda592bb79413637a713c826d648a12fbe727bdb8f19)."
+    }
+  }
+}

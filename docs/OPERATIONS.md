@@ -33,7 +33,7 @@
 
 1. 迁移：拷贝整个项目目录（含隐藏 `.git`），确认 `git status` 干净、基线提交对象可取。
 2. 工具链：只装 JDK 17 + wrapper（离线按上段播种）。
-3. 远程：`origin` = `ssh://git@<内网 内部 Git 服务 主机>:222/zcx/str-agent.git`（私有，SSH 端口 222，用户 `git`）；推送前 `git fetch origin` 记账。
+3. 远程：`origin` = `ssh://git@<内网主机>:<port>/<user>/str-agent.git`（私有，SSH 端口 222，用户 `git`）；推送前 `git fetch origin` 记账。
 4. 验证：`./gradlew --offline :core:test :str-agent:test :data:test :engine-duckdb:test :host:test :bench:benchmark` 全绿。
 
 ## 3. 构建与测试工作流

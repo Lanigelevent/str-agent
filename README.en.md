@@ -32,10 +32,10 @@ re-proven by CI on every run, not static claims):
 
 | Dimension | Value | Authoritative source |
 |---|---|---|
-| Version (single source) | `1.1.0` | `version` in root [build.gradle.kts](build.gradle.kts) (MCP `serverInfo.version` reads the same) |
+| Version (single source) | `1.1.0` | `version` in root `build.gradle.kts` (MCP `serverInfo.version` reads the same) |
 | Tool surface | 53 registered / 44 default | `--list-tools` at runtime; snapshot in `docs/mcp-tool-surface.md` |
 | Tests | 1,500+ across six modules (public CI: five modules on ubuntu) | CI build-gate every run; local `./gradlew test` |
-| Line coverage | >= 87.77% (baseline gate enforced) | [bench/baseline/coverage-baseline.json](bench/baseline/coverage-baseline.json); `python scripts/coverage-gate.py` |
+| Line coverage | >= 87.77% (baseline gate enforced) | `bench/baseline/coverage-baseline.json`; `python scripts/coverage-gate.py` |
 | Evaluation | 13 bench suites + Spider 2.0-Lite & DAB external benches + ChartQAPro vision subset (gated on a vision backend; explicit SKIP otherwise) | `./gradlew :bench:benchmark` |
 | MCP protocol | 2026-07-28 stateless core + official Tasks extension + OAuth 2.1 resource server | `docs/mcp-tool-surface.md` header |
 | MCP Registry | Published as `io.github.Lanigelevent/str-agent@1.1.0` (MCPB distribution) | [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io) · [Release v1.1.0](https://github.com/Lanigelevent/str-agent/releases/tag/v1.1.0) |

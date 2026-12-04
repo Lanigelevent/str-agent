@@ -1,0 +1,90 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "dependencyDashboard": true,
+  "pruneBranches": true,
+  "rebaseWhen": "behind-base-branch",
+  "labels": [
+    "dependencies",
+    "renovate"
+  ],
+  "enabledManagers": [
+    "gradle"
+  ],
+  "gradle": {
+    "enabled": true,
+    "fileNames": [
+      "build.gradle.kts"
+    ],
+    "includeFlattenedDependencies": true
+  },
+  "packageRules": [
+    {
+      "groupName": "Kotlin 工具链",
+      "matchPackagePatterns": [
+        "^org.jetbrains.kotlin",
+        "^org.jetbrains.kotlinx:kotlinx-(serialization|coroutines)"
+      ],
+      "groupSlug": "kotlin-toolchain",
+      "prPriority": 10,
+      "automerge": false
+    },
+    {
+      "groupName": "Kotlin 编译器版本升级",
+      "matchPackagePrefixes": [
+        "org.jetbrains.kotlin.jvm:",
+        "org.jetbrains.kotlin.plugin.serialization:"
+      ],
+      "versioning": "semver",
+      "allowedVersions": "<3.0.0"
+    },
+    {
+      "groupName": "DuckDB / 数据库",
+      "matchPackagePatterns": [
+        "^org.duckdb:duckdb_jdbc"
+      ],
+      "groupSlug": "duckdb",
+      "prPriority": 10
+    },
+    {
+      "groupName": "测试与工具库",
+      "matchPackagePatterns": [
+        "^org.junit",
+        "^org.jetbrains.kotlin:kotlin-test"
+      ],
+      "groupSlug": "test-libs",
+      "automerge": false,
+      "automergeType": "branch"
+    }
+  ],
+  "major": {
+    "automerge": false,
+    "prCreation": "immediate"
+  },
+  "minor": {
+    "automerge": false,
+    "prPriority": 5
+  },
+  "patch": {
+    "automerge": true,
+    "automergeType": "branch",
+    "prPriority": 1,
+    "schedule": [
+      "before 3am on monday"
+    ]
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "before 3am on the first day of the month"
+    ]
+  },
+  "osvVulnerabilityAlerts": true,
+  "customizeRelativeFilenames": true,
+  "baseBranches": [
+    "master",
+    "main"
+  ]
+}

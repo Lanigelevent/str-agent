@@ -325,43 +325,43 @@ class McpTaskTest {
         val now = AtomicLong(1_000_000L)
         val store = McpTaskStore(clock = { now.get() })
 
-        val working = store.create("t", "s", "local", ttlMs = 60_000)
+        val working = store.create("t", "s", ttlMs = 60_000)
         now.addAndGet(10 * 60_000)
-        assertNotNull(store.get(working.id, "local"), "working 任务不因 TTL 过期（否则没法取消/取结果）")
+        assertNotNull(store.get(working.id), "working 任务不因 TTL 过期（否则没法取消/取结果）")
 
-        val task = store.create("t", "s", "local", ttlMs = 60_000)
+        val task = store.create("t", "s", ttlMs = 60_000)
         store.complete(task.id, buildJsonObject { put("ok", true) })
-        assertNotNull(store.get(task.id, "local"))
+        assertNotNull(store.get(task.id))
 
         val t0 = now.get()
         now.set(t0 + 10 * 60_000)
-        assertNotNull(store.update(task.id, "local", ttlMs = 30 * 60_000), "未过期时续期应成功")
+        assertNotNull(store.update(task.id, ttlMs = 30 * 60_000), "未过期时续期应成功")
         now.set(t0 + 20 * 60_000)
-        assertNotNull(store.get(task.id, "local"), "续期后原到期点之后仍可读")
+        assertNotNull(store.get(task.id), "续期后原到期点之后仍可读")
         now.set(t0 + 41 * 60_000)
-        assertNull(store.get(task.id, "local"), "延后的到期点之后应清理")
+        assertNull(store.get(task.id), "延后的到期点之后应清理")
 
         // 已过期后再 update：按「未知或已过期」处理，不复活
-        assertNull(store.update(task.id, "local", ttlMs = 30 * 60_000), "过期任务不可复活")
+        assertNull(store.update(task.id, ttlMs = 30 * 60_000), "过期任务不可复活")
     }
 
     @Test
     fun `有界——满了先淘汰最老终态，全在途时拒绝新建（不排队）`() {
         val now = AtomicLong(1_000_000L)
         val store = McpTaskStore(maxTasks = 2, clock = { now.get() })
-        val a = store.create("t", "s", "local", null).also { store.complete(it.id, buildJsonObject { put("n", "a") }) }
+        val a = store.create("t", "s", null).also { store.complete(it.id, buildJsonObject { put("n", "a") }) }
         now.addAndGet(10)
-        val b = store.create("t", "s", "local", null).also { store.complete(it.id, buildJsonObject { put("n", "b") }) }
+        val b = store.create("t", "s", null).also { store.complete(it.id, buildJsonObject { put("n", "b") }) }
         now.addAndGet(10)
-        val c = store.create("t", "s", "local", null)
+        val c = store.create("t", "s", null)
         assertEquals(2, store.size())
-        assertNull(store.get(a.id, "local"), "最老的终态任务应先被淘汰")
-        assertNotNull(store.get(b.id, "local"))
-        assertNotNull(store.get(c.id, "local"))
+        assertNull(store.get(a.id), "最老的终态任务应先被淘汰")
+        assertNotNull(store.get(b.id))
+        assertNotNull(store.get(c.id))
 
         val single = McpTaskStore(maxTasks = 1, clock = { now.get() })
-        single.create("t", "s", "local", null)
-        val rejected = assertFailsWith<IllegalStateException> { single.create("t", "s", "local", null) }
+        single.create("t", "s", null)
+        val rejected = assertFailsWith<IllegalStateException> { single.create("t", "s", null) }
         assertTrue(rejected.message!!.contains("上限"), "拒绝要说明原因：${rejected.message}")
     }
 

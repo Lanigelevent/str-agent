@@ -1,0 +1,19 @@
+STR AGENT — PROPRIETARY NOTICE / 专有许可声明
+=============================================
+
+Copyright (c) 2026 the STR AGENT repository owner. All rights reserved.
+
+This software and its documentation are INTERNAL and PRIVATE. No license,
+permission, or right to use, copy, modify, merge, publish, distribute,
+sublicense, or sell any part of this software is granted to anyone, for
+any purpose, by its presence in this repository or any mirror of it.
+
+本软件及其文档为内部私有项目。仓库（或其任何镜像）中代码的存在本身
+不构成任何使用、复制、修改、合并、发布、分发、再许可或销售的授权；
+如需在组外使用或集成，须先经仓主书面确认。
+
+Third-party runtime dependencies keep their own licenses
+(kotlinx-* Apache-2.0 / DuckDB JDBC MIT / PDFBox Apache-2.0 / Batik Apache-2.0 —
+see docs/D3-decisions.md AD-004/AD-040/AD-042/AD-043).
+
+第三方运行时依赖各自遵循其原始许可（见 docs/D3-decisions.md）。

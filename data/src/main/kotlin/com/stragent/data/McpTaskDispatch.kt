@@ -267,28 +267,25 @@ internal class McpTaskDispatch(
         //   tasks/get    → `GetTaskResult`（resultType=complete + DetailedTask）
         //   tasks/update → `UpdateTaskResult`（**空确认**；交付 inputResponses）
         //   tasks/cancel → `CancelTaskResult`（**空确认**）
-        "tasks/get" -> taskStore.snapshot(liveTask(params, McpSessionContext.currentPrincipal()))  // S2.7
+        "tasks/get" -> taskStore.snapshot(liveTask(params))
         "tasks/update" -> {
             val taskId = taskIdOf(params)
-            val principal = McpSessionContext.currentPrincipal()  // S2.7
-            val task = taskStore.get(taskId, principal) ?: throw McpInvalidParamsException(unknownTaskMessage(taskId))
+            val task = taskStore.get(taskId) ?: throw McpInvalidParamsException(unknownTaskMessage(taskId))
             // 官方：inputResponses 交付给等待输入的任务（未知/已满足的 key 一律忽略）
             val responses = params["inputResponses"] as? JsonObject
             if (responses != null && responses.isNotEmpty()) {
                 taskStore.deliverAnswers(
                     taskId,
-                    principal,
                     responses.mapValues { (_, value) -> value as? JsonObject ?: JsonObject(emptyMap()) },
                 )
             }
             // 兼容：仓内既有语义（非官方字段）——ttlMs 续期保活
-            taskTtlOf(params)?.let { taskStore.update(taskId, principal, it) }
+            taskTtlOf(params)?.let { taskStore.update(taskId, it) }
             buildJsonObject { put("resultType", "complete") }
         }
         "tasks/cancel" -> {
             val taskId = taskIdOf(params)
-            val principal = McpSessionContext.currentPrincipal()  // S2.7
-            taskStore.requestCancel(taskId, principal) ?: throw McpInvalidParamsException(unknownTaskMessage(taskId))
+            taskStore.requestCancel(taskId) ?: throw McpInvalidParamsException(unknownTaskMessage(taskId))
             buildJsonObject { put("resultType", "complete") }
         }
 
@@ -385,9 +382,8 @@ internal class McpTaskDispatch(
         taskInputFlow: Boolean = false,
     ): JsonObject {
         val sessionId = McpSessionContext.current()
-        val principal = McpSessionContext.currentPrincipal()  // S2.7
         val task = try {
-            taskStore.create(McpToolNames.exposed(name), sessionId, principal, taskTtlOf(taskMeta))
+            taskStore.create(McpToolNames.exposed(name), sessionId, taskTtlOf(taskMeta))
         } catch (e: IllegalStateException) {
             // 容量满 = 当前服务状态下无法受理：-32602 让客户端稍后重试，而不是假装拿到任务
             throw McpInvalidParamsException(e.message ?: "任务数已达上限")  // lint:allow zh-first（用户面中文输出，迁自 McpBridge 原基线）
@@ -418,7 +414,7 @@ internal class McpTaskDispatch(
                 // 工具没理会取消、自己跑完了：如实记 completed（结果可用，不假装取消成功）
                 taskStore.complete(task.id, envelope)
             } catch (cancelled: McpRequestCancelledException) {
-                taskStore.cancel(task.id, task.principal, cancelled.message)  // S2.7：worker 用 task.principal  // lint:allow zh-first
+                taskStore.cancel(task.id, cancelled.message)
             } catch (error: Throwable) {
                 // 任务线程的失败不能静默：落 FAILED，客户端轮询能看到原因与下一步动作（T-079）
                 val message = error.message ?: error.javaClass.simpleName
@@ -476,7 +472,7 @@ internal class McpTaskDispatch(
                 if (round > McpTaskStore.MAX_INPUT_ROUNDS) {
                     throw IllegalStateException("输入轮次超过上限（${McpTaskStore.MAX_INPUT_ROUNDS}）")  // lint:allow zh-first（用户面中文输出，任务失败原因）
                 }
-                val future = taskStore.awaitInput(task.id, task.principal, mapOf(ask.key to inputRequestEnvelope(ask)))  // S2.7
+                val future = taskStore.awaitInput(task.id, mapOf(ask.key to inputRequestEnvelope(ask)))
                     ?: throw IllegalStateException("任务已不存在，无法等待输入")  // lint:allow zh-first（用户面中文输出，任务失败原因）
                 val delivered = awaitAnswers(future, task)
                     ?: throw IllegalStateException("等待客户端输入超时（${McpTaskStore.INPUT_WAIT_MS / 60_000} 分钟）")  // lint:allow zh-first（用户面中文输出，任务失败原因）
@@ -530,9 +526,9 @@ internal class McpTaskDispatch(
     }
 
     /** 取在途/未过期任务；不存在统一按 -32602 报「未知或已过期」 */
-    private fun liveTask(params: JsonObject, principal: String): McpTaskStore.Task {
+    private fun liveTask(params: JsonObject): McpTaskStore.Task {
         val taskId = taskIdOf(params)
-        return taskStore.get(taskId, principal) ?: throw McpInvalidParamsException(unknownTaskMessage(taskId))
+        return taskStore.get(taskId) ?: throw McpInvalidParamsException(unknownTaskMessage(taskId))
     }
 
     private fun taskIdOf(params: JsonObject): String =

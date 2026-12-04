@@ -242,19 +242,11 @@ class McpTraceTest {
 
     // ---------------- 3. HTTP 线上 ----------------
 
-    private fun httpPost(port: Int, token: String, body: String): Pair<Int, String> = httpPost(port, token, body, headers = emptyMap())
-
-    private fun httpPost(
-        port: Int,
-        token: String,
-        body: String,
-        headers: Map<String, String>,
-    ): Pair<Int, String> {
+    private fun httpPost(port: Int, token: String, body: String): Pair<Int, String> {
         val conn = URL("http://127.0.0.1:$port/mcp").openConnection() as HttpURLConnection
         conn.requestMethod = "POST"
         conn.setRequestProperty("Content-Type", "application/json")
         conn.setRequestProperty("Authorization", "Bearer $token")
-        headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
         conn.doOutput = true
         conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
         val status = conn.responseCode
@@ -289,87 +281,6 @@ class McpTraceTest {
             val structured = Json.parseToJsonElement(text).jsonObject["result"]!!
                 .jsonObject["structuredContent"]!!.jsonObject
             assertEquals(upstreamTrace, structured["traceId"]!!.jsonPrimitive.content)
-        } finally {
-            bridge.stop()
-            traces.close()
-        }
-    }
-
-    // ---------------- 4. S2.5 跨跳 trace context：HTTP 头回落 ----------------
-
-    @Test
-    fun `HTTP 头 traceparent 回落——无 _meta 时从请求头续链`() {
-        val collector = CollectingSpanExporter()
-        val traces = OtelTraces(collector)
-        val prefs = MapPrefs()
-        val bridge = bridgeWith(traces, FakeReportTool(traces), prefs)
-        val port = bridge.start(0)
-        try {
-            // 不带 _meta.traceparent，只在 HTTP 头里放 traceparent
-            val body = buildJsonObject {
-                put("jsonrpc", "2.0")
-                put("id", 8)
-                put("method", "tools/call")
-                put("params", callParams(null)) // callParams(null) → _meta 无 traceparent
-            }.toString()
-            val (status, text) = httpPost(
-                port, McpBridge.currentToken(prefs), body,
-                headers = mapOf("traceparent" to upstream),
-            )
-            assertEquals(200, status, text)
-            assertTrue(traces.drain(3_000))
-
-            val tool = collector.spans().single { it.name == "tools/call stragent_fake_report" }
-            assertEquals(upstreamTrace, tool.traceId, "HTTP 头 traceparent 应续到上游 trace")
-            assertEquals(upstreamSpan, tool.parentSpanId)
-
-            val structured = Json.parseToJsonElement(text).jsonObject["result"]!!
-                .jsonObject["structuredContent"]!!.jsonObject
-            assertEquals(upstreamTrace, structured["traceId"]!!.jsonPrimitive.content, "回包 traceId 与上游一致")
-        } finally {
-            bridge.stop()
-            traces.close()
-        }
-    }
-
-    @Test
-    fun `meta traceparent 优先于 HTTP 头——显式 meta 不被头覆盖`() {
-        val collector = CollectingSpanExporter()
-        val traces = OtelTraces(collector)
-        val prefs = MapPrefs()
-        val bridge = bridgeWith(traces, FakeReportTool(traces), prefs)
-        val port = bridge.start(0)
-        try {
-            // _meta 带自己的 traceparent，HTTP 头带另一个——_meta 应赢
-            val metaTrace = "3".repeat(32)
-            val metaSpan = "4".repeat(16)
-            val metaTraceparent = "00-$metaTrace-$metaSpan-01"
-
-            val body = buildJsonObject {
-                put("jsonrpc", "2.0")
-                put("id", 9)
-                put("method", "tools/call")
-                put("params", callParams(metaTraceparent))
-            }.toString()
-            val headerTrace = "5".repeat(32)
-            val headerSpan = "6".repeat(16)
-            val headerTraceparent = "00-$headerTrace-$headerSpan-01"
-
-            val (status, text) = httpPost(
-                port, McpBridge.currentToken(prefs), body,
-                headers = mapOf("traceparent" to headerTraceparent),
-            )
-            assertEquals(200, status, text)
-            assertTrue(traces.drain(3_000))
-
-            val tool = collector.spans().single { it.name == "tools/call stragent_fake_report" }
-            assertEquals(metaTrace, tool.traceId, "_meta.traceparent 应优先于 HTTP 头")
-            assertEquals(metaSpan, tool.parentSpanId)
-            assertFalse(tool.traceId == headerTrace, "不应使用 HTTP 头的 traceparent")
-
-            val structured = Json.parseToJsonElement(text).jsonObject["result"]!!
-                .jsonObject["structuredContent"]!!.jsonObject
-            assertEquals(metaTrace, structured["traceId"]!!.jsonPrimitive.content)
         } finally {
             bridge.stop()
             traces.close()

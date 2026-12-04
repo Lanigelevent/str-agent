@@ -12,8 +12,8 @@
 | 要改它（开发者） | [ARCHITECTURE.md](ARCHITECTURE.md) → [CONTRIBUTING.md](CONTRIBUTING.md) → [TESTING.md](TESTING.md) |
 | 要装它 / 运维它 | [OPERATIONS.md](OPERATIONS.md)（环境、构建、发布、CI） |
 | 要评估它 | [README.md](../README.md)（边界与已知限制）→ [ARCHITECTURE.md](ARCHITECTURE.md) §10–11（硬约束与局限）→ [TESTING.md](TESTING.md) §5（未覆盖） |
-| 接手 / 新会话 | 本页 §5（高频上下文）→ `records/D7-tasks.md`（待办权威源）→ `records/D8-记忆索引.md` |
-| 追溯历史 | `records/INDEX.md` → `records/archive-2026-12-03-doc-restructure/` |
+| 接手 / 新会话 | 本页 §5（高频上下文）→ [records/D7-tasks.md](../records/D7-tasks.md)（待办权威源）→ [records/D8-记忆索引.md](../records/D8-记忆索引.md) |
+| 追溯历史 | [records/INDEX.md](../records/INDEX.md) → `records/archive-2026-12-03-doc-restructure/` |
 
 ## 2. 文档地图与权威范围
 
@@ -22,14 +22,14 @@
 | [README.md](../README.md) / [README.en.md](../README.en.md) | 门面：定位、十节摘要、快速开始、边界 | 命令细节、工具参数 |
 | [docs/INDEX.md](INDEX.md) | 导航、阅读路径、权威映射、取数命令、取代关系 | 技术事实 |
 | [docs/ARCHITECTURE.md](ARCHITECTURE.md) | 定位与边界、术语、模块分层、数据流、集成、部署拓扑、硬约束、安全模型、架构局限 | 命令与配置（OPERATIONS）、工具参数（USAGE） |
-| [docs/DECISIONS.md](DECISIONS.md) | 决策索引（AD-001~045）+ 关键决策摘要与状态规则 | 论证全文（`records 归档`） |
+| [docs/DECISIONS.md](DECISIONS.md) | 决策索引（AD-001~045）+ 关键决策摘要与状态规则 | 论证全文（[records 归档](../records/archive-2026-12-03-doc-restructure/D3-decisions.md)） |
 | [docs/OPERATIONS.md](OPERATIONS.md) | 环境与工具链、构建/测试/发布命令与风险、配置键与环境变量、数据落点、CI、操作禁令 | 测试判据（TESTING）、用法（USAGE） |
 | [docs/USAGE.md](USAGE.md) | 接入方式、MCP 工具面与传输、协议版本、调用示例、输出解读、退出码 | 环境搭建 |
 | [docs/TESTING.md](TESTING.md) | 测试分层、门禁与判据、评测基座、覆盖率、变异测试、未覆盖清单 | 提交纪律（CONTRIBUTING） |
 | [docs/CONTRIBUTING.md](CONTRIBUTING.md) | 新人动线、提交与分支规则、门禁清单、改一个工具的流程、文档纪律、安全与披露 | 技术机制（ARCHITECTURE） |
-| [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.md) | 现象→根因→处置→预防→验证→失败方案（TS-xxx 摘要） | 条目全文（`records 归档`） |
+| [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.md) | 现象→根因→处置→预防→验证→失败方案（TS-xxx 摘要） | 条目全文（[records 归档](../records/archive-2026-12-03-doc-restructure/D5-troubleshooting.md)） |
 | [docs/THIRD-PARTY.md](THIRD-PARTY.md) | 公开项目引用台账：Gradle 依赖、基准语料、上游代码来源、仓库地址 | 上游许可与数据集卡 |
-| `docs/MIGRATION-2026-12-03.md` | 本次合并的文件级映射、去重、待确认、验证、回滚 | 当前事实 |
+| [docs/MIGRATION-2026-12-03.md](MIGRATION-2026-12-03.md) | 本次合并的文件级映射、去重、待确认、验证、回滚 | 当前事实 |
 
 ## 3. 唯一权威映射（冲突裁决）
 
@@ -105,15 +105,15 @@
 
 | 位置 | 内容 | 纪律 |
 |---|---|---|
-| `records/CHANGELOG.md` | 逐版变更（Keep a Changelog 体例） | 只增不改 |
-| `records/D4-progress-log.md` | 进度日志（P-xxx） | 只增不改 |
-| `records/D7-tasks.md` | 任务清单（T-xxx，唯一待办事实源） | 完成回填判据，不重写卡面 |
-| `records/D8-记忆索引.md` | 旧记忆索引（取数方式与本页 §6 同源） | 历史快照 |
-| `records/PROGRESS.md` | 2026-12-02 升级手册执行进度（内部 Git 服务 专有） | 历史快照 |
+| [records/CHANGELOG.md](../records/CHANGELOG.md) | 逐版变更（Keep a Changelog 体例） | 只增不改 |
+| [records/D4-progress-log.md](../records/D4-progress-log.md) | 进度日志（P-xxx） | 只增不改 |
+| [records/D7-tasks.md](../records/D7-tasks.md) | 任务清单（T-xxx，唯一待办事实源） | 完成回填判据，不重写卡面 |
+| [records/D8-记忆索引.md](../records/D8-记忆索引.md) | 旧记忆索引（取数方式与本页 §6 同源） | 历史快照 |
+| [records/PROGRESS.md](../records/PROGRESS.md) | 2026-12-02 升级手册执行进度（内部 Git 服务 专有） | 历史快照 |
 | `records/archive-2026-12-03-doc-restructure/` | 旧 docs 全树（D1–D27、QUICKSTART、mcp-tool-surface、CONTRIBUTING、T-063 等 31 份） | 冻结层；历史链接基于旧结构，不保证可达 |
 | `bench/`、`fixtures/` | 评测基座与金标（代码与数据，原位保留） | 禁手改金标数值；LF 锁定 |
 
-详见 `records/INDEX.md`（含路径基准与历史链接豁免声明）。
+详见 [records/INDEX.md](../records/INDEX.md)（含路径基准与历史链接豁免声明）。
 
 ## 9. 目录约定
 

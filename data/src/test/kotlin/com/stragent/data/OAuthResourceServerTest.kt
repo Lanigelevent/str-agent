@@ -185,8 +185,7 @@ class OAuthResourceServerTest {
                 metadata["authorization_servers"].toString().contains(stub.issuer),
                 "必须指向授权服务器：$metadata",
             )
-            assertTrue(metadata["scopes_supported"].toString().contains("mcp:tools-basic"), "必须公布 BASIC 作用域：$metadata")
-            assertTrue(metadata["scopes_supported"].toString().contains("mcp:tools-write"), "必须公布 WRITE 作用域：$metadata")
+            assertTrue(metadata["scopes_supported"].toString().contains("mcp"), "必须公布作用域：$metadata")
             assertTrue(
                 metadata["bearer_methods_supported"].toString().contains("header"),
                 "必须声明 Bearer 用法：$metadata",
@@ -245,33 +244,17 @@ class OAuthResourceServerTest {
     }
 
     @Test
-    fun `作用域——verify 只做 JWT 校验，verifyForTool 按工具分级检查`() {
+    fun `作用域——缺 mcp 报 insufficient_scope，scp 数组也认`() {
         val stub = StubAuthorizationServer()
         try {
             val server = resourceServer(stub)
-            // verify 只做 JWT 校验——任何有效 JWT 都通过（不管 scope）
-            val noScope = server.verify(mint(stub.keyPair.private, claims(stub.issuer, scope = "read")))
-            assertTrue(noScope is OAuthVerdict.Authorized, "verify 不再检查作用域：$noScope")
+            val missing = server.verify(mint(stub.keyPair.private, claims(stub.issuer, scope = "read")))
+            assertTrue(missing is OAuthVerdict.InsufficientScope, "缺作用域应 403：$missing")
+            assertEquals(listOf("mcp"), (missing as OAuthVerdict.InsufficientScope).missing)
 
-            // verifyForTool 按工具检查——BASIC 工具需要 mcp:tools-basic
-            val basicMissing = server.verifyForTool("stragent_list_rows", mint(stub.keyPair.private, claims(stub.issuer, scope = "read")))
-            assertTrue(basicMissing is OAuthVerdict.InsufficientScope, "缺 BASIC scope 应 403：$basicMissing")
-            assertEquals(listOf("mcp:tools-basic"), (basicMissing as OAuthVerdict.InsufficientScope).missing)
+            val extra = server.verify(mint(stub.keyPair.private, claims(stub.issuer, scope = "read mcp")))
+            assertTrue(extra is OAuthVerdict.Authorized, "作用域覆盖即通过：$extra")
 
-            // BASIC scope 可读
-            val basicOk = server.verifyForTool("stragent_list_rows", mint(stub.keyPair.private, claims(stub.issuer, scope = "mcp:tools-basic")))
-            assertTrue(basicOk is OAuthVerdict.Authorized, "BASIC scope 可读：$basicOk")
-
-            // WRITE 工具需要 mcp:tools-write
-            val writeMissing = server.verifyForTool("stragent_export_report", mint(stub.keyPair.private, claims(stub.issuer, scope = "mcp:tools-basic")))
-            assertTrue(writeMissing is OAuthVerdict.InsufficientScope, "BASIC 不能写：$writeMissing")
-            assertEquals(listOf("mcp:tools-write"), (writeMissing as OAuthVerdict.InsufficientScope).missing)
-
-            // WRITE scope 可写
-            val writeOk = server.verifyForTool("stragent_export_report", mint(stub.keyPair.private, claims(stub.issuer, scope = "mcp:tools-write")))
-            assertTrue(writeOk is OAuthVerdict.Authorized, "WRITE scope 可写：$writeOk")
-
-            // scp 数组形式也认
             val scpArray = buildJsonObject {
                 put("iss", stub.issuer)
                 put("aud", RESOURCE)
@@ -279,12 +262,12 @@ class OAuthResourceServerTest {
                 put(
                     "scp",
                     kotlinx.serialization.json.JsonArray(
-                        listOf(kotlinx.serialization.json.JsonPrimitive("mcp:tools-basic")),
+                        listOf(kotlinx.serialization.json.JsonPrimitive("mcp")),
                     ),
                 )
             }
             assertTrue(
-                server.verifyForTool("stragent_list_rows", mint(stub.keyPair.private, scpArray)) is OAuthVerdict.Authorized,
+                server.verify(mint(stub.keyPair.private, scpArray)) is OAuthVerdict.Authorized,
                 "scp 数组形式应被接受",
             )
         } finally {
@@ -407,25 +390,17 @@ class OAuthResourceServerTest {
             assertEquals(200, authorized.status, authorized.text)
             assertTrue(authorized.text.contains("oauth_probe"), "应能列工具：${authorized.text}")
 
-            // ⑤ S2.6：per-tool scope——BASIC 令牌可读不可写
-            // ProbeTool 未登记 → fail-closed 默认 WRITE；BASIC 令牌调它 → 403
-            val basic = mint(stub.keyPair.private, claims(stub.issuer, scope = "mcp:tools-basic"))
-            val denied = request(port, "POST", "/mcp", "Bearer $basic",
-                """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"oauth_probe","arguments":{}}}""")
-            assertEquals(403, denied.status, denied.text)
-            val forbidChallenge = denied.headers.entries
+            // ⑤ 有效但缺作用域 → 403 insufficient_scope
+            val readOnly = mint(stub.keyPair.private, claims(stub.issuer, scope = "read"))
+            val forbidden = request(port, "POST", "/mcp", "Bearer $readOnly", """{"jsonrpc":"2.0","id":4,"method":"tools/list"}""")
+            assertEquals(403, forbidden.status, forbidden.text)
+            val forbidChallenge = forbidden.headers.entries
                 .firstOrNull { it.key.equals("WWW-Authenticate", ignoreCase = true) }
                 ?.value?.joinToString(" ")
             assertTrue(forbidChallenge!!.contains("insufficient_scope"), "$forbidChallenge")
-            assertTrue(forbidChallenge.contains("scope=\"mcp:tools-write\""), "$forbidChallenge")
+            assertTrue(forbidChallenge.contains("scope=\"mcp\""), "$forbidChallenge")
 
-            // ⑥ WRITE 令牌可调未登记工具（fail-closed 给 WRITE = 放行）
-            val writer = mint(stub.keyPair.private, claims(stub.issuer, scope = "mcp:tools-write"))
-            val allowed = request(port, "POST", "/mcp", "Bearer $writer",
-                """{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"oauth_probe","arguments":{}}}""")
-            assertEquals(200, allowed.status, allowed.text)
-
-            // ⑦ /events 无令牌同样 401（不因 SSE 而放宽）
+            // ⑥ /events 无令牌同样 401（不因 SSE 而放宽）
             val events = request(port, "GET", "/events")
             assertEquals(401, events.status)
         } finally {

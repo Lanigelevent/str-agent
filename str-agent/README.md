@@ -16,7 +16,7 @@ host  →  data  →  str-agent  →  core        （单向依赖，禁止反向
 - `host`（参考宿主，无头 MCP 桥进程）通过 `AgentIntegratedOrchestrator`（本模块唯一胶水类）调用本模块；`data` 提供 `LlmClient` / `SearchClient` / `PrefsStore` 等端口实现，经宿主注入。
 - 本模块自身依赖：`kotlinx-serialization-json 1.7.3`、`kotlinx-coroutines-core 1.9.0`。
 
-> **纯插件定位**：Str Agent 是**纯插件类 Agent**，本身不独立运行。它通过 `StrAgentPlugin`（见 `plugin/` 包）声明要消费的宿主缝（`inject`：model/storage/prefs/session）与贡献的能力缝（`contributes`：report/followup/review/editorial/mcp-bridge），并自描述归属 the reference harness 插件类型（`tools-capabilities` / `workflows`）。任意宿主——Kotlin 宿主 [`StrAgentHost`](#)、DeepSeek Harness（经 localhost:7787 MCP 桥）、或任意 MCP 客户端——装载即插即用。插件契约与 the reference harness 对齐细节见 `docs/D13-插件契约与the reference harness对齐.md`；dev-agent 契约对齐进行中（T-019）。
+> **纯插件定位**：Str Agent 是**纯插件类 Agent**，本身不独立运行。它通过 `StrAgentPlugin`（见 `plugin/` 包）声明要消费的宿主缝（`inject`：model/storage/prefs/session）与贡献的能力缝（`contributes`：report/followup/review/editorial/mcp-bridge），并自描述归属 the reference harness 插件类型（`tools-capabilities` / `workflows`）。任意宿主——Kotlin 宿主 [`StrAgentHost`](#)、DeepSeek Harness（经 localhost:7787 MCP 桥）、或任意 MCP 客户端——装载即插即用。插件契约与 the reference harness 对齐细节见 `docs/D13-插件契约与DSH对齐.md`；dev-agent 契约对齐进行中（T-019）。
 
 > 模块边界铁律（C‑02）：**不要在 `core` 里引用 `com.stragent.agent.*`，也不要在本模块里引用 `android.*` 或任何 GUI / 安装包相关依赖。** 任何违反都会编译失败或违反决策（AD-020）。
 

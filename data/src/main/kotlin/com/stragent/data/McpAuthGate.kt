@@ -1,17 +1,10 @@
 package com.stragent.data
 
-import com.stragent.core.config.Config
 import com.stragent.core.i18n.Messages
 import com.sun.net.httpserver.HttpExchange
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-
-/**
- * 鉴权结果（S2.6）：principal 用于限流分桶；scopes 仅 OAuth 模式非 null
- * （静态 token 模式无作用域概念，scope 检查跳过）。
- */
-data class AuthResult(val principal: String, val scopes: Set<String>?)
 
 /**
  * MCP 桥的鉴权单元（T-094 拆分单元，自 [McpBridge] 迁出）：OAuth 2.1 校验 + 静态 Bearer +
@@ -37,9 +30,9 @@ internal class McpAuthGate(
      * 静态 token 模式只有一个凭据，主体恒为 "static-token"（分桶与全局等价）；
      * OAuth 模式取 JWT `sub`（多用户部署互不挤占），缺 sub 并入共享桶。
      */
-    internal fun ensureAuthorized(exchange: HttpExchange, token: String, allowQueryToken: Boolean = false): AuthResult? {
+    internal fun ensureAuthorized(exchange: HttpExchange, token: String, allowQueryToken: Boolean = false): String? {
         val oauth = oauth ?: return if (isAuthorized(exchange, token, allowQueryToken)) {
-            AuthResult("static-token", null)
+            "static-token"
         } else {
             respond(exchange, 401, buildJsonObject { put("error", Messages.get("error.unauthorized")) })
             null
@@ -47,13 +40,10 @@ internal class McpAuthGate(
         // EventSource 不能设请求头：/events 额外接受 ?access_token=（RFC 6750 §2.3 的查询参数形态）
         val supplied = bearerOf(exchange)
             ?: if (allowQueryToken) queryParam(exchange, "access_token") else null
-        // S2.6：verify 只做 JWT 校验（签名/iss/aud/exp），不再在此检查作用域——
-        // 作用域按工具分级在 [ensureToolScope] 检查。
         val verdict = if (supplied == null) OAuthVerdict.Unauthorized("缺少访问令牌") else oauth.verify(supplied)  // lint:allow zh-first（用户面中文输出，迁自 McpBridge 原基线）
         return when (verdict) {
-            is OAuthVerdict.Authorized -> AuthResult(verdict.subject ?: "oauth-no-sub", verdict.scopes)
+            is OAuthVerdict.Authorized -> verdict.subject ?: "oauth-no-sub"
             is OAuthVerdict.InsufficientScope -> {
-                // verify 不再产生此终态；防御性保留（万一将来 verify 恢复 scope 检查）
                 challenge(
                     exchange, 403, "insufficient_scope",
                     "作用域不足：需要 ${verdict.missing.joinToString(" ")}", verdict.missing,  // lint:allow zh-first（用户面中文输出，迁自 McpBridge 原基线）
@@ -65,32 +55,6 @@ internal class McpAuthGate(
                 null
             }
         }
-    }
-
-    /**
-     * S2.6 · 按工具检查作用域——在 [ensureAuthorized] 通过后、dispatch 前调用。
-     *
-     * - 静态 token 模式（scopes == null）→ 跳过（本地单用户无作用域概念）；
-     * - STRAGENT_SCOPE_STRICT=0（迁移期）→ 检查全部 requiredScopes（旧行为）；
-     * - STRAGENT_SCOPE_STRICT=1（默认）→ 按 [ToolScopePolicy] 检查该工具所需 tier。
-     *
-     * 403 挑战只带当前缺的那一个 scope（RFC 6750 §3.1）。
-     */
-    internal fun ensureToolScope(exchange: HttpExchange, toolName: String, scopes: Set<String>?): Boolean {
-        if (scopes == null) return true  // lint:allow zh-first（静态 token 模式无作用域）
-        val strict = (Config.get("STRAGENT_SCOPE_STRICT") ?: "1").trim() != "0"
-        val missing: List<String> = if (!strict) {
-            oauth!!.checkAllScopes(scopes)
-        } else {
-            val needed = ToolScopePolicy.requiredFor(toolName).scope
-            if (needed in scopes) emptyList() else listOf(needed)
-        }
-        if (missing.isEmpty()) return true
-        challenge(
-            exchange, 403, "insufficient_scope",
-            "作用域不足：需要 ${missing.joinToString(" ")}", missing,  // lint:allow zh-first（用户面中文输出，D19/D21 语言定位）
-        )
-        return false
     }
 
     /**

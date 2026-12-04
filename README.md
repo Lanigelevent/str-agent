@@ -31,10 +31,10 @@ actual data, and every analysis step is replayable on demand.
 
 | 维度 | 现值 | 权威出处 |
 |---|---|---|
-| 版本号（唯一源） | `1.1.0` | 根 [build.gradle.kts](build.gradle.kts) 的 `version`（MCP `serverInfo.version` 读同值） |
+| 版本号（唯一源） | `1.1.0` | 根 `build.gradle.kts` 的 `version`（MCP `serverInfo.version` 读同值） |
 | 工具面规模 | 注册 53 条、默认形态下发 44 条 | `./gradlew :host:run --args="--list-tools"` 现取；快照 `docs/mcp-tool-surface.md` |
 | 全量测试 | 1,500+ 例 / 六模块（公开 CI ubuntu 五模块全量） | CI build-gate 每次实跑；本地 `./gradlew test` |
-| 覆盖率（LINE） | ≥ 87.77%（基线门禁强制） | [bench/baseline/coverage-baseline.json](bench/baseline/coverage-baseline.json)；`python scripts/coverage-gate.py` |
+| 覆盖率（LINE） | ≥ 87.77%（基线门禁强制） | `bench/baseline/coverage-baseline.json`；`python scripts/coverage-gate.py` |
 | 评测基座 | 13 套件（bench）+ Spider 2.0-Lite 外部基准 + DAB 子集 + ChartQAPro 视觉子集（vision 门控，缺后端显式 SKIP） | `./gradlew :bench:benchmark` |
 | MCP 协议 | 2026-07-28 无状态核心 + Tasks 官方扩展 + OAuth 2.1 资源服务器 | `docs/mcp-tool-surface.md` 头部 |
 | MCP Registry | 已发布 `io.github.Lanigelevent/str-agent@1.1.0`（MCPB 分发） | [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io) · [Release v1.1.0](https://github.com/Lanigelevent/str-agent/releases/tag/v1.1.0) |

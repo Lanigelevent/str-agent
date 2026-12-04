@@ -46,12 +46,6 @@ data class SemanticTerm(
     val version: Int = 1,
     val createdAt: Long,
     val updatedAt: Long,
-    /** S3.1：弃用时间戳（毫秒）；非空表示不再用于新报告 */
-    val deprecatedAt: Long? = null,
-    /** S3.1：被哪个 id 取代；deprecatedAt 非空时必填 */
-    val replacedBy: String? = null,
-    /** S3.3：负责方（文件形态字段；auto 抽取路径不填，文件导入时带来） */
-    val owner: String? = null,
 )
 
 /** 单个术语的条数上限：术语是「定义」，不是「笔记」，太多了反而互相矛盾 */

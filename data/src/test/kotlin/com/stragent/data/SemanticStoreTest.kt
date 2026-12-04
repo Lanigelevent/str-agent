@@ -2,11 +2,9 @@ package com.stragent.data
 
 import com.stragent.core.ports.DatasetStore
 import com.stragent.core.semantic.TermCandidate
-import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -31,28 +29,6 @@ class SemanticStoreTest {
     }
 
     private fun tempDir() = Files.createTempDirectory("str-agent-sem").toFile()
-
-    // ---- S3.6 弃用链 ----
-
-    @Test
-    fun `弃用术语默认不出现——includeDeprecated 过滤`() {
-        val kv = MapStore()
-        val store = SemanticStore(kv)
-        assertTrue(store.upsertFromFile(TermEntry("sales", "销售额", definition = "不含退货")))
-        assertTrue(
-            store.upsertFromFile(
-                TermEntry("sales_old", "旧销售额", definition = "含退货", deprecatedAt = 1L, replacedBy = "sales"),
-            ),
-        )
-        // 默认：弃用项不进列表（新报告不该引用旧口径）
-        val active = store.listTerms()
-        assertEquals(1, active.size)
-        assertEquals("sales", active.single().id)
-        // 显式：弃用链保留（文件导出/审计面）
-        val all = store.listTerms(includeDeprecated = true)
-        assertEquals(2, all.size)
-        assertTrue(all.any { it.id == "sales_old" && it.deprecatedAt == 1L && it.replacedBy == "sales" })
-    }
 
     // ---- 基本 CRUD ----
 
@@ -221,127 +197,5 @@ class SemanticStoreTest {
             store.addTerm("术语$i")
         }
         assertFalse(store.addTerm("多出来的"))
-    }
-
-    // ---- S3.8 双读（ADR-046） ----
-
-    /** 写一份最小 semantic.json（terms = id↔name 对，metrics 可选） */
-    private fun writeSemanticFile(dir: File, terms: List<Pair<String, String>>, metrics: List<String> = emptyList()) {
-        val file = File(dir, SemanticStore.DEFAULT_FILE_NAME)
-        val termsJson = terms.joinToString(",") { (id, name) -> "{\"id\":\"$id\",\"name\":\"$name\"}" }
-        val metricsJson = metrics.joinToString(",") { m -> "{\"id\":\"$m\",\"name\":\"M-$m\",\"expression\":\"x\"}" }
-        file.writeText(
-            "{\"schemaVersion\":1,\"terms\":[$termsJson],\"metrics\":[$metricsJson]}",
-            Charsets.UTF_8,
-        )
-    }
-
-    private fun dualStore(kv: MapStore, dir: File): SemanticStore =
-        SemanticStore(kv, homeDir = dir, modeOverride = SemanticReadMode.DUAL, fileOverride = File(dir, SemanticStore.DEFAULT_FILE_NAME))
-
-    @Test
-    fun `双读——文件存在时优先于 kv`() {
-        val dir = tempDir()
-        val kv = MapStore()
-        SemanticStore(kv).addTerm("kv_only", definition = "kv 口径")
-        writeSemanticFile(dir, listOf("file_only" to "文件口径"))
-        val store = dualStore(kv, dir)
-        val ids = store.listTerms().map { it.id }
-        assertEquals(listOf("file_only"), ids)
-    }
-
-    @Test
-    fun `双读——文件缺失回落 kv`() {
-        val dir = tempDir()
-        val kv = MapStore()
-        SemanticStore(kv).addTerm("kv_only", definition = "kv 口径") // 种子经 kv 模式写入（合法 StoredTerm 形态）
-        val store = dualStore(kv, dir) // 目录里没有 semantic.json
-        assertEquals(listOf("kv_only"), store.listTerms().map { it.name })
-    }
-
-    @Test
-    fun `file 模式——只读文件，kv 被忽略`() {
-        val dir = tempDir()
-        val kv = MapStore()
-        SemanticStore(kv).addTerm("kv_only", definition = "kv 口径")
-        writeSemanticFile(dir, listOf("file_only" to "文件口径"))
-        val store = SemanticStore(kv, homeDir = dir, modeOverride = SemanticReadMode.FILE, fileOverride = File(dir, SemanticStore.DEFAULT_FILE_NAME))
-        assertEquals(listOf("file_only"), store.listTerms().map { it.id })
-    }
-
-    @Test
-    fun `file 模式——文件缺失 fail-fast（真相源必须存在）`() {
-        val dir = tempDir()
-        val store = SemanticStore(
-            MapStore(),
-            homeDir = dir,
-            modeOverride = SemanticReadMode.FILE,
-            fileOverride = File(dir, SemanticStore.DEFAULT_FILE_NAME),
-        )
-        assertFailsWith<IllegalStateException> { store.listTerms() }
-    }
-
-    @Test
-    fun `kv 模式（默认）——文件存在也不读`() {
-        val dir = tempDir()
-        val kv = MapStore()
-        writeSemanticFile(dir, listOf("file_only" to "文件口径"))
-        val store = SemanticStore(kv, homeDir = dir)
-        assertTrue(store.listTerms().isEmpty()) // 默认 kv：文件不被读取（迁移未开启）
-    }
-
-    @Test
-    fun `双读——文件损坏 fail-fast 不静默回落 kv`() {
-        val dir = tempDir()
-        val kv = MapStore()
-        SemanticStore(kv).addTerm("kv_only", definition = "kv 口径")
-        File(dir, SemanticStore.DEFAULT_FILE_NAME).writeText("{broken", Charsets.UTF_8)
-        val store = dualStore(kv, dir)
-        assertFailsWith<IllegalStateException> { store.listTerms() }
-    }
-
-    @Test
-    fun `env 解析——非法值 fail-fast，合法值映射`() {
-        assertEquals(SemanticReadMode.KV, SemanticStore.resolveMode(null))
-        assertEquals(SemanticReadMode.DUAL, SemanticStore.resolveMode(" DUAL "))
-        assertFailsWith<IllegalArgumentException> { SemanticStore.resolveMode("bogus") }
-        val injected = com.stragent.core.config.Config.source
-        com.stragent.core.config.Config.source = { name -> if (name == "STRAGENT_SEMANTIC_SOURCE") "bogus" else null }
-        try {
-            assertFailsWith<IllegalArgumentException> { SemanticStore(MapStore()) }
-        } finally {
-            com.stragent.core.config.Config.source = injected
-        }
-    }
-
-    @Test
-    fun `双读写双写——upsert 后 kv 与文件同步`() {
-        val dir = tempDir()
-        val kv = MapStore()
-        writeSemanticFile(dir, listOf("t1" to "术语一"))
-        val store = dualStore(kv, dir)
-        assertTrue(store.addTerm("t2", definition = "第二条"))
-        // kv（派生缓存）与文件（真相源）双写
-        assertTrue(kv.map[SemanticStore.KEY]!!.contains("\"t2\""))
-        val fileText = File(dir, SemanticStore.DEFAULT_FILE_NAME).readText(Charsets.UTF_8)
-        assertTrue(fileText.contains("\"t2\""))
-    }
-
-    @Test
-    fun `file 模式写——文件更新且 metrics 段保留`() {
-        val dir = tempDir()
-        writeSemanticFile(dir, listOf("t1" to "术语一"), metrics = listOf("m1"))
-        val store = SemanticStore(
-            MapStore(),
-            homeDir = dir,
-            modeOverride = SemanticReadMode.FILE,
-            fileOverride = File(dir, SemanticStore.DEFAULT_FILE_NAME),
-        )
-        assertTrue(store.addTerm("t2", definition = "第二条"))
-        val parsed = SemanticFileCodec.parse(File(dir, SemanticStore.DEFAULT_FILE_NAME).readText(Charsets.UTF_8))
-        // 术语面：t1（种子）与 t2（本次新增）都在；写按 id 排序（uuid 先于 "t1"，顺序不敏感）
-        val names = parsed.terms.map { it.name }
-        assertTrue(names.contains("术语一") && names.contains("t2"))
-        assertEquals(listOf("m1"), parsed.metrics.map { it.id }) // 术语写不得吞掉指标面
     }
 }
