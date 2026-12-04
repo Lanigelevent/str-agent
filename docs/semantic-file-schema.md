@@ -43,6 +43,7 @@ metrics[]：
 | builtin | bool | 否 | 内置指标不可被同名覆盖 |
 | deprecatedAt | long? | 否 | |
 | replacedBy | string? | 否 | |
+| fields | object | 否 | 规范字段名 → 别名数组；列名匹配依据（S3.3 编解码往返需要） | |
 
 校验规则：
 1. schemaVersion 必须为 1。

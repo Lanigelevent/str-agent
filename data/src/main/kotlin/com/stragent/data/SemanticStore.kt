@@ -38,6 +38,7 @@ private data class StoredTerm(
     val updatedAt: Long,
     val deprecatedAt: Long? = null,
     val replacedBy: String? = null,
+    val owner: String? = null,
 )
 
 class SemanticStore(private val kv: DatasetStore) {
@@ -154,6 +155,39 @@ class SemanticStore(private val kv: DatasetStore) {
         return save(terms + newTerm)
     }
 
+    /**
+     * 从语义文件导入一条术语（S3.3）——文件 → kv 的唯一写入口。
+     *
+     * 与 [upsert]（候选抽取、版本门控）不同：文件是**显式声明**，绕过「更具体才更新」
+     * 的门控（文件即用户意志）；但保留两条底线：
+     *  - 条数上限（[SEMANTIC_MAX_TERMS]）：到顶且 id 不在库 → 拒收（返回 false）；
+     *  - 已弃用术语必须声明 replacedBy（在编解码层校验，这里不再重复）。
+     *
+     * source 固定 "file"：溯源到「来自文件」而非追问/手动。
+     */
+    fun upsertFromFile(entry: TermEntry): Boolean {
+        val now = System.currentTimeMillis()
+        val terms = loadRaw()
+        val current = terms.firstOrNull { it.id == entry.id }
+        if (current == null && terms.size >= SEMANTIC_MAX_TERMS) return false
+        val next = StoredTerm(
+            id = entry.id,
+            name = entry.name,
+            aliases = entry.aliases,
+            definition = entry.definition,
+            unit = entry.unit,
+            constraints = entry.constraints,
+            source = "file",
+            version = (current?.version ?: 0) + 1,
+            createdAt = current?.createdAt ?: now,
+            updatedAt = now,
+            deprecatedAt = entry.deprecatedAt,
+            replacedBy = entry.replacedBy,
+            owner = entry.owner,
+        )
+        return save(terms.filterNot { it.id == entry.id } + next)
+    }
+
     /** 给已有术语加别名 */
     fun addAlias(name: String, alias: String): Boolean {
         val terms = loadRaw()
@@ -198,7 +232,7 @@ class SemanticStore(private val kv: DatasetStore) {
 
     private fun StoredTerm.toTerm() = SemanticTerm(
         id, name, aliases, definition, unit, constraints, source, version, createdAt, updatedAt,
-        deprecatedAt, replacedBy,
+        deprecatedAt, replacedBy, owner,
     )
 
     companion object {

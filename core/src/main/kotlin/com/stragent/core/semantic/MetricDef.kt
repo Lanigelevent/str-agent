@@ -44,6 +44,8 @@ data class MetricDef(
     val expression: String,
     /** 聚合方式：sum / avg / min / max / count / median / p25 / p75 / distinct */
     val agg: String = "sum",
+    /** S3.3：指标类型（文件形态字段）：simple/ratio/derived/cumulative/conversion/percentage */
+    val metricType: String = "simple",
     /** 单位（元 / 件 / 单 / % …）；空 = 无量纲 */
     val unit: String = "",
     /** 允许的分组维度（规范名） */

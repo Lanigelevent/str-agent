@@ -33,6 +33,7 @@ private data class StoredMetric(
     val definition: String = "",
     val expression: String,
     val agg: String = "sum",
+    val metricType: String = "simple",
     val unit: String = "",
     val dimensions: List<String> = emptyList(),
     val grain: String = "total",
@@ -55,12 +56,18 @@ private data class StoredTest(
     val note: String = "",
 )
 
-class MetricStore(private val kv: DatasetStore) {
+class MetricStore(private val kv: DatasetStore) : MetricStoreLike {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** 用户定义的全部指标（按创建时间升序；内置指标不在这里，见 MetricCatalog） */
     fun list(): List<MetricDef> =
         loadRaw().sortedBy { it.createdAt }.map { it.toDef() }
+
+    /** S3.3：全量指标（内置 + 用户）——语义文件导出的口径 */
+    override fun listAll(): List<MetricDef> = MetricCatalog.BUILTINS + list()
+
+    /** S3.3：实现 [MetricStoreLike]（接口单参形态转发到带时间戳的实现） */
+    override fun upsert(def: MetricDef): MetricDef = upsert(def, System.currentTimeMillis())
 
     /** 按指标名/别名查找（只在用户定义里找） */
     fun find(name: String): MetricDef? = MetricCatalog.find(name, list())
@@ -148,6 +155,7 @@ class MetricStore(private val kv: DatasetStore) {
         definition = definition,
         expression = expression,
         agg = agg,
+        metricType = metricType,
         unit = unit,
         dimensions = dimensions,
         grain = grain,
@@ -169,6 +177,7 @@ class MetricStore(private val kv: DatasetStore) {
         definition = definition,
         expression = expression,
         agg = agg,
+        metricType = metricType,
         unit = unit,
         dimensions = dimensions,
         grain = grain,
