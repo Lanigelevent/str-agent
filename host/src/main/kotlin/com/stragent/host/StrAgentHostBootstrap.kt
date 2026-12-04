@@ -97,7 +97,7 @@ class StrAgentHostBootstrap private constructor(
      * 不按数据集内容指纹分桶。用户在 A 数据集上定义「销售额不含退货」，
      * 到 B 数据集上有一列也叫「销售额」时仍能召回。与记忆（按指纹失效）互补。
      */
-    val semantic = SemanticStore(kv)
+    val semantic = SemanticStore(kv, homeDir = home)
 
     /**
      * 指标定义库（T-055）：键 `semantic.metrics`，跨数据集生效——存的是**口径**（表达式 +

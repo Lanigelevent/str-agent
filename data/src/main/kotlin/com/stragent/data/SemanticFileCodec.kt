@@ -99,19 +99,53 @@ class SemanticFileCodec(
     private val termStore: SemanticStore,
     private val metricStore: MetricStoreLike,
 ) {
-    private val json = Json {
-        prettyPrint = true
-        encodeDefaults = true
-        ignoreUnknownKeys = true
-    }
-
     private val idPattern = Regex("^[a-z][a-z0-9_]{0,63}$")
 
     /** 导出：terms/metrics 按 id 排序，同内容字节一致（S3.5 哈希比对的前提）。S3.6：含弃用链（历史面保留） */
     fun export(): String {
         val terms = termStore.listTerms(includeDeprecated = true).sortedBy { it.id }.map { it.toEntry() }
         val metrics = metricStore.listAll().sortedBy { it.id }.map { it.toEntry() }
-        return json.encodeToString(SemanticFile(1, terms, metrics))
+        return JSON.encodeToString(SemanticFile(1, terms, metrics))
+    }
+
+    companion object {
+        /** 与实例方法同口径的序列化配置（导出确定性：同内容必同字节） */
+        private val JSON = Json {
+            prettyPrint = true
+            encodeDefaults = true
+            ignoreUnknownKeys = true
+        }
+
+        /**
+         * 纯解析（S3.8 双读的文件读入口）：解码 + schemaVersion 门控。
+         * 与 [import] 共用同一解析路径——文件→运行时的口径只有一处。
+         * fail-fast：非法 JSON / schemaVersion != 1 抛 IllegalArgumentException。
+         */
+        fun parse(text: String): SemanticFile {
+            val file = runCatching { JSON.decodeFromString<SemanticFile>(text) }
+                .getOrElse { throw IllegalArgumentException("语义文件不是合法 JSON：${it.message}") } // lint:allow zh-first（文件格式校验消息）
+            require(file.schemaVersion == 1) { "不支持的 schemaVersion：${file.schemaVersion}" } // lint:allow zh-first（文件格式校验消息）
+            return file
+        }
+
+        /**
+         * 纯序列化（S3.8 双读的文件写入口）：terms 按 id 排序（导出确定性），
+         * metrics 段原样保留（SemanticStore 写文件时不得吞掉指标面）。
+         */
+        fun serialize(terms: List<com.stragent.core.semantic.SemanticTerm>, metrics: List<MetricEntry>): String =
+            JSON.encodeToString(
+                SemanticFile(
+                    1,
+                    terms.sortedBy { it.id }.map { t ->
+                        TermEntry(
+                            id = t.id, name = t.name, aliases = t.aliases, definition = t.definition,
+                            unit = t.unit, constraints = t.constraints, owner = t.owner,
+                            deprecatedAt = t.deprecatedAt, replacedBy = t.replacedBy,
+                        )
+                    },
+                    metrics,
+                ),
+            )
     }
 
     /**
@@ -122,8 +156,7 @@ class SemanticFileCodec(
      * 按条跳过（进 report 不抛）：同名不同 id 冲突、builtin 指标、指标校验失败。
      */
     fun import(text: String): ImportReport {
-        val file = json.decodeFromString<SemanticFile>(text)
-        require(file.schemaVersion == 1) { "不支持的 schemaVersion：${file.schemaVersion}" } // lint:allow zh-first（文件格式校验消息）
+        val file = parse(text)
         require(file.terms.size <= SEMANTIC_MAX_TERMS) {
             "术语条数 ${file.terms.size} 超过上限 $SEMANTIC_MAX_TERMS" // lint:allow zh-first（文件格式校验消息）
         }
