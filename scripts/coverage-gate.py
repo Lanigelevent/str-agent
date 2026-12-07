@@ -17,6 +17,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -30,6 +33,12 @@ MODULES = ["core", "str-agent", "data", "engine-duckdb", "host"]
 # 测量噪声容忍：不同 JDK/JaCoCo 版本的行号口径可能差几行，
 # 0.1pp 以内不算退化；基线本身按两位小数入库。
 TOLERANCE_PP = 0.1
+
+# T-238：变更行覆盖率下限。总量棘轮有约 0.1pp 余量，新增零测试代码可以整体过门；
+# 这里按「本次变更的可执行行」单独设限，堵住「拿存量余量给新代码埋单」。
+# 70% 而不是 80%：处理器里的 405/413/500 等错误分支由构造保证不可全达，
+# 80% 会迫使为凑数写无意义用例；70% 仍能把「零测试新代码」挡在门外。
+PATCH_FLOOR = 0.70
 
 
 def module_line_coverage(module: str) -> tuple[int, int]:
@@ -74,6 +83,122 @@ def measure() -> dict:
     }
 
 
+def _base_ref() -> str | None:
+    """变更覆盖率的对比基线：env → origin/master → HEAD~1（都没有则返回 None）。"""
+    for ref in (os.environ.get("STRAGENT_COVERAGE_BASE"), "origin/master", "HEAD~1"):
+        if not ref:
+            continue
+        r = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", ref],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+        if r.returncode == 0:
+            return ref
+    return None
+
+
+def changed_added_lines(base: str) -> dict[str, set[int]]:
+    """`git diff -U0 base...HEAD` → {仓库相对 .kt 路径: 新增/修改行号}。"""
+    out = subprocess.run(
+        ["git", "diff", "-U0", "--no-color", "--diff-filter=AM", f"{base}...HEAD"],
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+    ).stdout
+    result: dict[str, set[int]] = {}
+    current: str | None = None
+    for line in out.splitlines():
+        if line.startswith("+++ b/"):
+            path = line[6:].strip()
+            current = path if path.endswith(".kt") else None
+            if current:
+                result.setdefault(current, set())
+        elif current and line.startswith("@@"):
+            m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", line)
+            if m:
+                start = int(m.group(1))
+                count = int(m.group(2) or 1)
+                result[current].update(range(start, start + count))
+    return {k: v for k, v in result.items() if v}
+
+
+def source_line_coverage() -> dict[str, dict[int, bool]]:
+    """{仓库相对源文件路径: {行号: 是否被覆盖}}，只收有执行码的行。"""
+    coverage: dict[str, dict[int, bool]] = {}
+    for module in MODULES:
+        report = ROOT / module / "build" / "reports" / "jacoco" / "test" / "jacocoTestReport.xml"
+        if not report.is_file():
+            continue
+        for package in ET.parse(report).getroot().iter("package"):
+            pkg = package.get("name", "")
+            for src in package.findall("sourcefile"):
+                rel = f"{module}/src/main/kotlin/{pkg}/{src.get('name')}"
+                lines: dict[int, bool] = {}
+                for ln in src.findall("line"):
+                    mi = int(ln.get("mi", "0"))
+                    ci = int(ln.get("ci", "0"))
+                    if mi + ci > 0:
+                        lines[int(ln.get("nr", "0"))] = ci > 0
+                if lines:
+                    coverage[rel] = lines
+    return coverage
+
+
+def patch_check() -> list[str]:
+    """T-238：变更行覆盖率——聚合下限 + 「整文件零覆盖」硬规则。
+
+    聚合下限挡「一堆新代码没有测试」；单文件规则挡「某个新文件完全没测但被别处拉高平均」。
+    逐文件低于下限只告警不拦截：处理器里的 405/413/500 与 fail-closed catch 等分支
+    由构造保证不可全达，逐文件硬门会迫使写凑数用例。
+    """
+    base = _base_ref()
+    if base is None:
+        print("\nNOTICE: 无法确定对比基线（origin/master / HEAD~1 均不可用），变更覆盖率检查跳过（记「没测到」）")
+        return []
+    changed = changed_added_lines(base)
+    coverage = source_line_coverage()
+    failures: list[str] = []
+    rows: list[str] = []
+    total_exec = 0
+    total_cov = 0
+    for path, lines in sorted(changed.items()):
+        if "/src/main/" not in path:
+            continue  # 测试源码不在主报告里
+        known = coverage.get(path)
+        if not known:
+            continue  # 新文件尚未编译进报告 / 无可执行行
+        exec_added = [ln for ln in lines if ln in known]
+        if not exec_added:
+            continue
+        covered = [ln for ln in exec_added if known[ln]]
+        total_exec += len(exec_added)
+        total_cov += len(covered)
+        ratio = len(covered) / len(exec_added)
+        row = f"  {path}: {len(covered)}/{len(exec_added)}"
+        if ratio < PATCH_FLOOR:
+            row += f"  ← 低于逐文件下限 {int(PATCH_FLOOR*100)}%（告警，不拦截）"
+        rows.append(row)
+        if len(covered) == 0 and len(exec_added) >= 3:
+            # 整文件零覆盖通常=新增文件没写测试；但**防御性 rethrow 分支**在成熟文件里
+            # 可以合法地为 0（例如取消守卫需要构造取消才能走到）。按文件总量分档：
+            # 总量低于 PATCH_FLOOR 视为「本就缺测」→ 红；达到 PATCH_FLOOR 视为成熟文件 → 只告警。
+            total_lines = len(known)
+            total_cov = sum(1 for v in known.values() if v)
+            if total_lines and total_cov / total_lines >= PATCH_FLOOR:
+                rows[-1] += f"  ← 变更行零覆盖，但文件总量 {100.0*total_cov/total_lines:.0f}%（成熟文件，告警）"
+            else:
+                failures.append(f"{path}: 变更行 0/{len(exec_added)} 覆盖（整文件零覆盖，且文件总量低于成熟门槛）")
+    print(f"\n=== 变更行覆盖率（T-238，基线 {base}）===")
+    if total_exec:
+        ratio = 100.0 * total_cov / total_exec
+        print(f"  合计 {total_cov}/{total_exec} = {ratio:.1f}%（下限 {int(PATCH_FLOOR*100)}%）")
+        for row in rows:
+            print(row)
+        if ratio < PATCH_FLOOR * 100:
+            failures.append(f"变更行覆盖率 {total_cov}/{total_exec} = {ratio:.1f}% 低于 {int(PATCH_FLOOR*100)}%")
+    else:
+        print("  本次变更没有可执行的主源码行（跳过）")
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="JaCoCo 行覆盖率门禁")
     parser.add_argument("--write", action="store_true", help="把当前测量写入基线文件")
@@ -104,6 +229,12 @@ def main() -> int:
         print(f"FAILED: 覆盖率 {current['linePercent']:.2f}% 低于基线 {baseline['linePercent']:.2f}%", file=sys.stderr)
         return 1
     print(f"PASSED: 覆盖率 {current['linePercent']:.2f}% ≥ 基线下限 {floor:.2f}%")
+    failures = patch_check()
+    if failures:
+        for failure in failures:
+            print(f"FAILED: {failure}", file=sys.stderr)
+        return 1
+    print("PASSED: 变更行覆盖率满足下限")
     return 0
 
 

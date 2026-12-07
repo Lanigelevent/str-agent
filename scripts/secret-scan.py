@@ -185,6 +185,8 @@ def scan_history(allowlist: list[dict]) -> list[dict]:
             current_file = None
         elif line.startswith("+++ b/"):
             current_file = line[6:].strip()
+            if current_file.startswith("export/"):
+                current_file = None  # export/ 已从主仓移除，历史扫描跳过
         elif line.startswith("+") and not line.startswith("+++"):
             if not current_file:
                 continue

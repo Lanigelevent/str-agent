@@ -11,13 +11,23 @@ plugins {
     id("org.jetbrains.kotlin.jvm")
 }
 kotlin {
-    jvmToolchain(17)
+    // T-257：固定 vendor 为 Amazon Corretto——其 CDN（corretto.aws）可达性与稳定性优于
+    // Temurin 的 GitHub Release（本机实测后者 HEAD 失败）；foojay 按此 vendor 自动下载。
+    jvmToolchain {
+        languageVersion.set(org.gradle.jvm.toolchain.JavaLanguageVersion.of(17))
+        vendor.set(org.gradle.jvm.toolchain.JvmVendorSpec.AMAZON)
+    }
 }
 dependencies {
     // kotlinx-serialization：纯 JVM 库——语义审查结果的 JSON 解析（semanticReview）
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation(libs.kotlinx.serialization.json)
     // coroutines：编辑部记者条线并行采访（EditorialDept）
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
-    testImplementation(kotlin("test"))
-    testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation(libs.kotlinx.coroutines.core)
+    testImplementation(kotlin("test-junit5"))
+    // T-265：属性测试（ContextDigest/normalize/CSV 往返不变量）
+    testImplementation(libs.kotest.property)
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.vintage)
+    testRuntimeOnly(libs.junit.launcher)
+    testImplementation(libs.kotlinx.serialization.json)
 }

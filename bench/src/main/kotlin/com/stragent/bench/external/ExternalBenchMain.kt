@@ -25,8 +25,15 @@ fun main(args: Array<String>) {
 
     if (!run.datasetPresent || suite.skipped) {
         // 数据没准备是「没跑」，不是「失败」；但也不能假装跑过。
+        // T-263：机器可读计数 + 期望跑批时转红（opt-in，CI 用 env 声明「必须跑」）。
+        println("SKIPCOUNT expected=1 ran=0 skipped=1")
+        if (System.getenv("STRAGENT_BENCH_REQUIRE_EXTERNAL") == "1") {
+            println("  ✗ 期望跑批但外部数据缺失（STRAGENT_BENCH_REQUIRE_EXTERNAL=1）")
+            exitProcess(1)
+        }
         exitProcess(if (suite.ok) 0 else 1)
     }
+    println("SKIPCOUNT expected=1 ran=1 skipped=0")
 
     val verdict = ExternalRegression().check(
         passed = suite.passed,

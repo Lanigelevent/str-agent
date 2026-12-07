@@ -97,7 +97,7 @@ class StrAgentHostBootstrap private constructor(
      * 不按数据集内容指纹分桶。用户在 A 数据集上定义「销售额不含退货」，
      * 到 B 数据集上有一列也叫「销售额」时仍能召回。与记忆（按指纹失效）互补。
      */
-    val semantic = SemanticStore(kv)
+    val semantic = SemanticStore(kv, homeDir = home)
 
     /**
      * 指标定义库（T-055）：键 `semantic.metrics`，跨数据集生效——存的是**口径**（表达式 +
@@ -406,6 +406,8 @@ class StrAgentHostBootstrap private constructor(
     val mcpBridge = McpBridge(
         datasets = abilityDatasets,
         prefs = prefs,
+        // T-252：db_* 只在宿主授权后真正可调（目录隐藏之外再加一道调度期拦截）
+        dispatchAllowed = { name -> !name.startsWith("stragent_db_") || dbToolsAuthorized(prefs) },
         // T-162：工具目录装配提为顶层纯函数（McpToolCatalog.kt）——组合根只保留桥参数
         extraTools = buildStandaloneTools(
             plugin, llm, kv, prefs, stepfun,
@@ -414,6 +416,7 @@ class StrAgentHostBootstrap private constructor(
             otel, otelCostPer1kTokens, otelMetrics, recentReports, provenance,
             embeddingClient, rerankClient, queryDecomposer, chunkContextClient, blockSummarizerClient,
             vision, ocrVisionClient, textWarmup, elicitationBroker, usageLedger,
+            caliber = caliber,
         ),
         extraToolsProvider = { analysisSession.tools() },
         // T-155：tools/list 按当前授权态裁剪——沙箱未开时受控计算两档不下发（省 token 且

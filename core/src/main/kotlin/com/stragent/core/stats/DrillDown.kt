@@ -12,7 +12,7 @@ import com.stragent.core.dataset.summarize
  * 三条纪律：a) 纯函数、确定性；b) 每个数字能回到原始行（rows 带原始行号）；
  * c) 不给平均数陷阱——单均必须与全体单均并列给（meanRatio）。
  */
-data class DrillDownRow(
+internal data class DrillDownRow(
     /** 原始行号（数据行，不含表头，从 1 计）——"这个结论能回到原始行"的凭据 */
     val row: Int,
     /** 该行的全部单元格（按 dataset.columns 顺序） */
@@ -20,19 +20,19 @@ data class DrillDownRow(
 )
 
 /** 第二维度上的分布 */
-data class DrillDownCross(
+internal data class DrillDownCross(
     val dimension: String,
     val items: List<DrillDownCrossItem>,
 )
 
-data class DrillDownCrossItem(
+internal data class DrillDownCrossItem(
     val label: String,
     val value: Double,
     /** 占比的分母是**该组合计**，不是全体——用户看的是"华东内部谁占大头" */
     val share: Double,
 )
 
-data class DrillDown(
+internal data class DrillDown(
     val group: String,
     val groupColumn: String,
     val metric: String,
@@ -54,16 +54,16 @@ data class DrillDown(
 )
 
 /** 最多展开几个第二维度。两个是手机上能读的上限，第三个要滚动才看见 */
-const val DRILL_CROSS_LIMIT = 2
+internal const val DRILL_CROSS_LIMIT = 2
 
 /** 最多给多少行明细。再多就该让用户去看原始数据预览 */
-const val DRILL_ROW_LIMIT = 20
+internal const val DRILL_ROW_LIMIT = 20
 
 /**
  * 下钻一个分类。groupIndex/valueIndex 越界或组不存在（一个值都没有）返回 null——
  * 空对象会让 UI 显示"合计 0"，那是把"没有这组"说成"这组是 0"。
  */
-fun drillDown(
+internal fun drillDown(
     dataset: Dataset,
     groupIndex: Int,
     valueIndex: Int,

@@ -321,6 +321,8 @@ private fun measureLevel(client: HttpClient, level: Int, datasetId: String): Con
     val long = mutableListOf<Long>()
     var errors = 0
     var total = 0
+    // Kotlin 2.4 起禁止 synchronized(Int)（值类型被装箱/拆箱，锁不成立）
+    val counterLock = Any()
 
     val rounds = 6
     val pool = Executors.newFixedThreadPool(level)
@@ -343,13 +345,13 @@ private fun measureLevel(client: HttpClient, level: Int, datasetId: String): Con
                 }
                 val (ms, ok, _) = workerClient.call(fastName, fastArgs)
                 synchronized(fast) { fast.add(ms) }
-                synchronizedMark(ok) { errors += 1 }
-                synchronized(total) { total += 1 }
+                synchronized(counterLock) { if (!ok) errors += 1 }
+                synchronized(counterLock) { total += 1 }
                 if (round == 0 || round == 4) {
                     val (lms, lok, _) = workerClient.call("stragent_bench_long_report", "{}")
                     synchronized(long) { long.add(lms) }
-                    synchronizedMark(lok) { errors += 1 }
-                    synchronized(total) { total += 1 }
+                    synchronized(counterLock) { if (!lok) errors += 1 }
+                    synchronized(counterLock) { total += 1 }
                 }
             }
         })
@@ -362,8 +364,8 @@ private fun measureLevel(client: HttpClient, level: Int, datasetId: String): Con
 
     val fastSorted = synchronized(fast) { fast.sorted() }
     val longSorted = synchronized(long) { long.sorted() }
-    val totalCount = synchronized(total) { total }
-    val errorCount = synchronized(errors) { errors }
+    val totalCount = synchronized(counterLock) { total }
+    val errorCount = synchronized(counterLock) { errors }
     return ConcurrencyMetrics(
         level = level,
         fastP50 = nearestRank(fastSorted, 0.50).toDouble(),
@@ -378,6 +380,3 @@ private fun measureLevel(client: HttpClient, level: Int, datasetId: String): Con
 }
 
 /** 小工具：condition 为 true 才执行块（用于错误计数） */
-private inline fun synchronizedMark(ok: Boolean, block: () -> Unit) {
-    if (!ok) block()
-}

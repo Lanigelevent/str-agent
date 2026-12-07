@@ -196,4 +196,6 @@ interface PrefsStore {
     fun set(key: String, value: String)
     /** 清除一个偏好（如「清除 Key」）；默认空实现——测试 fake 按需覆写 */
     fun remove(key: String) {}
+    /** T-254：可枚举的键（备份/迁移用）；默认空表 = 该实现不支持枚举（旧 fake 零改动） */
+    fun keys(): List<String> = emptyList()
 }

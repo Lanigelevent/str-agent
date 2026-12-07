@@ -45,6 +45,21 @@ internal fun respond(exchange: HttpExchange, status: Int, body: JsonObject) {
     exchange.responseBody.use { it.write(bytes) }
 }
 
+/**
+ * T-244：Origin 校验（MCP 2026-07-28 的 MUST，DNS rebinding 防护）。
+ *
+ * 无 Origin = 非浏览器客户端 → 放行；有 Origin 时只接受与 Host 同源、或回环来源
+ * （本机 UI 用 `http://127.0.0.1:PORT`），其余一律拒绝（调用方回 403）。
+ */
+internal fun originRejected(exchange: HttpExchange): Boolean {
+    val origin = exchange.requestHeaders.getFirst("Origin")?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+    val host = exchange.requestHeaders.getFirst("Host")?.trim().orEmpty()
+    if (host.isNotEmpty() && (origin == "http://$host" || origin == "https://$host")) return false
+    val uri = runCatching { java.net.URI(origin) }.getOrNull() ?: return true
+    val h = uri.host?.lowercase() ?: return true
+    return h !in setOf("127.0.0.1", "localhost", "::1", "[::1]")
+}
+
 /** 事件流所属会话：头优先、查询参数兜底（浏览器）、缺省 default */
 internal fun eventSessionOf(exchange: HttpExchange): String =
     exchange.requestHeaders.getFirst(McpBridge.SESSION_HEADER)?.trim()?.takeIf { it.isNotEmpty() }

@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
  */
 class FollowupDecompTest {
 
-    @org.junit.Before
+    @kotlin.test.BeforeTest
     fun clearIndexCache() {
         TextIndexCache.clear()
     }

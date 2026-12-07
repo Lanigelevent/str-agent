@@ -1,5 +1,8 @@
 package com.stragent.core.ai
 
+import com.stragent.core.context.ContextEnvelope
+import com.stragent.core.context.ContextMessageClient
+
 import com.stragent.core.brief.buildDatasetBrief
 import com.stragent.core.config.Config
 import com.stragent.core.dataset.Dataset
@@ -118,11 +121,15 @@ fun askFollowup(
     multiGranularity: Boolean = TEXT_MULTI_GRANULARITY,
     /** 块摘要器（T-117，RAPTOR 摘要节点层）：非 null 时粗层索引文本用 LLM 摘要（索引专用）；null = 原块文本（T-116 行为） */
     blockSummarizer: com.stragent.core.ports.BlockSummarizer? = null,
+    /** 显式上下文契约（the upstream host project context-v1）：null = 既有调用零行为差异 */
+    context: ContextEnvelope? = null,
 ): ChatResult {
+    context?.let(com.stragent.core.context.ContextContract::validate)
+    val requestLlm = context?.let { ContextMessageClient(it, llm) } ?: llm
     return if (dataset.text != null) {
-        askFollowupText(llm, prefs, dataset, history, question, model, memory, semantic, cancelSignal, embedding, rerank, audience, decomposer, chunkContext, multiGranularity, blockSummarizer)
+        askFollowupText(requestLlm, prefs, dataset, history, question, model, memory, semantic, cancelSignal, embedding, rerank, audience, decomposer, chunkContext, multiGranularity, blockSummarizer)
     } else {
-        askFollowupClassic(llm, prefs, dataset, history, question, model, memory, semantic, cancelSignal, audience)
+        askFollowupClassic(requestLlm, prefs, dataset, history, question, model, memory, semantic, cancelSignal, audience)
     }
 }
 
@@ -473,6 +480,8 @@ private fun askFollowupText(
                         )
                     }
                     hits.take(TEXT_FOLLOWUP_TOP_K).mapNotNull { h -> fused.getOrNull(h.index) }  // rerank 候选=fused 序，h.index 即 fused 下标  // lint:allow zh-first（用户面中文输出/提示词，T-095/T-102 语言定位）
+                } catch (cancelled: GenerationCancelled) {
+                    throw cancelled
                 } catch (e: Exception) {
                     if (e is GenerationCancelled) throw e
                     com.stragent.core.observability.StructuredLogger.getLogger("Followup").warn(
@@ -482,6 +491,8 @@ private fun askFollowupText(
                     fused.take(TEXT_FOLLOWUP_TOP_K)
                 }
             }
+        } catch (cancelled: GenerationCancelled) {
+            throw cancelled
         } catch (e: Exception) {
             if (e is GenerationCancelled) throw e
             com.stragent.core.observability.StructuredLogger.getLogger("Followup").warn(
@@ -527,6 +538,8 @@ private fun askFollowupText(
                     val vectors = embedding.embed(docs.map { it.indexText } + listOf(effectiveQuery))
                     HybridRetriever.retrieve(docs, effectiveQuery, vectors.last(), vectors.dropLast(1), TEXT_HYBRID_RECALL_M, fineBm25)
                 }
+            } catch (cancelled: GenerationCancelled) {
+                throw cancelled
             } catch (e: Exception) {
                 if (e is GenerationCancelled) throw e
                 ranked // 改写重评失败回落原问题排名（诚实降级）
@@ -602,6 +615,8 @@ private fun askFollowupText(
                     try {
                         val vectors = embedding.embed(pool.map { it.indexText } + listOf(trimmed))
                         HybridRetriever.retrieve(pool, trimmed, vectors.last(), vectors.dropLast(1), TEXT_HYBRID_RECALL_M, entry.coarseBm25[pi])
+                    } catch (cancelled: GenerationCancelled) {
+                        throw cancelled
                     } catch (e: Exception) {
                         if (e is GenerationCancelled) throw e
                         com.stragent.core.observability.StructuredLogger.getLogger("Followup").warn(
@@ -663,6 +678,8 @@ private fun askFollowupText(
                         try {
                             val vectors = embedding.embed(docs.map { it.indexText } + listOf(q))
                             HybridRetriever.retrieve(docs, q, vectors.last(), vectors.dropLast(1), TEXT_HYBRID_RECALL_M, fineBm25)
+                        } catch (cancelled: GenerationCancelled) {
+                            throw cancelled
                         } catch (e: Exception) {
                             if (e is GenerationCancelled) throw e
                             com.stragent.core.observability.StructuredLogger.getLogger("Followup").warn(

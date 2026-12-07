@@ -10,11 +10,11 @@ import com.stragent.core.dataset.Dataset
  *  ① 标签列有非空行；② 存在标签为空但相邻列是「像对象名」的文本的行（≥3 行）——
  *  「对象名写到隔壁列」是拼接表最稳定的特征。
  */
-data class RowBlocks(val labelColumn: String, val labeled: Int, val shifted: Int)
+internal data class RowBlocks(val labelColumn: String, val labeled: Int, val shifted: Int)
 
 private val DATE_COLUMN_NAME_LOCAL = Regex("^(\\d{4})[-/.](\\d{1,2})(?:[-/.](\\d{1,2}))?$")
 
-fun detectRowBlocks(dataset: Dataset, labelIndex: Int): RowBlocks? {
+internal fun detectRowBlocks(dataset: Dataset, labelIndex: Int): RowBlocks? {
     if (labelIndex < 0 || labelIndex + 1 >= dataset.columns.size) return null
     var labeled = 0
     var shifted = 0

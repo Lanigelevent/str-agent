@@ -19,7 +19,9 @@ python scripts/sync-public-repo.py "docs: ..." "1f2770d"
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `STRAGENT_EXPORT_DIR` | `build/export-public` | 导出仓路径（需 git 索引；无索引时 `git init -b main && git add -A` 重建） |
-| `GITHUB_TOKEN_FILE` | `~/.config/example/github.token` | token 文件路径（值永不进仓/进日志） |
+| `STRAGENT_GITHUB_OWNER` / `_REPO` / `_BRANCH` | `Lanigelevent` / `str-agent` / `main` | T-262：fork 用 env 覆盖 |
+| `STRAGENT_GITHUB_AUTHOR_NAME` / `_EMAIL` | 上游作者 | T-262：fork 用 env 覆盖 |
+| `GITHUB_TOKEN_FILE` | `~/.config/example/github.token`（存在则沿用；否则 `~/.config/str-agent/github_token`） | token 文件路径（值永不进仓/进日志） |
 
 ## 机制（2026-11-28 实战沉淀，均有失败实测背书）
 

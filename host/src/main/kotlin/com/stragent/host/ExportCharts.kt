@@ -19,6 +19,14 @@ import kotlinx.serialization.json.JsonObject
  */
 internal object ExportCharts {
 
+    /** T-247：SVG 静态渲染支持的图表类型（其余类型不嵌入，调用方如实注明） */
+    private val SVG_CHART_TYPES = setOf(
+        com.stragent.core.chart.ChartType.BAR,
+        com.stragent.core.chart.ChartType.LINE,
+        com.stragent.core.chart.ChartType.PIE,
+        com.stragent.core.chart.ChartType.SCATTER,
+    )
+
     /** 一张待嵌入的图 */
     data class Embedded(
         /** PNG 字节 */
@@ -39,6 +47,8 @@ internal object ExportCharts {
      */
     fun embed(option: JsonObject, index: Int): Embedded? {
         val spec = EChartsOptionReader.read(option) ?: return null
+        // T-247：静态渲染只支持 4 类；其余类型不得把占位 SVG 栅格化成"看起来是图"的假图
+        if (spec.type !in SVG_CHART_TYPES) return null
         val svg = runCatching { SvgChartRenderer.render(spec) }.getOrNull() ?: return null
         val png = runCatching { SvgRasterizer.toPng(svg) }.getOrNull() ?: return null
         val (w, h) = runCatching { SvgRasterizer.pngSize(png) }.getOrElse { return null }

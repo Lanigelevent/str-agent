@@ -86,10 +86,11 @@ class FileDatasetStore(private val dir: File, diskBytesCapOverride: Long? = null
         }
     }
 
-    /** 数据集键保护：文件名 = key 的 Base64URL，解码后按前缀判定（解码失败按可淘汰处理） */
+    /** 数据集/草稿/检查点键保护：文件名 = key 的 Base64URL，解码后按前缀判定（解码失败按可淘汰处理） */
     private fun isProtectedKey(kvFileName: String): Boolean = runCatching {
         val key = Base64.getUrlDecoder().decode(kvFileName.removeSuffix(".kv")).decodeToString()
-        key.startsWith("ability-dataset.")
+        // T-250：正在写的章节草稿与检查点不可被容量淘汰删掉（恢复时静默从头开始的根因）
+        key.startsWith("ability-dataset.") || key.startsWith("chapter-draft.") || key.startsWith("checkpoint.")
     }.getOrDefault(false)
 
     override fun get(key: String): String? = synchronized(lock) {

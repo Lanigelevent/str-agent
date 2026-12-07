@@ -1,5 +1,9 @@
 package com.stragent.agent
 
+import com.stragent.core.context.ContextEnvelope
+import com.stragent.core.context.ContextMessageClient
+import com.stragent.core.context.ContextContract
+
 import com.stragent.core.ai.ChatResult
 import com.stragent.core.ai.InsightOrchestrator
 import com.stragent.core.ai.InsightResult
@@ -61,7 +65,11 @@ class AgentIntegratedOrchestrator(
         costPer1kTokens: Double? = null,
         /** T-105 按调用输出适配：prefs 键→值覆盖；空 = 零差异 */
         styleOverrides: Map<String, String> = emptyMap(),
+        /** 显式上下文契约（the upstream host project context-v1）：null = 既有调用零行为差异 */
+        context: ContextEnvelope? = null,
     ): InsightResult {
+        context?.let(ContextContract::validate)
+        val requestLlm = context?.let { ContextMessageClient(it, llm) } ?: llm
         // T-105：按调用覆盖（空 = 原 prefs，逐字节零差异）
         val stylePrefs: PrefsStore = if (styleOverrides.isEmpty()) prefs else com.stragent.core.ports.PrefsOverlay(prefs, styleOverrides)
         val trace = com.stragent.core.trace.InsightTrace(
@@ -79,7 +87,7 @@ class AgentIntegratedOrchestrator(
         // 这里没有 `kind == "editorial"` 之类的分支——新增引擎不需要改这一行。
         // T-090/T-091：回落可见性在 classic 返回点统一处理（日志警告 + 回执标记，
         // 见下方 classicResult 构造处）——分派点不告警，避免一处回落两处响。
-        val engine = plugin?.let { reportEngines.create(it, ReportEngineRegistry.Deps(llm, stylePrefs, reportTypes)) }
+        val engine = plugin?.let { reportEngines.create(it, ReportEngineRegistry.Deps(requestLlm, stylePrefs, reportTypes)) }
         if (plugin != null && engine != null) {
             // agent 引擎的正文是「finish 工具参数里的整篇 JSON 串」，不是逐 token 的正文流：
             // 本路径只发阶段帧（agent/tool），不发正文帧 —— 宁可少一路，也不编造增量。
@@ -147,6 +155,7 @@ class AgentIntegratedOrchestrator(
             semantic = semantic,
             metrics = metrics,
             styleOverrides = styleOverrides,
+            context = context,
         )
         // T-091：显式选择未被承接时的回落，标记随结果送达客户端（不只服务端日志）
         val selected = AgentEngine.getEngineId(stylePrefs)

@@ -12,6 +12,13 @@ import kotlin.test.assertTrue
  * 这里把两种失败源（套件硬失败 / 性能回归 FAIL）与放行条件逐一钉住。
  */
 class GateExitTest {
+    @Test
+    fun `声明了期望跑批数却未达到也必须转红（T-263 SKIP 不再冒充通过）`() {
+        // 套件全过、性能也过，但「该跑的没跑够」——门禁必须红
+        assertTrue(shouldFail(scorecardOk = true, perfOk = true, ranEnough = false))
+        assertFalse(shouldFail(scorecardOk = true, perfOk = true, ranEnough = true))
+    }
+
 
     @Test
     fun `套件全过但性能回归 FAIL——门禁必须转红`() {

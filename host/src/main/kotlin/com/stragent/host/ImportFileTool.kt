@@ -97,6 +97,9 @@ fun importFileTool(
             ?: throw IllegalArgumentException("filePath 不能为空")
         val explicitName = args.string("name")
 
+        // T-252：opt-in 路径允许清单（策略抽成纯函数，便于单测；远程地址不受此限）
+        enforceImportRoot(filePath, com.stragent.core.config.Config.get("STRAGENT_IMPORT_ROOT"), ObjectStorage.isRemote(filePath))
+
         if (ObjectStorage.isRemote(filePath)) {
             val tempDir = Files.createTempDirectory("str-agent-import-").toFile()
             try {
@@ -116,6 +119,22 @@ fun importFileTool(
 
         val name = explicitName ?: file.nameWithoutExtension
         return importLocal(file, name, file.extension.lowercase(), datasets, null)
+    }
+}
+
+/**
+ * T-252：`STRAGENT_IMPORT_ROOT` 允许清单——配置后本地导入只允许读该目录下的文件。
+ * 未配置 = 既有行为零变化；远程对象存储不受此限（走 SsrfGuard）。
+ */
+internal fun enforceImportRoot(filePath: String, importRoot: String?, remote: Boolean) {
+    if (remote) return
+    val root = importRoot?.trim()?.takeIf { it.isNotEmpty() } ?: return
+    val base = File(root).absoluteFile.normalize()
+    val target = File(filePath).absoluteFile.normalize()
+    if (!target.toPath().startsWith(base.toPath())) {
+        throw IllegalArgumentException(
+            "文件不在 STRAGENT_IMPORT_ROOT 允许范围内（T-252）：$filePath",  // lint:allow zh-first（用户面中文输出，D19/D21）
+        )
     }
 }
 
@@ -792,13 +811,16 @@ internal fun extractPdfTextWithOcr(
             )
         }
         val renderer = org.apache.pdfbox.rendering.PDFRenderer(doc)
-        // T-129 有界扇出：页与页独立，按页序归并（PDFRenderer 非线程安全——渲染留在串行侧，
-        // 视觉调用并行；取消/失败语义与串行一致）
+        // T-248：PDFRenderer 非线程安全——渲染+PNG 编码放在锁内（真正串行），
+        // 视觉调用在锁外并行；每页图片用完即弃，内存不随页数线性增长。
+        val renderLock = Any()
         val pageTexts = com.stragent.core.ai.Parallel.mapLimited((0 until doc.numberOfPages).toList()) { i ->
-            val img = renderer.renderImage(i, 2.0f)
-            val baos = java.io.ByteArrayOutputStream()
-            javax.imageio.ImageIO.write(img, "png", baos)
-            val base64 = java.util.Base64.getEncoder().encodeToString(baos.toByteArray())
+            val base64 = synchronized(renderLock) {
+                val img = renderer.renderImage(i, 2.0f)
+                val baos = java.io.ByteArrayOutputStream()
+                javax.imageio.ImageIO.write(img, "png", baos)
+                java.util.Base64.getEncoder().encodeToString(baos.toByteArray())
+            }
             val r = ocrVision.describe(
                 com.stragent.core.ports.VisionRequest(
                     image = com.stragent.core.ports.VisionImage.Inline(base64, "image/png"),

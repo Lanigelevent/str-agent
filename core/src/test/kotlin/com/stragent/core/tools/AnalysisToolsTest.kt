@@ -4,7 +4,9 @@ import com.stragent.core.csv.ColumnType
 import com.stragent.core.dataset.Dataset
 import com.stragent.core.ports.AgentTool
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -148,4 +150,63 @@ class AnalysisToolsTest {
         assertTrue(result.toString().contains("销售额"), "应含数值列：$items")
         assertTrue(!items.contains("地区"), "非数值列不应出现在相关矩阵：$items")
     }
+    private fun twoYearDataset() = Dataset(
+        name = "两年销售",
+        importedAt = 0L,
+        columns = listOf("地区", "月份", "销售额", "成本"),
+        rows = listOf(
+            listOf("华东", "2023-01", "1000", "500"),
+            listOf("华东", "2024-01", "1200", "600"),
+            listOf("华北", "2023-01", "800", "400"),
+            listOf("华北", "2024-01", "900", "450"),
+        ),
+        columnTypes = listOf(ColumnType.TEXT, ColumnType.TEXT, ColumnType.NUMBER, ColumnType.NUMBER),
+    )
+
+    @Test
+    fun `series 与 drillDown 与 yoy 与 anomalies 与 reportContext 的数值面（T-259）`() {
+        val ds = twoYearDataset()
+        // series：按 x 归并取均值（2023-01=(1000+800)/2=900，2024-01=(1200+900)/2=1050）
+        val series = invoke(seriesTool(ds), """{"x":"月份","y":"销售额"}""")
+        val points = series["points"]!!.jsonArray
+        assertEquals(2, points.size)
+        assertEquals(listOf(900.0, 1050.0), points.map { it.jsonObject["y"]!!.jsonPrimitive.content.toDouble() })
+        val sum = points.sumOf { it.jsonObject["y"]!!.jsonPrimitive.content.toDouble() }
+        assertEquals(1950.0, sum, 1e-9)
+
+        // drill_down 华东：total=2200，count=2，mean=1100，share=2200/3900
+        val drill = invoke(drillDownTool(ds), """{"dimension":"地区","metric":"销售额","group":"华东"}""")
+        assertEquals(2200.0, drill["total"]!!.jsonPrimitive.content.toDouble(), 1e-9)
+        assertEquals(2, drill["count"]!!.jsonPrimitive.content.toInt())
+        assertEquals(1100.0, drill["mean"]!!.jsonPrimitive.content.toDouble(), 1e-9)
+        assertEquals(2200.0 / 3900.0, drill["share"]!!.jsonPrimitive.content.toDouble(), 1e-6)
+
+        // group_yoy：华东 2024-01=1200 vs 2023-01=1000（+200）
+        val yoy = invoke(groupYoYTool(ds, 1), """{"dimension":"地区","metric":"销售额"}""")
+        assertEquals("销售额", yoy["metric"]!!.jsonPrimitive.content)
+        val east = yoy["points"]!!.jsonArray.map { it.jsonObject }
+            .first { it["label"]!!.jsonPrimitive.content == "华东" }
+        assertEquals(1200.0, east["current"]!!.jsonPrimitive.content.toDouble(), 1e-9)
+        assertEquals(1000.0, east["previous"]!!.jsonPrimitive.content.toDouble(), 1e-9)
+        // change 是变化率（200/1000 = 0.2），不是绝对差
+        assertEquals(0.2, east["change"]!!.jsonPrimitive.content.toDouble(), 1e-9)
+
+        // anomalies：覆盖度如实（2 个月），findings 恒为数组
+        val anomalies = invoke(anomaliesTool(ds, 2), "{}")
+        assertEquals(2, anomalies["coverage"]!!.jsonObject["months"]!!.jsonPrimitive.content.toInt())
+        assertTrue(anomalies["findings"] is kotlinx.serialization.json.JsonArray)
+
+        // report_context：brief 按锚点切段（规模 / 分组求和 = 2 段），关键词筛段
+        val brief = listOf(
+            "规模：4 行 × 4 列",
+            "按「地区」分组求和：华东 2200，华北 1700",
+        ).joinToString("\n")
+        val ctx = invoke(reportContextTool(ds, brief), """{"query":"分组"}""")
+        val matched = ctx["matched"]!!.jsonPrimitive.content.toInt()
+        val total = ctx["total"]!!.jsonPrimitive.content.toInt()
+        assertEquals(2, total, "两条锚点行应切出 2 段")
+        assertEquals(1, matched, "「分组」只命中分组求和段")
+        assertTrue(ctx["text"]!!.jsonPrimitive.content.contains("按「地区」分组求和"), "命中段应是分组段")
+    }
+
 }

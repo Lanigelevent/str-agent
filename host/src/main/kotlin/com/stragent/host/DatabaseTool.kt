@@ -71,7 +71,41 @@ object DatabaseConnectionStore {
                 "数据库连接数已达上限 $MAX_CONNECTIONS：请先用 stragent_db_close 释放不再使用的连接后再新建。", // lint:allow zh-first（用户面中文输出，D19/D21 语言定位）
             )
         }
+        // T-252：只放行 scheme 不够——路径也要收口到 STRAGENT_HOME / 临时目录，
+        // 且不接受 URL 配置参数（?access_mode=... 一类会改变连接语义）。
+        val rest = url.removePrefix("jdbc:duckdb:")
+        if (rest.contains('?')) {
+            throw IllegalArgumentException(
+                "连接串不得携带配置参数（T-252）：$url",  // lint:allow zh-first（用户面中文输出，D19/D21）
+            )
+        }
+        if (rest.isNotBlank()) {
+            val target = java.io.File(rest).absoluteFile.normalize()
+            val home = com.stragent.core.config.Config.get("STRAGENT_HOME")?.trim()?.takeIf { it.isNotEmpty() }
+                ?: System.getProperty("user.home")
+            val roots = listOf(java.io.File(home).absoluteFile.normalize(), java.io.File(System.getProperty("java.io.tmpdir")).absoluteFile.normalize())
+            if (roots.none { target.toPath().startsWith(it.toPath()) }) {
+                throw IllegalArgumentException(
+                    "数据库文件必须位于 STRAGENT_HOME 或系统临时目录内（T-252）：$target",  // lint:allow zh-first（用户面中文输出，D19/D21）
+                )
+            }
+        }
         val conn = DriverManager.getConnection(url, username ?: "", password ?: "")
+        // T-234：黑名单之外再设一道**解析器无关**的硬边界——关闭外部文件/网络访问并锁定配置。
+        // 词法黑名单可被新函数名绕过（getenv/duckdb_secrets 就是漏网实例），而这两项是
+        // DuckDB 自身的连接级开关：即使 SQL 绕过了扫描，也没有可用的外部通道。
+        // fail-closed：设不上就关闭连接并拒绝——不能带着未知配置继续跑。
+        try {
+            conn.createStatement().use { st ->
+                st.execute("SET enable_external_access=false")
+                st.execute("SET lock_configuration=true")
+            }
+        } catch (e: Exception) {
+            runCatching { conn.close() }
+            throw IllegalArgumentException(
+                "数据库连接无法应用安全配置（enable_external_access=false / lock_configuration=true）：${e.message}",  // lint:allow zh-first（用户面中文输出，D19/D21）
+            )
+        }
         // 保持驱动默认 autoCommit：只读性由 validateReadOnly 保证。
         // 曾经设 autoCommit=false 并注释成"只读模式"——那是假的安全感，还会让每次
         // SELECT 挂着一个永不提交的事务（快照累积、锁不释放）。
@@ -177,7 +211,10 @@ object DatabaseConnectionStore {
             "ICEBERG_SCAN|DELTA_SCAN|ST_READ|ST_READSHP|MD_READ|" +
             "READFILE|WRITEFILE|FILE_READ|FILE_WRITE|GLOB|LIST_FILES|LISTFILES|" +
             "HTTPFS|HTTP_GET|HTTP_POST|HTTP_PUT|HTTP_DELETE|HTTP_HEAD|" +
-            "PG_READ_FILE|PG_READ_BINARY_FILE|PG_LS_DIR|DBLINK|PG_SLEEP|LO_IMPORT|LO_EXPORT" +
+            "PG_READ_FILE|PG_READ_BINARY_FILE|PG_LS_DIR|DBLINK|PG_SLEEP|LO_IMPORT|LO_EXPORT|" +
+            // T-234：环境/配置/密钥面——getenv 能把进程环境变量当结果行返回；
+            // duckdb_secrets/settings 与 secret_directory 暴露密钥与配置。
+            "GETENV|DUCKDB_SECRETS|DUCKDB_SETTINGS|CURRENT_SETTING|SECRET_DIRECTORY" +
             ")\\b",
     )
 
@@ -349,7 +386,12 @@ object DatabaseMetadataScanner {
         val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
         val watchdog = timeoutScheduler.schedule({
             cancelled.set(true)
+            val started = System.nanoTime()
             runCatching { stmt.cancel() } // 驱动不支持 cancel 时只是无效，不掩盖原异常
+            val elapsedMs = (System.nanoTime() - started) / 1_000_000
+            if (elapsedMs > 1_000) {
+                log.warn("SQL 取消耗时过长", "ms" to elapsedMs.toString())  // lint:allow zh-first（日志中文输出，D19/D21）
+            }
         }, timeoutSeconds.toLong(), java.util.concurrent.TimeUnit.SECONDS)
         try {
             return block()
@@ -365,10 +407,12 @@ object DatabaseMetadataScanner {
         }
     }
 
-    /** 超时看门狗：单线程守护调度器，进程退出不阻塞 */
-    private val timeoutScheduler = java.util.concurrent.ScheduledThreadPoolExecutor(1) { runnable ->
+    /** 超时看门狗：≥2 线程 + 完成后移出队列（T-250：单个 cancel 挂住不影响后续查询） */
+    private val timeoutScheduler = java.util.concurrent.ScheduledThreadPoolExecutor(2) { runnable ->
         Thread(runnable, "stragent-sql-timeout").apply { isDaemon = true }
-    }
+    }.apply { removeOnCancelPolicy = true }
+
+    private val log = com.stragent.core.observability.StructuredLogger.getLogger("DatabaseTool")
 
     /** SQL 类型到 ColumnType 的映射 */
     private fun mapColumnType(sqlType: Int): ColumnType = when (sqlType) {

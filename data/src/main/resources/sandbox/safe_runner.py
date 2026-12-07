@@ -149,7 +149,7 @@ def _import_deps(deps, ns):
                     df[col] = _pd.to_numeric(df[col], errors="coerce")
             ns["df"] = df
         except ImportError:
-            sys.stderr.write("警告：pandas 未安装，df 变量不可用。请运行 scripts/create-venv.ps1 创建 venv。\n")
+            sys.stderr.write("警告：pandas 未安装，df 变量不可用。请先创建含 pandas 的虚拟环境（例：python -m venv .venv，再安装 pandas numpy matplotlib）后重试。\n")
 
     if "numpy" in deps or "np" in deps:
         try:

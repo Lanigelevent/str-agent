@@ -22,7 +22,7 @@ import com.stragent.core.dataset.summarize
  */
 
 /** 链条的一环 */
-data class ChainLink(
+internal data class ChainLink(
     val kind: String, // metric | dimension | subdimension | decompose
     /** 这一环的标题：维度值是「华东」，量价层是「笔数」/「笔均」 */
     val label: String,
@@ -36,7 +36,7 @@ data class ChainLink(
     val evidenceRows: List<Int>,
 )
 
-data class AttributionChain(
+internal data class AttributionChain(
     val rootPeriod: String,
     val rootPrevious: String,
     val rootMetric: String,
@@ -146,7 +146,7 @@ private fun pickDimension(
  *   - 没有日期列或数值列
  *   - 起点两期里有一期不存在（缺月时算不出环比）
  */
-fun buildAttributionChain(
+internal fun buildAttributionChain(
     dataset: Dataset,
     period: String,
     preferredGroup: Int = -1,

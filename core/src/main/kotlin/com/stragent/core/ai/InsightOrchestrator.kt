@@ -1,5 +1,9 @@
 package com.stragent.core.ai
 
+import com.stragent.core.context.ContextEnvelope
+import com.stragent.core.context.ContextMessageClient
+import com.stragent.core.context.ContextContract
+
 import com.stragent.core.brief.buildDatasetBrief
 import com.stragent.core.dataset.Dataset
 import com.stragent.core.ports.DatasetStore
@@ -196,9 +200,13 @@ class InsightOrchestrator(
         metrics: List<com.stragent.core.semantic.MetricDef> = emptyList(),
         /** T-105 按调用输出适配：prefs 键→值覆盖（analysis.reportType/style/industry/depth/audience/requirements）；空 = 零差异 */
         styleOverrides: Map<String, String> = emptyMap(),
+        /** 显式上下文契约（the upstream host project context-v1）：null = 既有调用零行为差异 */
+        context: ContextEnvelope? = null,
     ): InsightResult {
         // 协作式取消：入口先查一次（客户端可能在排队/预处理阶段就取消了）
         if (cancelSignal()) throw GenerationCancelled()
+        context?.let(ContextContract::validate)
+        val requestLlm = context?.let { ContextMessageClient(it, llm) } ?: llm
         // T-105：按调用覆盖层（Langfuse「持久预设+运行时变量」先例）——空 map = 原 prefs，逐字节零差异
         val prefs: com.stragent.core.ports.PrefsStore =
             if (styleOverrides.isEmpty()) this.prefs else com.stragent.core.ports.PrefsOverlay(this.prefs, styleOverrides)
@@ -211,7 +219,7 @@ class InsightOrchestrator(
         // 能力，本分支不支持（诚实边界记 D7）。
         if (dataset.text != null) {
             return generateTextReview(
-                llm, prefs, model, reviewModelName, dataset, onStage, cancelSignal, onBody, memory, semantic,
+                requestLlm, prefs, model, reviewModelName, dataset, onStage, cancelSignal, onBody, memory, semantic,
             )
         }
         val brief = buildDatasetBrief(dataset, prefs, metrics, reportTypes)
@@ -295,7 +303,7 @@ class InsightOrchestrator(
             val throttle = onBody?.let { BodyThrottle(1, 1, "全文", 1, it) }
             val result = try {
                 chatReportStep(
-                    llm, model, messages.map { it.role to it.content },
+                    requestLlm, model, messages.map { it.role to it.content },
                     outputCeilingFor(target.chars, inputText),
                     target.chars,
                     onToken = throttle?.let { t -> { token -> t.onToken(token) } },
@@ -321,13 +329,21 @@ class InsightOrchestrator(
 
         // ---- 发稿门禁（T-044 / AD-028）：引擎无关后置管线，经典路径不再裸奔 ----
         onStage?.invoke("发稿门禁", null)
-        val gated = gateReport(base, brief, target, typeId, onStage, cancelSignal, reportLanguage)
+        // S3.6：报告引用已弃用术语 → deprecated_term 软门禁（弃用链保留旧定义指向新定义）
+        val deprecatedTerms = semantic.filter { it.deprecatedAt != null }
+        val gated = gateReport(
+            base, brief, target, typeId, onStage, cancelSignal, reportLanguage,
+            deprecatedTerms = deprecatedTerms,
+        )
 
         // 修订后的正文才是最终稿：语义审查必须看终稿，否则审的是已废弃的旧版本
         if (cancelSignal()) throw GenerationCancelled()
         // T-062：审查失败不再静默吞成空列表——写进 qualityNotes，让宿主与评测都看得见
         val review = try {
-            semanticReview(llm, prefs, semanticSample(gated.report), brief, reviewModelName)
+            semanticReview(requestLlm, prefs, semanticSample(gated.report), brief, reviewModelName)
+        } catch (cancelled: GenerationCancelled) {
+            // T-251：取消不是「审查失败」——不能吞掉后继续走下一次计费调用
+            throw cancelled
         } catch (_: Exception) {
             SemanticReviewOutcome(failure = "审查入口异常，未完成")
         }
@@ -352,6 +368,7 @@ class InsightOrchestrator(
         onStage: ((String, ChapterProgress?) -> Unit)?,
         cancelSignal: () -> Boolean,
         language: ReportLanguage,
+        deprecatedTerms: List<com.stragent.core.semantic.SemanticTerm> = emptyList(),
     ): InsightResult {
         val outcome = runReportGate(
             report = base.report,
@@ -363,6 +380,8 @@ class InsightOrchestrator(
             cancelSignal = cancelSignal,
             // T-173：写作审计的语言档位——由本次调用的覆盖层解析（与提示词同源）
             language = language,
+            // S3.6：弃用术语门禁——报告文本引用弃用口径即报软问题
+            deprecatedTerms = deprecatedTerms,
             onRound = { round, hard ->
                 onStage?.invoke("发稿门禁（第 $round 轮修订：$hard 处硬伤）", null)
             },

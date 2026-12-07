@@ -253,7 +253,10 @@ def check_stale_literals(errors: list[str]) -> None:
 
 
 def check_task_states(errors: list[str]) -> None:
-    path = DOCS / "D7-tasks.md"
+    # T-243：D4–D8 已于 2026-12-03 迁入 records/；此前读 docs/ 导致本检查静默失效
+    path = ROOT / "records" / "D7-tasks.md"
+    if not path.exists():
+        path = DOCS / "D7-tasks.md"  # 旧布局兜底
     if not path.exists():
         return
     seen: dict[str, int] = {}

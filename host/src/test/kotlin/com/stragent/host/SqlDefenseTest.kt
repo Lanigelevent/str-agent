@@ -12,6 +12,7 @@ import java.sql.Types
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -35,6 +36,10 @@ class SqlDefenseTest {
 
     // ── ① 来源黑名单 ──
 
+    /** T-258：连接表是进程级单例——每个用例结束统一释放，避免跨用例串台 */
+    @AfterTest
+    fun releaseConnections() = DatabaseConnectionStore.closeAll()
+
     @Test
     fun `文件与网络数据源一律拒绝——大小写-引号-注释-嵌套-CET 变体`() {
         val cases = listOf(
@@ -52,6 +57,11 @@ class SqlDefenseTest {
             "SELECT * FROM delta_scan('s3://bucket/table')",
             "SELECT 1 /* read_csv */",
             "SELECT 1 -- read_text('/etc/passwd')",
+            // T-234：环境/配置/密钥面（getenv 能把进程环境变量当结果行返回）
+            "SELECT getenv('STRAGENT_API_KEY')",
+            "SELECT * FROM duckdb_secrets()",
+            "SELECT * FROM duckdb_settings()",
+            "SELECT current_setting('secret_directory')",
             // 路径字面量：DuckDB 可把路径当表引用，绕过所有函数名
             "SELECT * FROM 'data.csv'",
             "SELECT * FROM 'https://evil.example/x.parquet'",
@@ -100,6 +110,34 @@ class SqlDefenseTest {
         } finally {
             DatabaseConnectionStore.close(id1)
             DatabaseConnectionStore.close(id2)
+        }
+    }
+
+    // ── ②b 连接级硬边界（T-234）──
+
+    @Test
+    fun `连接级硬边界——外部文件访问关闭且配置锁定（T-234）`() {
+        val tmp = java.nio.file.Files.createTempFile("sqlguard", ".csv")
+        java.nio.file.Files.writeString(tmp, "a\n1\n")
+        val connId = DatabaseConnectionStore.connect("jdbc:duckdb:", null, null)
+        try {
+            val conn = DatabaseConnectionStore.getConnection(connId)
+            // ① 配置已锁：任何后续 SET 都必须失败
+            val relock = runCatching {
+                conn.createStatement().use { it.execute("SET enable_external_access=true") }
+            }
+            assertTrue(relock.isFailure, "lock_configuration 应阻止后续 SET：$relock")
+            // ② 读取已存在的本地文件也必须失败（不依赖黑名单，走 DuckDB 自身开关）
+            val path = tmp.toAbsolutePath().toString().replace('\\', '/')
+            val read = runCatching {
+                conn.createStatement().use { st ->
+                    st.executeQuery("SELECT * FROM read_csv('$path')").use { rs -> while (rs.next()) { /* drain */ } }
+                }
+            }
+            assertTrue(read.isFailure, "enable_external_access=false 下读取本地文件必须失败")
+        } finally {
+            DatabaseConnectionStore.close(connId)
+            java.nio.file.Files.deleteIfExists(tmp)
         }
     }
 

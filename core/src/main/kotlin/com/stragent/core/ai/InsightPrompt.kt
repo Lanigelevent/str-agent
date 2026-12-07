@@ -293,12 +293,16 @@ fun semanticReview(
             // 预算被端点拒绝不是内容问题：降一档再试；仍失败则如实上报
             try {
                 reviewIssuesWithRepair(llm, report, brief, model, SEMANTIC_REVIEW_FALLBACK_TOKENS)
+            } catch (cancelled: GenerationCancelled) {
+                throw cancelled
             } catch (fallback: Exception) {
                 SemanticReviewOutcome(failure = reviewFailureText(fallback, SEMANTIC_REVIEW_FALLBACK_TOKENS))
             }
         } else {
             SemanticReviewOutcome(failure = reviewFailureText(e, maxTokens))
         }
+    } catch (cancelled: GenerationCancelled) {
+        throw cancelled
     } catch (e: Exception) {
         SemanticReviewOutcome(failure = reviewFailureText(e, maxTokens))
     }
@@ -359,6 +363,8 @@ private fun reviewIssues(
         ?: throw IllegalStateException("审查返回里没有 JSON")
     val parsed = try {
         parseIssues(jsonText)
+    } catch (cancelled: GenerationCancelled) {
+        throw cancelled
     } catch (e: Exception) {
         throw IllegalStateException("审查 JSON 无法解析：${e.message ?: e.javaClass.simpleName}")
     }

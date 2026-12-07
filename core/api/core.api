@@ -179,6 +179,7 @@ public final class com/stragent/core/ai/ChatStepKt {
 	public static final field MAX_CONTINUATIONS I
 	public static final field STEP_ERR_AUTH Ljava/lang/String;
 	public static final field STEP_ERR_BAD_REQUEST Ljava/lang/String;
+	public static final field STEP_ERR_CANCELLED Ljava/lang/String;
 	public static final field STEP_ERR_NETWORK Ljava/lang/String;
 	public static final field STEP_ERR_NO_KEY Ljava/lang/String;
 	public static final field STEP_ERR_QUOTA Ljava/lang/String;
@@ -207,8 +208,8 @@ public final class com/stragent/core/ai/FollowupKt {
 	public static final field TEXT_FOLLOWUP_MATERIAL_CHARS I
 	public static final field TEXT_FOLLOWUP_TOP_K I
 	public static final field TEXT_HYBRID_RECALL_M I
-	public static final fun askFollowup (Lcom/stragent/core/ports/LlmClient;Lcom/stragent/core/ports/PrefsStore;Lcom/stragent/core/dataset/Dataset;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lcom/stragent/core/ports/EmbeddingClient;Lcom/stragent/core/ports/RerankClient;Ljava/lang/String;Lcom/stragent/core/ports/QueryDecomposer;Lcom/stragent/core/ports/ChunkContextClient;ZLcom/stragent/core/ports/BlockSummarizer;)Lcom/stragent/core/ai/ChatResult;
-	public static synthetic fun askFollowup$default (Lcom/stragent/core/ports/LlmClient;Lcom/stragent/core/ports/PrefsStore;Lcom/stragent/core/dataset/Dataset;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lcom/stragent/core/ports/EmbeddingClient;Lcom/stragent/core/ports/RerankClient;Ljava/lang/String;Lcom/stragent/core/ports/QueryDecomposer;Lcom/stragent/core/ports/ChunkContextClient;ZLcom/stragent/core/ports/BlockSummarizer;ILjava/lang/Object;)Lcom/stragent/core/ai/ChatResult;
+	public static final fun askFollowup (Lcom/stragent/core/ports/LlmClient;Lcom/stragent/core/ports/PrefsStore;Lcom/stragent/core/dataset/Dataset;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lcom/stragent/core/ports/EmbeddingClient;Lcom/stragent/core/ports/RerankClient;Ljava/lang/String;Lcom/stragent/core/ports/QueryDecomposer;Lcom/stragent/core/ports/ChunkContextClient;ZLcom/stragent/core/ports/BlockSummarizer;Lcom/stragent/core/context/ContextEnvelope;)Lcom/stragent/core/ai/ChatResult;
+	public static synthetic fun askFollowup$default (Lcom/stragent/core/ports/LlmClient;Lcom/stragent/core/ports/PrefsStore;Lcom/stragent/core/dataset/Dataset;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lcom/stragent/core/ports/EmbeddingClient;Lcom/stragent/core/ports/RerankClient;Ljava/lang/String;Lcom/stragent/core/ports/QueryDecomposer;Lcom/stragent/core/ports/ChunkContextClient;ZLcom/stragent/core/ports/BlockSummarizer;Lcom/stragent/core/context/ContextEnvelope;ILjava/lang/Object;)Lcom/stragent/core/ai/ChatResult;
 	public static final fun fitForFollowup (Ljava/lang/String;)Ljava/lang/String;
 	public static final fun getTEXT_MULTI_GRANULARITY ()Z
 	public static final fun getTEXT_QUERY_REWRITE_MODE ()Ljava/lang/String;
@@ -297,8 +298,8 @@ public final class com/stragent/core/ai/HybridRetriever$Scored {
 public final class com/stragent/core/ai/InsightOrchestrator {
 	public fun <init> (Lcom/stragent/core/ports/LlmClient;Lcom/stragent/core/ports/PrefsStore;Lcom/stragent/core/ports/DatasetStore;Lcom/stragent/core/ports/SearchClient;Ljava/lang/String;Ljava/lang/String;Lcom/stragent/core/report/ReportTypeRegistry;)V
 	public synthetic fun <init> (Lcom/stragent/core/ports/LlmClient;Lcom/stragent/core/ports/PrefsStore;Lcom/stragent/core/ports/DatasetStore;Lcom/stragent/core/ports/SearchClient;Ljava/lang/String;Ljava/lang/String;Lcom/stragent/core/report/ReportTypeRegistry;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun generateInsight (Lcom/stragent/core/dataset/Dataset;ZLjava/util/List;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;)Lcom/stragent/core/ai/InsightResult;
-	public static synthetic fun generateInsight$default (Lcom/stragent/core/ai/InsightOrchestrator;Lcom/stragent/core/dataset/Dataset;ZLjava/util/List;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;ILjava/lang/Object;)Lcom/stragent/core/ai/InsightResult;
+	public final fun generateInsight (Lcom/stragent/core/dataset/Dataset;ZLjava/util/List;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Lcom/stragent/core/context/ContextEnvelope;)Lcom/stragent/core/ai/InsightResult;
+	public static synthetic fun generateInsight$default (Lcom/stragent/core/ai/InsightOrchestrator;Lcom/stragent/core/dataset/Dataset;ZLjava/util/List;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Lcom/stragent/core/context/ContextEnvelope;ILjava/lang/Object;)Lcom/stragent/core/ai/InsightResult;
 }
 
 public final class com/stragent/core/ai/InsightOrchestratorKt {
@@ -679,25 +680,6 @@ public final class com/stragent/core/brief/MonthByDim {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/stragent/core/brief/RowBlocks {
-	public fun <init> (Ljava/lang/String;II)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()I
-	public final fun component3 ()I
-	public final fun copy (Ljava/lang/String;II)Lcom/stragent/core/brief/RowBlocks;
-	public static synthetic fun copy$default (Lcom/stragent/core/brief/RowBlocks;Ljava/lang/String;IIILjava/lang/Object;)Lcom/stragent/core/brief/RowBlocks;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getLabelColumn ()Ljava/lang/String;
-	public final fun getLabeled ()I
-	public final fun getShifted ()I
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/brief/RowBlocksKt {
-	public static final fun detectRowBlocks (Lcom/stragent/core/dataset/Dataset;I)Lcom/stragent/core/brief/RowBlocks;
-}
-
 public final class com/stragent/core/brief/YearByDim {
 	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -904,7 +886,7 @@ public abstract interface class com/stragent/core/compute/ComputeProvider {
 	public abstract fun execute (Ljava/lang/String;Lcom/stragent/core/dataset/Dataset;)Lcom/stragent/core/compute/ComputeOutcome;
 	public abstract fun getId ()Ljava/lang/String;
 	public abstract fun getKind ()Lcom/stragent/core/compute/ComputeKind;
-	public abstract fun getSandboxLevel ()Lcom/stragent/core/compute/SandboxLevel;
+	public fun getSandboxLevel ()Lcom/stragent/core/compute/SandboxLevel;
 	public abstract fun isAvailable ()Z
 }
 
@@ -985,6 +967,88 @@ public final class com/stragent/core/config/Config {
 	public final fun get (Ljava/lang/String;)Ljava/lang/String;
 	public final fun getSource ()Lkotlin/jvm/functions/Function1;
 	public final fun setSource (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class com/stragent/core/context/ContextBlock {
+	public fun <init> (Ljava/lang/String;Lcom/stragent/core/context/ContextTrust;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/stragent/core/context/ContextTrust;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/stragent/core/context/ContextTrust;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Lcom/stragent/core/context/ContextTrust;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/context/ContextBlock;
+	public static synthetic fun copy$default (Lcom/stragent/core/context/ContextBlock;Ljava/lang/String;Lcom/stragent/core/context/ContextTrust;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/context/ContextBlock;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContent ()Ljava/lang/String;
+	public final fun getDigest ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getTrust ()Lcom/stragent/core/context/ContextTrust;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/context/ContextContract {
+	public static final field INSTANCE Lcom/stragent/core/context/ContextContract;
+	public final fun messages (Lcom/stragent/core/context/ContextEnvelope;)Ljava/util/List;
+	public final fun validate (Lcom/stragent/core/context/ContextEnvelope;)V
+}
+
+public final class com/stragent/core/context/ContextDigest {
+	public static final field INSTANCE Lcom/stragent/core/context/ContextDigest;
+	public final fun sha256 (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class com/stragent/core/context/ContextEnvelope {
+	public fun <init> (Ljava/lang/String;Lcom/stragent/core/context/ContextPin;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/stragent/core/context/ContextPin;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Lcom/stragent/core/context/ContextPin;Ljava/util/List;)Lcom/stragent/core/context/ContextEnvelope;
+	public static synthetic fun copy$default (Lcom/stragent/core/context/ContextEnvelope;Ljava/lang/String;Lcom/stragent/core/context/ContextPin;Ljava/util/List;ILjava/lang/Object;)Lcom/stragent/core/context/ContextEnvelope;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlocks ()Ljava/util/List;
+	public final fun getPin ()Lcom/stragent/core/context/ContextPin;
+	public final fun getPolicyHash ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/context/ContextMessageClient : com/stragent/core/ports/LlmClient {
+	public fun <init> (Lcom/stragent/core/context/ContextEnvelope;Lcom/stragent/core/ports/LlmClient;)V
+	public fun chat (Ljava/lang/String;Ljava/util/List;DI)Lcom/stragent/core/ports/ChatResult;
+	public fun chatTools (Ljava/lang/String;Ljava/util/List;DILjava/util/List;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/ports/ToolTurn;
+	public fun streamChat (Ljava/lang/String;Ljava/util/List;DILkotlin/jvm/functions/Function1;)Lcom/stragent/core/ports/ChatResult;
+	public fun supportsNativeTools (Ljava/lang/String;)Z
+}
+
+public final class com/stragent/core/context/ContextPin {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/context/ContextPin;
+	public static synthetic fun copy$default (Lcom/stragent/core/context/ContextPin;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/context/ContextPin;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDatasetDigest ()Ljava/lang/String;
+	public final fun getDatasetId ()Ljava/lang/String;
+	public final fun getReportDigest ()Ljava/lang/String;
+	public final fun getReportId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/context/ContextTrust : java/lang/Enum {
+	public static final field DATASET Lcom/stragent/core/context/ContextTrust;
+	public static final field HISTORY Lcom/stragent/core/context/ContextTrust;
+	public static final field RUNTIME_FACT Lcom/stragent/core/context/ContextTrust;
+	public static final field TOOL_RESULT Lcom/stragent/core/context/ContextTrust;
+	public static final field TRUSTED_POLICY Lcom/stragent/core/context/ContextTrust;
+	public static final field USER_INSTRUCTION Lcom/stragent/core/context/ContextTrust;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/stragent/core/context/ContextTrust;
+	public static fun values ()[Lcom/stragent/core/context/ContextTrust;
 }
 
 public final class com/stragent/core/csv/ColumnType : java/lang/Enum {
@@ -1076,24 +1140,6 @@ public final class com/stragent/core/csv/ParsedTable {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/stragent/core/csv/PasteKind : java/lang/Enum {
-	public static final field CSV Lcom/stragent/core/csv/PasteKind;
-	public static final field HTML Lcom/stragent/core/csv/PasteKind;
-	public static final field JSON Lcom/stragent/core/csv/PasteKind;
-	public static final field MARKDOWN Lcom/stragent/core/csv/PasteKind;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/stragent/core/csv/PasteKind;
-	public static fun values ()[Lcom/stragent/core/csv/PasteKind;
-}
-
-public final class com/stragent/core/csv/TableTextKt {
-	public static final fun detectPasteKind (Ljava/lang/String;)Lcom/stragent/core/csv/PasteKind;
-	public static final fun parseHtmlTable (Ljava/lang/String;)Lcom/stragent/core/csv/ParsedTable;
-	public static final fun parseJsonTable (Ljava/lang/String;)Lcom/stragent/core/csv/ParsedTable;
-	public static final fun parseMarkdownTable (Ljava/lang/String;)Lcom/stragent/core/csv/ParsedTable;
-	public static final fun parsePasted (Ljava/lang/String;)Lcom/stragent/core/csv/ParsedTable;
-}
-
 public final class com/stragent/core/dataset/AggregateBucket {
 	public fun <init> (Ljava/lang/String;DI)V
 	public final fun component1 ()Ljava/lang/String;
@@ -1162,51 +1208,6 @@ public final class com/stragent/core/dataset/ColumnStat {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/stragent/core/dataset/ConsistencyForm {
-	public fun <init> (Ljava/lang/String;I)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()I
-	public final fun copy (Ljava/lang/String;I)Lcom/stragent/core/dataset/ConsistencyForm;
-	public static synthetic fun copy$default (Lcom/stragent/core/dataset/ConsistencyForm;Ljava/lang/String;IILjava/lang/Object;)Lcom/stragent/core/dataset/ConsistencyForm;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCount ()I
-	public final fun getShape ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/dataset/ConsistencyIssue {
-	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;Ljava/util/List;)Lcom/stragent/core/dataset/ConsistencyIssue;
-	public static synthetic fun copy$default (Lcom/stragent/core/dataset/ConsistencyIssue;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/stragent/core/dataset/ConsistencyIssue;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getColumn ()Ljava/lang/String;
-	public final fun getForms ()Ljava/util/List;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/dataset/CorrelationItem {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;DLjava/lang/String;I)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()D
-	public final fun component4 ()Ljava/lang/String;
-	public final fun component5 ()I
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;DLjava/lang/String;I)Lcom/stragent/core/dataset/CorrelationItem;
-	public static synthetic fun copy$default (Lcom/stragent/core/dataset/CorrelationItem;Ljava/lang/String;Ljava/lang/String;DLjava/lang/String;IILjava/lang/Object;)Lcom/stragent/core/dataset/CorrelationItem;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getA ()Ljava/lang/String;
-	public final fun getB ()Ljava/lang/String;
-	public final fun getN ()I
-	public final fun getR ()D
-	public final fun getStrength ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
 public final class com/stragent/core/dataset/Dataset {
 	public fun <init> (Ljava/lang/String;JLjava/util/List;Ljava/util/List;Ljava/util/List;CZILcom/stragent/core/dataset/SamplingInfo;Lcom/stragent/core/dataset/TextContent;)V
 	public synthetic fun <init> (Ljava/lang/String;JLjava/util/List;Ljava/util/List;Ljava/util/List;CZILcom/stragent/core/dataset/SamplingInfo;Lcom/stragent/core/dataset/TextContent;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -1261,111 +1262,6 @@ public final class com/stragent/core/dataset/DefaultColumns {
 	public final fun getCategory ()I
 	public final fun getValue ()I
 	public final fun getX ()I
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/dataset/OutlierItem {
-	public fun <init> (IDDLjava/lang/String;)V
-	public final fun component1 ()I
-	public final fun component2 ()D
-	public final fun component3 ()D
-	public final fun component4 ()Ljava/lang/String;
-	public final fun copy (IDDLjava/lang/String;)Lcom/stragent/core/dataset/OutlierItem;
-	public static synthetic fun copy$default (Lcom/stragent/core/dataset/OutlierItem;IDDLjava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/dataset/OutlierItem;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getBound ()Ljava/lang/String;
-	public final fun getDeviation ()D
-	public final fun getRowIndex ()I
-	public final fun getValue ()D
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/dataset/OutlierReport {
-	public fun <init> (Ljava/lang/String;IDDDDDLjava/util/List;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()I
-	public final fun component3 ()D
-	public final fun component4 ()D
-	public final fun component5 ()D
-	public final fun component6 ()D
-	public final fun component7 ()D
-	public final fun component8 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;IDDDDDLjava/util/List;)Lcom/stragent/core/dataset/OutlierReport;
-	public static synthetic fun copy$default (Lcom/stragent/core/dataset/OutlierReport;Ljava/lang/String;IDDDDDLjava/util/List;ILjava/lang/Object;)Lcom/stragent/core/dataset/OutlierReport;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getColumn ()Ljava/lang/String;
-	public final fun getIqr ()D
-	public final fun getLower ()D
-	public final fun getOutliers ()Ljava/util/List;
-	public final fun getQ1 ()D
-	public final fun getQ3 ()D
-	public final fun getSampleSize ()I
-	public final fun getUpper ()D
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/dataset/QualityDimension {
-	public fun <init> (Ljava/lang/String;DLjava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()D
-	public final fun component3 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;DLjava/lang/String;)Lcom/stragent/core/dataset/QualityDimension;
-	public static synthetic fun copy$default (Lcom/stragent/core/dataset/QualityDimension;Ljava/lang/String;DLjava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/dataset/QualityDimension;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getHint ()Ljava/lang/String;
-	public final fun getLabel ()Ljava/lang/String;
-	public final fun getValue ()D
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/dataset/QualityKt {
-	public static final fun analyzeQuality (Lcom/stragent/core/dataset/Dataset;)Lcom/stragent/core/dataset/QualityReport;
-	public static final fun correlate (Lcom/stragent/core/dataset/Dataset;)Ljava/util/List;
-	public static final fun detectAllOutliers (Lcom/stragent/core/dataset/Dataset;)Ljava/util/List;
-	public static final fun detectOutliers (Lcom/stragent/core/dataset/Dataset;I)Lcom/stragent/core/dataset/OutlierReport;
-	public static final fun scoreQuality (Lcom/stragent/core/dataset/Dataset;)Lcom/stragent/core/dataset/QualityScore;
-}
-
-public final class com/stragent/core/dataset/QualityReport {
-	public fun <init> (IIIDLjava/util/List;IILjava/util/List;Ljava/util/List;)V
-	public final fun component1 ()I
-	public final fun component2 ()I
-	public final fun component3 ()I
-	public final fun component4 ()D
-	public final fun component5 ()Ljava/util/List;
-	public final fun component6 ()I
-	public final fun component7 ()I
-	public final fun component8 ()Ljava/util/List;
-	public final fun component9 ()Ljava/util/List;
-	public final fun copy (IIIDLjava/util/List;IILjava/util/List;Ljava/util/List;)Lcom/stragent/core/dataset/QualityReport;
-	public static synthetic fun copy$default (Lcom/stragent/core/dataset/QualityReport;IIIDLjava/util/List;IILjava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/stragent/core/dataset/QualityReport;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getColumns ()I
-	public final fun getConsistency ()Ljava/util/List;
-	public final fun getConstantColumns ()Ljava/util/List;
-	public final fun getDuplicateRows ()I
-	public final fun getEmptyRate ()D
-	public final fun getNumericColumns ()I
-	public final fun getRows ()I
-	public final fun getTextColumns ()I
-	public final fun getWorstColumns ()Ljava/util/List;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/dataset/QualityScore {
-	public fun <init> (Ljava/util/List;D)V
-	public final fun component1 ()Ljava/util/List;
-	public final fun component2 ()D
-	public final fun copy (Ljava/util/List;D)Lcom/stragent/core/dataset/QualityScore;
-	public static synthetic fun copy$default (Lcom/stragent/core/dataset/QualityScore;Ljava/util/List;DILjava/lang/Object;)Lcom/stragent/core/dataset/QualityScore;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAverage ()D
-	public final fun getDimensions ()Ljava/util/List;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -1448,21 +1344,9 @@ public final class com/stragent/core/dataset/TopValue {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/stragent/core/dataset/WorstColumn {
-	public fun <init> (Ljava/lang/String;D)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()D
-	public final fun copy (Ljava/lang/String;D)Lcom/stragent/core/dataset/WorstColumn;
-	public static synthetic fun copy$default (Lcom/stragent/core/dataset/WorstColumn;Ljava/lang/String;DILjava/lang/Object;)Lcom/stragent/core/dataset/WorstColumn;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getColumn ()Ljava/lang/String;
-	public final fun getEmptyRate ()D
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
 public abstract interface class com/stragent/core/engine/AnalysisEngine {
 	public abstract fun aggregateBy (IILjava/lang/String;I)Ljava/util/List;
+	public static synthetic fun aggregateBy$default (Lcom/stragent/core/engine/AnalysisEngine;IILjava/lang/String;IILjava/lang/Object;)Ljava/util/List;
 	public abstract fun getId ()Ljava/lang/String;
 	public abstract fun getRowCount ()I
 	public abstract fun getTier ()Lcom/stragent/core/engine/EngineTier;
@@ -1500,21 +1384,10 @@ public final class com/stragent/core/engine/InMemoryEngine : com/stragent/core/e
 	public fun profileColumn (I)Lcom/stragent/core/dataset/ColumnStat;
 }
 
-public final class com/stragent/core/format/FormatKt {
-	public static final fun formatBytes (J)Ljava/lang/String;
-	public static final fun formatCompactNumber (D)Ljava/lang/String;
-	public static final fun formatCurrency (DLjava/lang/String;)Ljava/lang/String;
-	public static synthetic fun formatCurrency$default (DLjava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
-	public static final fun formatDateTimeIso (Ljava/lang/String;Z)Ljava/lang/String;
-	public static synthetic fun formatDateTimeIso$default (Ljava/lang/String;ZILjava/lang/Object;)Ljava/lang/String;
-	public static final fun formatFixed (DI)Ljava/lang/String;
-	public static final fun formatJsNumber (D)Ljava/lang/String;
-	public static final fun maskPhone (Ljava/lang/String;)Ljava/lang/String;
-}
-
 public abstract interface class com/stragent/core/i18n/MessageBundle {
 	public static final field Companion Lcom/stragent/core/i18n/MessageBundle$Companion;
 	public abstract fun get (Ljava/lang/String;Ljava/util/Locale;)Ljava/lang/String;
+	public static synthetic fun get$default (Lcom/stragent/core/i18n/MessageBundle;Ljava/lang/String;Ljava/util/Locale;ILjava/lang/Object;)Ljava/lang/String;
 }
 
 public final class com/stragent/core/i18n/MessageBundle$Companion {
@@ -1876,7 +1749,7 @@ public final class com/stragent/core/observability/OtelLogs$FileLogExporter : co
 }
 
 public abstract interface class com/stragent/core/observability/OtelLogs$LogsExporter : java/lang/AutoCloseable {
-	public abstract fun close ()V
+	public fun close ()V
 	public abstract fun export (Ljava/util/Map;[B)Z
 }
 
@@ -1926,7 +1799,7 @@ public final class com/stragent/core/observability/OtelMetrics : java/lang/AutoC
 }
 
 public abstract interface class com/stragent/core/observability/OtelMetrics$MetricsExporter : java/lang/AutoCloseable {
-	public abstract fun close ()V
+	public fun close ()V
 	public abstract fun export (Ljava/util/Map;[B)Z
 }
 
@@ -2070,7 +1943,7 @@ public final class com/stragent/core/observability/OtlpMetricsJson {
 }
 
 public abstract interface class com/stragent/core/observability/SpanExporter : java/lang/AutoCloseable {
-	public abstract fun close ()V
+	public fun close ()V
 	public abstract fun export (Ljava/util/Map;Ljava/util/List;)Z
 }
 
@@ -2182,15 +2055,15 @@ public final class com/stragent/core/ports/AgentCancelled : java/lang/Exception 
 
 public abstract interface class com/stragent/core/ports/AgentTool {
 	public static final field Companion Lcom/stragent/core/ports/AgentTool$Companion;
-	public abstract fun getAnnotations ()Lkotlinx/serialization/json/JsonObject;
-	public abstract fun getCacheable ()Z
+	public fun getAnnotations ()Lkotlinx/serialization/json/JsonObject;
+	public fun getCacheable ()Z
 	public abstract fun getDescription ()Ljava/lang/String;
-	public abstract fun getDestructive ()Z
+	public fun getDestructive ()Z
 	public abstract fun getName ()Ljava/lang/String;
-	public abstract fun getOpenWorld ()Z
-	public abstract fun getOutputSchema ()Lkotlinx/serialization/json/JsonObject;
+	public fun getOpenWorld ()Z
+	public fun getOutputSchema ()Lkotlinx/serialization/json/JsonObject;
 	public abstract fun getParametersSchema ()Lkotlinx/serialization/json/JsonObject;
-	public abstract fun getReadOnly ()Z
+	public fun getReadOnly ()Z
 	public abstract fun invoke (Lkotlinx/serialization/json/JsonObject;)Lkotlinx/serialization/json/JsonObject;
 }
 
@@ -2264,9 +2137,10 @@ public final class com/stragent/core/ports/ErrorActions {
 
 public abstract interface class com/stragent/core/ports/LlmClient {
 	public abstract fun chat (Ljava/lang/String;Ljava/util/List;DI)Lcom/stragent/core/ports/ChatResult;
-	public abstract fun chatTools (Ljava/lang/String;Ljava/util/List;DILjava/util/List;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/ports/ToolTurn;
-	public abstract fun streamChat (Ljava/lang/String;Ljava/util/List;DILkotlin/jvm/functions/Function1;)Lcom/stragent/core/ports/ChatResult;
-	public abstract fun supportsNativeTools (Ljava/lang/String;)Z
+	public fun chatTools (Ljava/lang/String;Ljava/util/List;DILjava/util/List;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/ports/ToolTurn;
+	public static synthetic fun chatTools$default (Lcom/stragent/core/ports/LlmClient;Ljava/lang/String;Ljava/util/List;DILjava/util/List;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/ports/ToolTurn;
+	public fun streamChat (Ljava/lang/String;Ljava/util/List;DILkotlin/jvm/functions/Function1;)Lcom/stragent/core/ports/ChatResult;
+	public fun supportsNativeTools (Ljava/lang/String;)Z
 }
 
 public final class com/stragent/core/ports/LlmClient$DefaultImpls {
@@ -2319,17 +2193,20 @@ public final class com/stragent/core/ports/NotebookSerializer$NotebookCell {
 public final class com/stragent/core/ports/PrefsOverlay : com/stragent/core/ports/PrefsStore {
 	public fun <init> (Lcom/stragent/core/ports/PrefsStore;Ljava/util/Map;)V
 	public fun get (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public fun keys ()Ljava/util/List;
 	public fun remove (Ljava/lang/String;)V
 	public fun set (Ljava/lang/String;Ljava/lang/String;)V
 }
 
 public abstract interface class com/stragent/core/ports/PrefsStore {
 	public abstract fun get (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-	public abstract fun remove (Ljava/lang/String;)V
+	public fun keys ()Ljava/util/List;
+	public fun remove (Ljava/lang/String;)V
 	public abstract fun set (Ljava/lang/String;Ljava/lang/String;)V
 }
 
 public final class com/stragent/core/ports/PrefsStore$DefaultImpls {
+	public static fun keys (Lcom/stragent/core/ports/PrefsStore;)Ljava/util/List;
 	public static fun remove (Lcom/stragent/core/ports/PrefsStore;Ljava/lang/String;)V
 }
 
@@ -2575,110 +2452,6 @@ public final class com/stragent/core/ports/VisionResult {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/stragent/core/report/AnomalyCoverage {
-	public fun <init> (ZZLjava/lang/String;Ljava/lang/String;I)V
-	public final fun component1 ()Z
-	public final fun component2 ()Z
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()Ljava/lang/String;
-	public final fun component5 ()I
-	public final fun copy (ZZLjava/lang/String;Ljava/lang/String;I)Lcom/stragent/core/report/AnomalyCoverage;
-	public static synthetic fun copy$default (Lcom/stragent/core/report/AnomalyCoverage;ZZLjava/lang/String;Ljava/lang/String;IILjava/lang/Object;)Lcom/stragent/core/report/AnomalyCoverage;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getDimension ()Ljava/lang/String;
-	public final fun getMetric ()Ljava/lang/String;
-	public final fun getMonthly ()Z
-	public final fun getMonths ()I
-	public final fun getSparse ()Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/report/AnomalyFinding {
-	public fun <init> (Lcom/stragent/core/report/AnomalyKind;Lcom/stragent/core/report/Severity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDDLjava/util/List;Ljava/util/List;Ljava/lang/String;)V
-	public synthetic fun <init> (Lcom/stragent/core/report/AnomalyKind;Lcom/stragent/core/report/Severity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDDLjava/util/List;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Lcom/stragent/core/report/AnomalyKind;
-	public final fun component10 ()Ljava/util/List;
-	public final fun component11 ()Ljava/lang/String;
-	public final fun component2 ()Lcom/stragent/core/report/Severity;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()Ljava/lang/String;
-	public final fun component5 ()Ljava/lang/String;
-	public final fun component6 ()D
-	public final fun component7 ()D
-	public final fun component8 ()D
-	public final fun component9 ()Ljava/util/List;
-	public final fun copy (Lcom/stragent/core/report/AnomalyKind;Lcom/stragent/core/report/Severity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDDLjava/util/List;Ljava/util/List;Ljava/lang/String;)Lcom/stragent/core/report/AnomalyFinding;
-	public static synthetic fun copy$default (Lcom/stragent/core/report/AnomalyFinding;Lcom/stragent/core/report/AnomalyKind;Lcom/stragent/core/report/Severity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDDLjava/util/List;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/report/AnomalyFinding;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAfter ()D
-	public final fun getBefore ()D
-	public final fun getChange ()D
-	public final fun getContributors ()Ljava/util/List;
-	public final fun getDetail ()Ljava/lang/String;
-	public final fun getDimension ()Ljava/lang/String;
-	public final fun getEvidenceRows ()Ljava/util/List;
-	public final fun getKind ()Lcom/stragent/core/report/AnomalyKind;
-	public final fun getMetric ()Ljava/lang/String;
-	public final fun getPeriod ()Ljava/lang/String;
-	public final fun getSeverity ()Lcom/stragent/core/report/Severity;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/report/AnomalyKind : java/lang/Enum {
-	public static final field DUPLICATE Lcom/stragent/core/report/AnomalyKind;
-	public static final field FLATLINE Lcom/stragent/core/report/AnomalyKind;
-	public static final field GAP Lcom/stragent/core/report/AnomalyKind;
-	public static final field MIX Lcom/stragent/core/report/AnomalyKind;
-	public static final field NEGATIVE Lcom/stragent/core/report/AnomalyKind;
-	public static final field SHIFT Lcom/stragent/core/report/AnomalyKind;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/stragent/core/report/AnomalyKind;
-	public static fun values ()[Lcom/stragent/core/report/AnomalyKind;
-}
-
-public final class com/stragent/core/report/AnomalyScan {
-	public fun <init> (Ljava/util/List;Lcom/stragent/core/report/AnomalyCoverage;Lcom/stragent/core/report/AnomalyScan$Summary;)V
-	public final fun component1 ()Ljava/util/List;
-	public final fun component2 ()Lcom/stragent/core/report/AnomalyCoverage;
-	public final fun component3 ()Lcom/stragent/core/report/AnomalyScan$Summary;
-	public final fun copy (Ljava/util/List;Lcom/stragent/core/report/AnomalyCoverage;Lcom/stragent/core/report/AnomalyScan$Summary;)Lcom/stragent/core/report/AnomalyScan;
-	public static synthetic fun copy$default (Lcom/stragent/core/report/AnomalyScan;Ljava/util/List;Lcom/stragent/core/report/AnomalyCoverage;Lcom/stragent/core/report/AnomalyScan$Summary;ILjava/lang/Object;)Lcom/stragent/core/report/AnomalyScan;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCoverage ()Lcom/stragent/core/report/AnomalyCoverage;
-	public final fun getFindings ()Ljava/util/List;
-	public final fun getSummary ()Lcom/stragent/core/report/AnomalyScan$Summary;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/report/AnomalyScan$Summary {
-	public fun <init> (IIII)V
-	public final fun component1 ()I
-	public final fun component2 ()I
-	public final fun component3 ()I
-	public final fun component4 ()I
-	public final fun copy (IIII)Lcom/stragent/core/report/AnomalyScan$Summary;
-	public static synthetic fun copy$default (Lcom/stragent/core/report/AnomalyScan$Summary;IIIIILjava/lang/Object;)Lcom/stragent/core/report/AnomalyScan$Summary;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getHigh ()I
-	public final fun getLow ()I
-	public final fun getMedium ()I
-	public final fun getTotal ()I
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/report/AnomalyScanKt {
-	public static final fun scanAnomalies (Lcom/stragent/core/dataset/Dataset;Ljava/lang/Integer;)Lcom/stragent/core/report/AnomalyScan;
-	public static synthetic fun scanAnomalies$default (Lcom/stragent/core/dataset/Dataset;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/stragent/core/report/AnomalyScan;
-}
-
-public final class com/stragent/core/report/AttentionKt {
-	public static final field ATTENTION_MAX I
-}
-
 public final class com/stragent/core/report/BannedWritingRule {
 	public fun <init> (Ljava/lang/String;Lkotlin/text/Regex;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Lkotlin/text/Regex;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2801,21 +2574,6 @@ public final class com/stragent/core/report/Contradiction {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/stragent/core/report/Contributor {
-	public fun <init> (Ljava/lang/String;DD)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()D
-	public final fun component3 ()D
-	public final fun copy (Ljava/lang/String;DD)Lcom/stragent/core/report/Contributor;
-	public static synthetic fun copy$default (Lcom/stragent/core/report/Contributor;Ljava/lang/String;DDILjava/lang/Object;)Lcom/stragent/core/report/Contributor;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getDelta ()D
-	public final fun getLabel ()Ljava/lang/String;
-	public final fun getShare ()D
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
 public final class com/stragent/core/report/DimensionTier {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;D)V
 	public final fun component1 ()Ljava/lang/String;
@@ -2887,29 +2645,6 @@ public final class com/stragent/core/report/GateRevision {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/stragent/core/report/IndustryMatch {
-	public fun <init> (Ljava/lang/String;DLjava/util/List;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()D
-	public final fun component3 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;DLjava/util/List;)Lcom/stragent/core/report/IndustryMatch;
-	public static synthetic fun copy$default (Lcom/stragent/core/report/IndustryMatch;Ljava/lang/String;DLjava/util/List;ILjava/lang/Object;)Lcom/stragent/core/report/IndustryMatch;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getConfidence ()D
-	public final fun getHits ()Ljava/util/List;
-	public final fun getIndustryId ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/report/IndustryMatchKt {
-	public static final field MATCH_THRESHOLD D
-	public static final fun columnWords (Ljava/lang/String;)Ljava/util/List;
-	public static final fun matchIndustries (Ljava/util/List;I)Ljava/util/List;
-	public static synthetic fun matchIndustries$default (Ljava/util/List;IILjava/lang/Object;)Ljava/util/List;
-	public static final fun recommendIndustry (Ljava/util/List;)Lcom/stragent/core/report/IndustryRecommendation;
-}
-
 public final class com/stragent/core/report/IndustryProfile {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -2933,45 +2668,6 @@ public final class com/stragent/core/report/IndustryProfile {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/stragent/core/report/IndustryRecommendation {
-	public fun <init> (Ljava/lang/String;DLjava/lang/String;Ljava/util/List;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()D
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;DLjava/lang/String;Ljava/util/List;)Lcom/stragent/core/report/IndustryRecommendation;
-	public static synthetic fun copy$default (Lcom/stragent/core/report/IndustryRecommendation;Ljava/lang/String;DLjava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/stragent/core/report/IndustryRecommendation;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAlternatives ()Ljava/util/List;
-	public final fun getConfidence ()D
-	public final fun getIndustryId ()Ljava/lang/String;
-	public final fun getReason ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/report/RealCase {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lcom/stragent/core/report/RealCase;
-	public static synthetic fun copy$default (Lcom/stragent/core/report/RealCase;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/stragent/core/report/RealCase;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getRules ()Ljava/util/List;
-	public final fun getSource ()Ljava/lang/String;
-	public final fun getUrl ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/report/ReportCasesKt {
-	public static final fun industryCases (Ljava/lang/String;)Ljava/util/List;
-	public static final fun realExamplesBlock (Ljava/lang/String;Ljava/lang/String;Z)Ljava/lang/String;
-	public static synthetic fun realExamplesBlock$default (Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Ljava/lang/String;
-	public static final fun typeCases (Ljava/lang/String;)Lcom/stragent/core/report/RealCase;
-}
-
 public final class com/stragent/core/report/ReportChaptersKt {
 	public static final field MAX_CHAPTERS I
 	public static final fun chapterMessages (Ljava/lang/String;Ljava/lang/String;Lcom/stragent/core/report/ChapterPlan;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/util/List;
@@ -2990,8 +2686,8 @@ public final class com/stragent/core/report/ReportGateKt {
 	public static final fun assessAnswer (Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/report/GateOutcome;
 	public static final fun reviseReportWithLlm (Lcom/stragent/core/ports/LlmClient;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Lkotlin/jvm/functions/Function0;)Lcom/stragent/core/report/GateRevision;
 	public static synthetic fun reviseReportWithLlm$default (Lcom/stragent/core/ports/LlmClient;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/stragent/core/report/GateRevision;
-	public static final fun runReportGate (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ZLjava/util/List;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lcom/stragent/core/report/ReportLanguage;Lkotlin/jvm/functions/Function3;)Lcom/stragent/core/report/GateOutcome;
-	public static synthetic fun runReportGate$default (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ZLjava/util/List;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lcom/stragent/core/report/ReportLanguage;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lcom/stragent/core/report/GateOutcome;
+	public static final fun runReportGate (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ZLjava/util/List;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lcom/stragent/core/report/ReportLanguage;Ljava/util/List;Lkotlin/jvm/functions/Function3;)Lcom/stragent/core/report/GateOutcome;
+	public static synthetic fun runReportGate$default (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ZLjava/util/List;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lcom/stragent/core/report/ReportLanguage;Ljava/util/List;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lcom/stragent/core/report/GateOutcome;
 }
 
 public final class com/stragent/core/report/ReportLanguage : java/lang/Enum {
@@ -3165,15 +2861,6 @@ public final class com/stragent/core/report/ReviewerAgentKt {
 	public static final fun buildAllowedNumbers (Ljava/lang/String;)Ljava/util/Set;
 	public static final fun checkClaimTracing (Ljava/lang/String;Ljava/lang/String;)Ljava/util/List;
 	public static final fun reviewReport (Ljava/lang/String;Ljava/util/List;Ljava/util/Set;)Lcom/stragent/core/report/ReviewResult;
-}
-
-public final class com/stragent/core/report/Severity : java/lang/Enum {
-	public static final field HIGH Lcom/stragent/core/report/Severity;
-	public static final field LOW Lcom/stragent/core/report/Severity;
-	public static final field MEDIUM Lcom/stragent/core/report/Severity;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/stragent/core/report/Severity;
-	public static fun values ()[Lcom/stragent/core/report/Severity;
 }
 
 public final class com/stragent/core/report/StructureMarkers {
@@ -3379,6 +3066,15 @@ public final class com/stragent/core/security/SafeXml {
 	public final fun newSaxParser ()Ljavax/xml/parsers/SAXParser;
 }
 
+public final class com/stragent/core/semantic/Additivity : java/lang/Enum {
+	public static final field ADDITIVE Lcom/stragent/core/semantic/Additivity;
+	public static final field NON_ADDITIVE Lcom/stragent/core/semantic/Additivity;
+	public static final field SEMI_ADDITIVE Lcom/stragent/core/semantic/Additivity;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/stragent/core/semantic/Additivity;
+	public static fun values ()[Lcom/stragent/core/semantic/Additivity;
+}
+
 public final class com/stragent/core/semantic/MetricCatalog {
 	public static final field INSTANCE Lcom/stragent/core/semantic/MetricCatalog;
 	public static final field MAX_METRICS_IN_BRIEF I
@@ -3388,37 +3084,45 @@ public final class com/stragent/core/semantic/MetricCatalog {
 }
 
 public final class com/stragent/core/semantic/MetricDef {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;Z)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;ZLcom/stragent/core/semantic/Additivity;Ljava/lang/Long;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;ZLcom/stragent/core/semantic/Additivity;Ljava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
-	public final fun component10 ()Ljava/util/List;
-	public final fun component11 ()I
-	public final fun component12 ()Ljava/lang/String;
-	public final fun component13 ()Ljava/util/Map;
-	public final fun component14 ()Z
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/util/List;
+	public final fun component12 ()I
+	public final fun component13 ()Ljava/lang/String;
+	public final fun component14 ()Ljava/util/Map;
+	public final fun component15 ()Z
+	public final fun component16 ()Lcom/stragent/core/semantic/Additivity;
+	public final fun component17 ()Ljava/lang/Long;
+	public final fun component18 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/util/List;
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component5 ()Ljava/lang/String;
 	public final fun component6 ()Ljava/lang/String;
 	public final fun component7 ()Ljava/lang/String;
-	public final fun component8 ()Ljava/util/List;
-	public final fun component9 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;Z)Lcom/stragent/core/semantic/MetricDef;
-	public static synthetic fun copy$default (Lcom/stragent/core/semantic/MetricDef;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;ZILjava/lang/Object;)Lcom/stragent/core/semantic/MetricDef;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;ZLcom/stragent/core/semantic/Additivity;Ljava/lang/Long;Ljava/lang/String;)Lcom/stragent/core/semantic/MetricDef;
+	public static synthetic fun copy$default (Lcom/stragent/core/semantic/MetricDef;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;ILjava/lang/String;Ljava/util/Map;ZLcom/stragent/core/semantic/Additivity;Ljava/lang/Long;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/semantic/MetricDef;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAdditivity ()Lcom/stragent/core/semantic/Additivity;
 	public final fun getAgg ()Ljava/lang/String;
 	public final fun getAliases ()Ljava/util/List;
 	public final fun getBuiltin ()Z
 	public final fun getDefinition ()Ljava/lang/String;
+	public final fun getDeprecatedAt ()Ljava/lang/Long;
 	public final fun getDimensions ()Ljava/util/List;
 	public final fun getExpression ()Ljava/lang/String;
 	public final fun getFields ()Ljava/util/Map;
 	public final fun getGrain ()Ljava/lang/String;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getKey ()Ljava/lang/String;
+	public final fun getMetricType ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getOwner ()Ljava/lang/String;
+	public final fun getReplacedBy ()Ljava/lang/String;
 	public final fun getTests ()Ljava/util/List;
 	public final fun getUnit ()Ljava/lang/String;
 	public final fun getVersion ()I
@@ -3625,10 +3329,13 @@ public final class com/stragent/core/semantic/MetricTest$Companion {
 }
 
 public final class com/stragent/core/semantic/SemanticTerm {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJ)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJLjava/lang/Long;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJLjava/lang/Long;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()J
+	public final fun component11 ()Ljava/lang/Long;
+	public final fun component12 ()Ljava/lang/String;
+	public final fun component13 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/util/List;
 	public final fun component4 ()Ljava/lang/String;
@@ -3637,15 +3344,18 @@ public final class com/stragent/core/semantic/SemanticTerm {
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()I
 	public final fun component9 ()J
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJ)Lcom/stragent/core/semantic/SemanticTerm;
-	public static synthetic fun copy$default (Lcom/stragent/core/semantic/SemanticTerm;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJILjava/lang/Object;)Lcom/stragent/core/semantic/SemanticTerm;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJLjava/lang/Long;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/semantic/SemanticTerm;
+	public static synthetic fun copy$default (Lcom/stragent/core/semantic/SemanticTerm;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;IJJLjava/lang/Long;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/semantic/SemanticTerm;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAliases ()Ljava/util/List;
 	public final fun getConstraints ()Ljava/util/List;
 	public final fun getCreatedAt ()J
 	public final fun getDefinition ()Ljava/lang/String;
+	public final fun getDeprecatedAt ()Ljava/lang/Long;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
+	public final fun getOwner ()Ljava/lang/String;
+	public final fun getReplacedBy ()Ljava/lang/String;
 	public final fun getSource ()Ljava/lang/String;
 	public final fun getUnit ()Ljava/lang/String;
 	public final fun getUpdatedAt ()J
@@ -3773,59 +3483,6 @@ public final class com/stragent/core/stats/Arima$ArimaFit {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/stragent/core/stats/AttributionChain {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDDLjava/util/List;Ljava/lang/String;Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()D
-	public final fun component5 ()D
-	public final fun component6 ()D
-	public final fun component7 ()Ljava/util/List;
-	public final fun component8 ()Ljava/lang/String;
-	public final fun component9 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDDLjava/util/List;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/stats/AttributionChain;
-	public static synthetic fun copy$default (Lcom/stragent/core/stats/AttributionChain;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDDLjava/util/List;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/stats/AttributionChain;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getLinks ()Ljava/util/List;
-	public final fun getRootAfter ()D
-	public final fun getRootBefore ()D
-	public final fun getRootChange ()D
-	public final fun getRootMetric ()Ljava/lang/String;
-	public final fun getRootPeriod ()Ljava/lang/String;
-	public final fun getRootPrevious ()Ljava/lang/String;
-	public final fun getVerdict ()Ljava/lang/String;
-	public final fun getVerdictText ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/stats/AttributionChainKt {
-	public static final fun buildAttributionChain (Lcom/stragent/core/dataset/Dataset;Ljava/lang/String;II)Lcom/stragent/core/stats/AttributionChain;
-	public static synthetic fun buildAttributionChain$default (Lcom/stragent/core/dataset/Dataset;Ljava/lang/String;IIILjava/lang/Object;)Lcom/stragent/core/stats/AttributionChain;
-}
-
-public final class com/stragent/core/stats/ChainLink {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;DDLjava/lang/String;Ljava/util/List;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()D
-	public final fun component4 ()D
-	public final fun component5 ()Ljava/lang/String;
-	public final fun component6 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;DDLjava/lang/String;Ljava/util/List;)Lcom/stragent/core/stats/ChainLink;
-	public static synthetic fun copy$default (Lcom/stragent/core/stats/ChainLink;Ljava/lang/String;Ljava/lang/String;DDLjava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/stragent/core/stats/ChainLink;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getDelta ()D
-	public final fun getDetail ()Ljava/lang/String;
-	public final fun getEvidenceRows ()Ljava/util/List;
-	public final fun getKind ()Ljava/lang/String;
-	public final fun getLabel ()Ljava/lang/String;
-	public final fun getShare ()D
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
 public final class com/stragent/core/stats/ChiSquareResult {
 	public fun <init> (DDIZLjava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;)V
 	public final fun component1 ()D
@@ -3901,93 +3558,6 @@ public final class com/stragent/core/stats/CrossTabReport {
 	public final fun getCells ()Ljava/util/List;
 	public final fun getMetric ()Ljava/lang/String;
 	public final fun getRows ()I
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/stats/DrillDown {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DIDDDIDDLjava/util/List;Ljava/util/List;Ljava/util/List;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component10 ()I
-	public final fun component11 ()D
-	public final fun component12 ()D
-	public final fun component13 ()Ljava/util/List;
-	public final fun component14 ()Ljava/util/List;
-	public final fun component15 ()Ljava/util/List;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()Ljava/lang/String;
-	public final fun component5 ()D
-	public final fun component6 ()I
-	public final fun component7 ()D
-	public final fun component8 ()D
-	public final fun component9 ()D
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DIDDDIDDLjava/util/List;Ljava/util/List;Ljava/util/List;)Lcom/stragent/core/stats/DrillDown;
-	public static synthetic fun copy$default (Lcom/stragent/core/stats/DrillDown;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DIDDDIDDLjava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/stragent/core/stats/DrillDown;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCount ()I
-	public final fun getCrosses ()Ljava/util/List;
-	public final fun getEvidenceRows ()Ljava/util/List;
-	public final fun getGroup ()Ljava/lang/String;
-	public final fun getGroupColumn ()Ljava/lang/String;
-	public final fun getMean ()D
-	public final fun getMeanRatio ()D
-	public final fun getMetric ()Ljava/lang/String;
-	public final fun getMode ()Ljava/lang/String;
-	public final fun getOverallCount ()I
-	public final fun getOverallMean ()D
-	public final fun getOverallTotal ()D
-	public final fun getRows ()Ljava/util/List;
-	public final fun getShare ()D
-	public final fun getTotal ()D
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/stats/DrillDownCross {
-	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;Ljava/util/List;)Lcom/stragent/core/stats/DrillDownCross;
-	public static synthetic fun copy$default (Lcom/stragent/core/stats/DrillDownCross;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/stragent/core/stats/DrillDownCross;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getDimension ()Ljava/lang/String;
-	public final fun getItems ()Ljava/util/List;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/stats/DrillDownCrossItem {
-	public fun <init> (Ljava/lang/String;DD)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()D
-	public final fun component3 ()D
-	public final fun copy (Ljava/lang/String;DD)Lcom/stragent/core/stats/DrillDownCrossItem;
-	public static synthetic fun copy$default (Lcom/stragent/core/stats/DrillDownCrossItem;Ljava/lang/String;DDILjava/lang/Object;)Lcom/stragent/core/stats/DrillDownCrossItem;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getLabel ()Ljava/lang/String;
-	public final fun getShare ()D
-	public final fun getValue ()D
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/stats/DrillDownKt {
-	public static final field DRILL_CROSS_LIMIT I
-	public static final field DRILL_ROW_LIMIT I
-	public static final fun drillDown (Lcom/stragent/core/dataset/Dataset;IILjava/lang/String;Ljava/lang/String;)Lcom/stragent/core/stats/DrillDown;
-	public static synthetic fun drillDown$default (Lcom/stragent/core/dataset/Dataset;IILjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/stats/DrillDown;
-}
-
-public final class com/stragent/core/stats/DrillDownRow {
-	public fun <init> (ILjava/util/List;)V
-	public final fun component1 ()I
-	public final fun component2 ()Ljava/util/List;
-	public final fun copy (ILjava/util/List;)Lcom/stragent/core/stats/DrillDownRow;
-	public static synthetic fun copy$default (Lcom/stragent/core/stats/DrillDownRow;ILjava/util/List;ILjava/lang/Object;)Lcom/stragent/core/stats/DrillDownRow;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCells ()Ljava/util/List;
-	public final fun getRow ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -4684,22 +4254,6 @@ public final class com/stragent/core/verify/ArithmeticError {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/stragent/core/verify/ExtractItem {
-	public fun <init> (Ljava/lang/String;DLjava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;DLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()D
-	public final fun component3 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;DLjava/lang/String;)Lcom/stragent/core/verify/ExtractItem;
-	public static synthetic fun copy$default (Lcom/stragent/core/verify/ExtractItem;Ljava/lang/String;DLjava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/verify/ExtractItem;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getKey ()Ljava/lang/String;
-	public final fun getMetric ()Ljava/lang/String;
-	public final fun getValue ()D
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
 public final class com/stragent/core/verify/FieldIssue {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -4711,39 +4265,6 @@ public final class com/stragent/core/verify/FieldIssue {
 	public final fun getField ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/verify/LabelEntry {
-	public fun <init> (Ljava/lang/String;D)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()D
-	public final fun copy (Ljava/lang/String;D)Lcom/stragent/core/verify/LabelEntry;
-	public static synthetic fun copy$default (Lcom/stragent/core/verify/LabelEntry;Ljava/lang/String;DILjava/lang/Object;)Lcom/stragent/core/verify/LabelEntry;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getMetric ()Ljava/lang/String;
-	public final fun getValue ()D
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/verify/LabelHit {
-	public fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/util/List;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)Lcom/stragent/core/verify/LabelHit;
-	public static synthetic fun copy$default (Lcom/stragent/core/verify/LabelHit;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/verify/LabelHit;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getKind ()Ljava/lang/String;
-	public final fun getLabel ()Ljava/lang/String;
-	public final fun getValues ()Ljava/util/List;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/verify/LabelsAndRelationsKt {
-	public static final fun extractLabelValues (Ljava/lang/String;)Ljava/util/Map;
 }
 
 public final class com/stragent/core/verify/NumberIssue {
@@ -4769,23 +4290,6 @@ public final class com/stragent/core/verify/RelationIssue {
 	public final fun component4 ()Ljava/lang/String;
 	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/verify/RelationIssue;
 	public static synthetic fun copy$default (Lcom/stragent/core/verify/RelationIssue;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/verify/RelationIssue;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getClaimed ()Ljava/lang/String;
-	public final fun getContext ()Ljava/lang/String;
-	public final fun getExpected ()Ljava/lang/String;
-	public final fun getPair ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/stragent/core/verify/RelationIssueRaw {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/verify/RelationIssueRaw;
-	public static synthetic fun copy$default (Lcom/stragent/core/verify/RelationIssueRaw;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/verify/RelationIssueRaw;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getClaimed ()Ljava/lang/String;
 	public final fun getContext ()Ljava/lang/String;

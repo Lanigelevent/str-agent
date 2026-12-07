@@ -44,6 +44,8 @@ data class MetricDef(
     val expression: String,
     /** 聚合方式：sum / avg / min / max / count / median / p25 / p75 / distinct */
     val agg: String = "sum",
+    /** S3.3：指标类型（文件形态字段）：simple/ratio/derived/cumulative/conversion/percentage */
+    val metricType: String = "simple",
     /** 单位（元 / 件 / 单 / % …）；空 = 无量纲 */
     val unit: String = "",
     /** 允许的分组维度（规范名） */
@@ -60,10 +62,19 @@ data class MetricDef(
     val fields: Map<String, List<String>> = emptyMap(),
     /** 是否内置指标（内置指标不允许被同名用户定义覆盖） */
     val builtin: Boolean = false,
+    /** S3.1：聚合可加性——additive 可跨维度求和；semi_additive 仅部分维度可加；non_additive 不可加 */
+    val additivity: Additivity = Additivity.ADDITIVE,
+    /** S3.1：弃用时间戳（毫秒）；非空表示不再用于新报告 */
+    val deprecatedAt: Long? = null,
+    /** S3.1：被哪个 id 取代；deprecatedAt 非空时必填 */
+    val replacedBy: String? = null,
 ) {
     /** 归一后的名字键（冲突检测与查找共用） */
     val key: String get() = normalizeMetricName(name)
 }
+
+/** S3.1：聚合可加性 */
+enum class Additivity { ADDITIVE, SEMI_ADDITIVE, NON_ADDITIVE }
 
 /** 一条定义自检 */
 data class MetricTest(

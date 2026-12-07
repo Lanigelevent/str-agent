@@ -36,7 +36,7 @@ internal data class AttentionPlan(
 )
 
 /** 一次最多给几条：手机上超过 3 条就回到平铺，用户不会逐条读 */
-const val ATTENTION_MAX = 3
+internal const val ATTENTION_MAX = 3
 
 /** 空值率高到这个程度才值得占一个名额（低于它对均值的影响小到看不出来） */
 private const val EMPTY_RATE_FLOOR = 0.05

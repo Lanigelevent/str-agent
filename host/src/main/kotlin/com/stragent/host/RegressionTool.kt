@@ -29,7 +29,8 @@ fun regressionTool(
     override val description =
         "对已导入的数据集做一元线性回归（最小二乘法）：y = intercept + slope * x。" +
         "返回斜率、截距、R²、标准误差、t 统计量、p 值与拟合预测值。" +
-        "需要至少 3 个有效数据点。纯确定性，可重放复核。"
+        "需要至少 3 个有效数据点。纯确定性，可重放复核。" +
+        "诚实边界：仅一元线性回归、不做残差诊断；p 值为 t 表近似——R² 高不代表因果或预测可靠。"  // lint:allow zh-first（工具描述面向 LLM 的中文引导，D19/D21）
     override val parametersSchema = buildJsonObject {
         put("type", "object")
         put(

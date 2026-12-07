@@ -126,12 +126,10 @@ class HedgedCall(
      */
     private fun <T> launch(call: () -> T): Launched<T> {
         val completion = CompletableFuture<T>()
-        val runner = AtomicReference<Thread?>()
         // 显式包成 Callable：Kotlin 的 `submit { }` 会选到 Runnable 重载，丢掉返回类型 T。
         // 这里让 Callable 真正返回结果（不是 completion 的完成态），
         // 这样 `future.get()` 拿到的就是调用结果，异常也由 Future 原样包成 ExecutionException。
         val future = executor.submit(java.util.concurrent.Callable<T> {
-            runner.set(Thread.currentThread())
             try {
                 val value = call()
                 completion.complete(value)
@@ -142,7 +140,7 @@ class HedgedCall(
                 throw t
             }
         })
-        return Launched(completion, future, runner)
+        return Launched(completion, future)
     }
 
     /** 一次提交的三份句柄 */
@@ -151,16 +149,13 @@ class HedgedCall(
         val completion: CompletableFuture<T>,
         /** 任务句柄：取消任务本身（带返回类型，取结果时不用强转） */
         val future: Future<T>,
-        /** 工作线程引用：直接打断（真中断） */
-        private val runner: AtomicReference<Thread?>,
     ) {
         /**
-         * 停掉这次调用：直接打断工作线程（打断在途 HTTP 读）+ 取消任务句柄。
-         *
-         * 两者都做：打断负责「立刻停」，取消负责「还没开始的任务别跑」。
+         * 停掉这次调用（T-251）：只取消 Future（`cancel(true)` 会中断正在执行的任务，
+         * 还未开始的则不会再跑）。**不再直接持有并 interrupt 线程引用**——线程归还池后
+         * 再打断会误伤别的调用；Future 的取消语义由执行器保证只作用于本次任务。
          */
         fun stop() {
-            runCatching { runner.get()?.interrupt() }
             runCatching { future.cancel(true) }
         }
     }

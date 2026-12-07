@@ -16,13 +16,13 @@ import kotlin.math.sqrt
  *  - IQR 检测：样本 <4 或 IQR=0 → 不出结论（分位数无判别力）
  *  - pearson 分开开方（1e150 量级防溢出），r 夹到 [-1,1]
  */
-data class ConsistencyForm(val shape: String, val count: Int)
+internal data class ConsistencyForm(val shape: String, val count: Int)
 
-data class ConsistencyIssue(val column: String, val forms: List<ConsistencyForm>)
+internal data class ConsistencyIssue(val column: String, val forms: List<ConsistencyForm>)
 
-data class WorstColumn(val column: String, val emptyRate: Double)
+internal data class WorstColumn(val column: String, val emptyRate: Double)
 
-data class QualityReport(
+internal data class QualityReport(
     val rows: Int,
     val columns: Int,
     val duplicateRows: Int,
@@ -57,7 +57,7 @@ private fun shapeOf(raw: String): String {
     return "文本"
 }
 
-fun analyzeQuality(dataset: Dataset): QualityReport {
+internal fun analyzeQuality(dataset: Dataset): QualityReport {
     val columnEmpty = IntArray(dataset.columns.size)
     for (row in dataset.rows) {
         for (index in dataset.columns.indices) {
@@ -114,13 +114,13 @@ fun analyzeQuality(dataset: Dataset): QualityReport {
     )
 }
 
-data class QualityDimension(val label: String, val value: Double, val hint: String)
+internal data class QualityDimension(val label: String, val value: Double, val hint: String)
 
-data class QualityScore(val dimensions: List<QualityDimension>, val average: Double)
+internal data class QualityScore(val dimensions: List<QualityDimension>, val average: Double)
 
 private fun round1(value: Double): Double = Math.round(value * 10) / 10.0
 
-fun scoreQuality(dataset: Dataset): QualityScore {
+internal fun scoreQuality(dataset: Dataset): QualityScore {
     val report = analyzeQuality(dataset)
     if (report.rows == 0) {
         return QualityScore(
@@ -142,9 +142,9 @@ fun scoreQuality(dataset: Dataset): QualityScore {
 
 // ---------- IQR 异常检测 ----------
 
-data class OutlierItem(val rowIndex: Int, val value: Double, val deviation: Double, val bound: String)
+internal data class OutlierItem(val rowIndex: Int, val value: Double, val deviation: Double, val bound: String)
 
-data class OutlierReport(
+internal data class OutlierReport(
     val column: String,
     val sampleSize: Int,
     val q1: Double,
@@ -164,7 +164,7 @@ private fun quantileOf(sorted: List<Double>, q: Double): Double {
     return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower)
 }
 
-fun detectOutliers(dataset: Dataset, columnIndex: Int): OutlierReport? {
+internal fun detectOutliers(dataset: Dataset, columnIndex: Int): OutlierReport? {
     if (columnIndex < 0 || columnIndex >= dataset.columns.size) return null
     if (dataset.columnTypes[columnIndex] != ColumnType.NUMBER) return null
     val samples = mutableListOf<Pair<Int, Double>>()
@@ -190,14 +190,14 @@ fun detectOutliers(dataset: Dataset, columnIndex: Int): OutlierReport? {
     return OutlierReport(dataset.columns[columnIndex], samples.size, q1, q3, iqr, lower, upper, outliers)
 }
 
-fun detectAllOutliers(dataset: Dataset): List<OutlierReport> =
+internal fun detectAllOutliers(dataset: Dataset): List<OutlierReport> =
     dataset.columns.indices
         .mapNotNull { detectOutliers(dataset, it) }
         .filter { it.outliers.isNotEmpty() }
 
 // ---------- 皮尔逊相关 ----------
 
-data class CorrelationItem(val a: String, val b: String, val r: Double, val strength: String, val n: Int)
+internal data class CorrelationItem(val a: String, val b: String, val r: Double, val strength: String, val n: Int)
 
 private fun strengthOf(r: Double): String {
     val a = abs(r)
@@ -235,7 +235,7 @@ private fun pearson(samples: List<Pair<Double, Double>>): Double? {
     return max(-1.0, min(1.0, r))
 }
 
-fun correlate(dataset: Dataset): List<CorrelationItem> {
+internal fun correlate(dataset: Dataset): List<CorrelationItem> {
     val numericIndexes = dataset.columns.indices.filter { dataset.columnTypes[it] == ColumnType.NUMBER }
     val pairs = mutableListOf<CorrelationItem>()
     for (i in numericIndexes.indices) {

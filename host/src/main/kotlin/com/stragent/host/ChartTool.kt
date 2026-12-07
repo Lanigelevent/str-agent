@@ -16,6 +16,7 @@ import com.stragent.core.dataset.aggregateBy
 import com.stragent.data.AbilityDatasets
 import com.stragent.data.SessionRegistry
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -32,6 +33,11 @@ import kotlinx.serialization.json.put
  *  - 颜色固定调色板，不支持自定义主题
  *  - 不做动画
  */
+/**
+ * T-247：只有这 4 类有 SVG 静态渲染；其余 4 类只出 ECharts option（不再返回占位假图）。
+ */
+private val SVG_CHART_TYPES = setOf(ChartType.BAR, ChartType.LINE, ChartType.PIE, ChartType.SCATTER)
+
 fun chartTool(
     datasets: AbilityDatasets,
     registry: SessionRegistry? = null,
@@ -185,12 +191,18 @@ fun chartTool(
             }
         }
 
-        val svg = SvgChartRenderer.render(spec)
         val echartsOption = EChartsOptionBuilder.build(spec)
+        val svg = if (chartType in SVG_CHART_TYPES) SvgChartRenderer.render(spec) else null
         return buildJsonObject {
             put("chartType", chartType.id)
             put("title", spec.title)
-            put("svg", svg)
+            if (svg != null) {
+                put("svg", svg)
+            } else {
+                // T-247：静态渲染不支持的 4 类——不返回占位假图，显式标记；option 照常可用
+                put("svg", JsonNull)
+                put("svgError", "${chartType.label}暂不支持 SVG 静态渲染，请使用 echartsOption（8 类均支持）")  // lint:allow zh-first（用户面中文输出，D19/D21）
+            }
             put("echartsOption", echartsOption)
             put("dataPoints", when (chartType) {
                 ChartType.SCATTER -> (spec.series.firstOrNull()?.values?.size ?: 0)

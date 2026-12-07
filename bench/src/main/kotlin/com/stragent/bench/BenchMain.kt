@@ -131,8 +131,19 @@ fun main(args: Array<String>) {
     ReportWriter.write(card, outDir)
     println("报告已写入：${outDir.absolutePath}")
 
-    if (shouldFail(card.ok, perfResult.ok)) {
-        // 评测基座：任何套件硬失败或性能回归 FAIL 都必须非零退出，作为 CI 质量门禁。
+    // T-263：SKIP 显式计数——「没跑」不再与「通过」同形；期望跑批数由 env 显式声明，
+    // 声明了就必须达到（数据缺省的 runner 要么设 STRAGENT_BENCH_MIN_RAN，要么接受可见的 skip 行）。
+    val skipped = suites.count { it.skipped }
+    val ran = suites.size - skipped
+    println("SKIPCOUNT total=${suites.size} ran=$ran skipped=$skipped")
+    val minRan = System.getenv("STRAGENT_BENCH_MIN_RAN")?.toIntOrNull()
+    val ranEnough = minRan == null || ran >= minRan
+    if (!ranEnough) {
+        println("  ✗ 实际跑批 $ran < 期望 $minRan（STRAGENT_BENCH_MIN_RAN）——「未跑」按失败处理")
+    }
+
+    if (shouldFail(card.ok, perfResult.ok, ranEnough)) {
+        // 评测基座：任何套件硬失败、性能回归 FAIL、或声明了期望跑批数却未达到，都必须非零退出。
         // 历史坑：曾只判 card.ok，性能回归只打印 FAIL 横幅却退出 0——「打印了 FAIL 却放行」
         // 比不检查更危险，看日志的人会以为门禁拦住了。
         System.exit(1)
@@ -144,7 +155,8 @@ fun main(args: Array<String>) {
  *
  * 拆成纯函数是为了让「FAIL 是否真的拦」有测试可钉；`main` 里的 `System.exit` 不适合直接测。
  */
-internal fun shouldFail(scorecardOk: Boolean, perfOk: Boolean): Boolean = !scorecardOk || !perfOk
+internal fun shouldFail(scorecardOk: Boolean, perfOk: Boolean, ranEnough: Boolean = true): Boolean =
+    !scorecardOk || !perfOk || !ranEnough
 
 /**
  * D15 T12 + T-140：从套件 notes 中解析性能指标，构造 PerfRegression.Metric 列表。

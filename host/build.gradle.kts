@@ -16,11 +16,19 @@ plugins {
     application
 }
 kotlin {
-    jvmToolchain(17)
+    // T-257：固定 vendor 为 Amazon Corretto——其 CDN（corretto.aws）可达性与稳定性优于
+    // Temurin 的 GitHub Release（本机实测后者 HEAD 失败）；foojay 按此 vendor 自动下载。
+    jvmToolchain {
+        languageVersion.set(org.gradle.jvm.toolchain.JavaLanguageVersion.of(17))
+        vendor.set(org.gradle.jvm.toolchain.JvmVendorSpec.AMAZON)
+    }
 }
 application {
     mainClass.set("com.stragent.host.HostMainKt")
     applicationName = "str-agent-mcp"
+    // T-254：发布启动器必须有堆上限——负载含 8/16MB body、256MB zip 预算、32MB Python stdout
+    // 与堆外 DuckDB；JVM 默认（25% RAM）在容器里不可控。可用 JAVA_OPTS 覆盖。
+    applicationDefaultJvmArgs = listOf("-Xmx1g", "-XX:MaxMetaspaceSize=256m")
 }
 dependencies {
     implementation(project(":core"))
@@ -31,15 +39,18 @@ dependencies {
     // PDF 文本层抽取（Apache-2.0）：零依赖纪律的有记录例外（D4 P-139）——
     // 自研对象级解析器在 CID 字体 + ToUnicode CMap 的 Word 导出 PDF 上无法正确解码
     //（真实材料 268 页实测），PDFTextStripper 是该问题的行业标准解法。
-    implementation("org.apache.pdfbox:pdfbox:3.0.5")
+    implementation(libs.pdfbox)
     // T-138 补强轮（用户拍板「全部格式引 batik」）：SVG → PNG 栅格化，
     // 让 docx/pdf/pptx 三种交付格式都能**内嵌图表**（此前只能注明「图表见 HTML 仪表盘」）。
     // 这是零三方依赖纪律（AD-004）的**第二次**破例，需登记进 D3/CHANGELOG。
-    implementation("org.apache.xmlgraphics:batik-transcoder:1.17")
+    implementation(libs.batik.transcoder)
     // batik-codec：PNG 写出适配器（transcoder 的可选依赖，不显式加就没有 PNG 编码器）
-    implementation("org.apache.xmlgraphics:batik-codec:1.17")
-    testImplementation(kotlin("test"))
-    testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation(libs.batik.codec)
+    testImplementation(kotlin("test-junit5"))
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.vintage)
+    testRuntimeOnly(libs.junit.launcher)
+    testImplementation(libs.kotlinx.serialization.json)
 }
 
 // 运行入口：gradlew :host:run（application 插件自带 run 任务）

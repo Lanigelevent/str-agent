@@ -9,9 +9,9 @@ import kotlin.math.min
  * 关键词全部从真实公开数据集的列名归纳，不凭想象编。
  */
 
-data class IndustryMatch(val industryId: String, /** 0–1，越高越有把握 */ val confidence: Double, /** 命中的信号词 */ val hits: List<String>)
+internal data class IndustryMatch(val industryId: String, /** 0–1，越高越有把握 */ val confidence: Double, /** 命中的信号词 */ val hits: List<String>)
 
-data class IndustryRecommendation(
+internal data class IndustryRecommendation(
     val industryId: String,
     val confidence: Double,
     /** 为什么推荐（命中的信号词），供 UI 展示 */
@@ -20,7 +20,7 @@ data class IndustryRecommendation(
 )
 
 /** 需要 2 个以上不同信号命中才推荐具体行业（0.6 ≈ 2/3）；低于此回落「通用」——宁可不猜 */
-const val MATCH_THRESHOLD = IndustryMatchData.MATCH_THRESHOLD
+internal const val MATCH_THRESHOLD = IndustryMatchData.MATCH_THRESHOLD
 
 /**
  * 列名拆词：小写化 → 驼峰与分隔符都切开 → 去空。
@@ -28,7 +28,7 @@ const val MATCH_THRESHOLD = IndustryMatchData.MATCH_THRESHOLD
  * 'bill_length_mm' → ['bill','length','mm']。
  * 用**完整词**匹配而不是子串匹配——子串会让 'ice' 命中 'service'，误判率极高。
  */
-fun columnWords(name: String): List<String> =
+internal fun columnWords(name: String): List<String> =
     name.trim()
         // 先在原串上拆驼峰（'PassengerId' → 'Passenger_Id'），再小写——
         // 顺序反了会让 'PassengerId' 变成整词 'passengerid'
@@ -42,7 +42,7 @@ private fun withPlural(word: String): List<String> =
     if (word.endsWith("s") && word.length > 3) listOf(word, word.dropLast(1)) else listOf(word)
 
 /** 匹配行业，返回按置信度降序的前 limit 个候选 */
-fun matchIndustries(columns: List<String>, limit: Int = 3): List<IndustryMatch> {
+internal fun matchIndustries(columns: List<String>, limit: Int = 3): List<IndustryMatch> {
     val wordSet = columns.flatMap { columnWords(it) }.toSet()
 
     data class Scored(val id: String, val hits: List<String>, val strong: Int)
@@ -93,7 +93,7 @@ fun matchIndustries(columns: List<String>, limit: Int = 3): List<IndustryMatch> 
 /**
  * 给出最终推荐：置信度达标就给具体行业，否则回落「通用」。
  */
-fun recommendIndustry(columns: List<String>): IndustryRecommendation {
+internal fun recommendIndustry(columns: List<String>): IndustryRecommendation {
     val ranked = matchIndustries(columns, 3)
     val best = ranked.firstOrNull()
     if (best == null || best.confidence < MATCH_THRESHOLD) {

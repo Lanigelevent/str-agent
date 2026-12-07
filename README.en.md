@@ -18,10 +18,9 @@ Scope (read first): no bundled UI or installer (AD-020), no natural-language-to-
 | Key fact | Value |
 |---|---|
 | Platform | JVM 17+ (verified on Windows; Linux + JDK 17 container verified; macOS not verified). Pure JVM, no Android / GUI dependency |
-| Dependencies | JDK 17 to build/run; bundled Gradle Wrapper 8.10.2 (SHA-256 pinned); `core` / `str-agent` have zero third-party runtime deps; the host module adds PDFBox and Batik; tier-2 uses DuckDB JDBC; Python 3 only for gate scripts |
+| Dependencies | JDK 17 to build/run; bundled Gradle Wrapper 9.7.1 (SHA-256 pinned); `core` / `str-agent` have zero third-party runtime deps; the host module adds PDFBox and Batik; tier-2 uses DuckDB JDBC; Python 3 only for gate scripts |
 | Network | The tool never initiates network calls; HTTP binds `127.0.0.1:7787` (Bearer) by default. Outbound only: your LLM endpoint, vision endpoint, optional read-only object-storage import, optional OTel export, and in-report-chain `web_search` |
-| License | Proprietary on internal Git service; Apache-2.0 on the GitHub mirror (see "License") |
-
+| License | Apache-2.0 on both remotes (see "License") |
 
 ## Table of Contents
 
@@ -74,7 +73,7 @@ Not suitable for:
 | Single runner, single concurrency; CI is not a sandbox | Jobs run with the runner user's privileges and can read that user's files | Keep repo and instance private |
 | macOS not verified | Linux verified; macOS uncovered | Run the full gates on the target platform |
 | Task recovery is handle-level | After restart, terminal task handles remain readable within TTL; non-terminal become failed (no resume); persistence is best-effort | `McpTaskStorePersistenceTest` |
-| License difference (now resolved) | Apache-2.0 is declared on both remotes from 2026-12-03; the legacy proprietary `LICENSE.txt` on internal Git service must be replaced with the delivery | See "License" |
+| License history (resolved) | Apache-2.0 was declared for both remotes on 2026-12-03; the proprietary `LICENSE.txt` on internal Git service was replaced with the full Apache-2.0 text on 2026-12-07 | See "License" |
 
 ## Installation & Usage
 
@@ -83,7 +82,7 @@ Not suitable for:
 | Item | Requirement |
 |---|---|
 | JDK | 17+, with `JAVA_HOME` set |
-| Build | Bundled Gradle Wrapper 8.10.2 (no preinstalled Gradle); first build needs network for dependencies |
+| Build | Bundled Gradle Wrapper 9.7.1 (no preinstalled Gradle); first build needs network for dependencies |
 | Console | On Windows run `chcp 65001` first, or Chinese banners/receipts render garbled (server data is UTF-8) |
 | Python | 3.x, gate scripts only; not needed to run the product |
 | Docker | Only for the container path |
@@ -248,7 +247,9 @@ Three red lines: hand-editing generated files (`ReportLibData.kt` etc.) turns `-
 
 - Branch/commit format: `feat|fix|test|docs|bench: one line (T-xxx)` with what / why / how verified.
 - Use `git add <explicit path>`; `git add -A` is forbidden; check `git status` before committing.
-- PRs must attach the relevant test and gate output; new gates need negative-control evidence (deliberately injected FAIL).
+- PRs are accepted: attach the relevant test and gate output; new gates need negative-control evidence (deliberately injected FAIL).
+- Questions and defects: repo Issues (internal Git service channel in root `SECURITY.md`; sensitive disclosures prefix the title with `[security]` and leave details empty).
+- Conduct and security: `CODE_OF_CONDUCT.md` on the GitHub checkout (public-only file, plain text here); the security policy is root `SECURITY.md` on both remotes.
 - Contribution guide, by remote (plain text, no cross-remote links): internal Git service checkout `docs/CONTRIBUTING.md`; GitHub checkout `CONTRIBUTING.md`.
 - Onboarding order: [docs/INDEX.md](docs/INDEX.md) → [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) → value lookup ([docs/INDEX.md](docs/INDEX.md) §6) → tasks ([records/D7-tasks.md](records/D7-tasks.md)) → operations ([docs/OPERATIONS.md](docs/OPERATIONS.md)).
 - Release-related rules: public-surface changes require `apiDump`; generated files require `--write`; golden fixtures must stay LF; do not bump dependency versions; pushing requires explicit authorization.
@@ -257,5 +258,5 @@ Three red lines: hand-editing generated files (`ReportLibData.kt` etc.) turns `-
 
 **Apache License 2.0** (unified on both remotes by the 2026-12-03 decision, including the patent grant): use, modify and distribute under the license terms (keep copyright and license notices, state changes).
 
-- The GitHub `LICENSE` already contains the Apache-2.0 text; the legacy proprietary `LICENSE.txt` on internal Git service is **pending replacement** with Apache-2.0 in the delivery (this docs merge does not replace that file).
+- Both repository roots contain the full Apache-2.0 text (the internal Git service-side replacement was completed on 2026-12-07 and the proprietary `LICENSE.txt` was removed; see `records/D4-progress-log.md` P-288).
 - Third-party runtime dependencies keep their own licenses (kotlinx-* Apache-2.0, DuckDB JDBC MIT, PDFBox Apache-2.0, Batik Apache-2.0; see [docs/DECISIONS.md](docs/DECISIONS.md) AD-004/AD-040/AD-042/AD-043); test dataset sources and licensing are listed in `FIXTURES.md` on the GitHub checkout (public-only file, plain text here).

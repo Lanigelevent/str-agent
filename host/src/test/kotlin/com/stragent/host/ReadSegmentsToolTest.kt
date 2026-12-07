@@ -171,7 +171,7 @@ class ReadSegmentsToolTest {
         val b = bootstrap()
         try {
             val tools = b.mcpBridge.dispatch("tools/list", kotlinx.serialization.json.JsonObject(emptyMap()))["tools"]!!.jsonArray
-            assertEquals(44, tools.size, "T-155/T-190 后默认形态工具面 44 条（沙箱未开裁受控计算 2 条 + 视觉未就绪裁 analyze_image + db 未授权裁 db_* 6 条）")
+            assertEquals(50, tools.size, "T-155/T-190/S3.4/S3.5 后默认形态工具面 50 条（沙箱未开裁受控计算 2 条 + 视觉未就绪裁 analyze_image + db 未授权裁 db_* 6 条 + 语义导出导入校验 3 条）")
             val me = tools.first { it.jsonObject.getValue("name").jsonPrimitive.content == "stragent_read_segments" }.jsonObject
             val annotations = me.getValue("annotations").jsonObject
             assertEquals("true", annotations.getValue("readOnlyHint").jsonPrimitive.content, "只读提示")

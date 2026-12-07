@@ -274,6 +274,9 @@ internal fun generateTextReview(
     // ---- 语义审查（与经典同口径：失败显式进 qualityNotes，不阻断） ----
     val review = try {
         semanticReview(llm, prefs, semanticSample(current), gateBrief, reviewModel)
+    } catch (cancelled: GenerationCancelled) {
+        // T-251：取消必须穿透（否则被记成审查失败并继续下一次调用）
+        throw cancelled
     } catch (_: Exception) {
         SemanticReviewOutcome(failure = "审查入口异常，未完成") // lint:allow zh-first（用户面中文输出/提示词，T-095 语言定位）
     }

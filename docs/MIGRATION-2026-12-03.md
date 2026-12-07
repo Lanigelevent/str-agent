@@ -57,7 +57,7 @@
 7. **旧别名退役口径**：D1 §4 写「16 个历史裸名保留一版调用别名」；D8 与工具面快照写「1.1.0 已退役（旧名 -32602）」。合并版采用后者（与快照和代码一致），未实测旧名调用。
 8. **快照时效**：mcp-tool-surface（2026-12-02）、D15 威胁模型（2026-10-28）、覆盖率基线（2026-10-29 写入 87.87%）均为历史快照；现值一律现取。
 9. **绝对路径**：归档内 D6/D8/memory 含开发机绝对路径（`<本机用户目录>\…`），属历史记录；日常文档只保留「本机示例、不得写死进提交文件」的表述。
-10. **许可证**：内部 Git 服务 端 `LICENSE.txt` 仍为专有声明、GitHub 端为 Apache-2.0；README 已按「Apache-2.0 已裁定、旧文件随交付替换」口径声明，**本次未替换 LICENSE 文件**（不属文档范围）。
+10. **许可证**：两端已于 2026-12-07 统一为 Apache-2.0 全文——旧专有 `LICENSE.txt` 已删除，根 `LICENSE` 为 Apache-2.0，README 声明/徽章与之一致；本条待确认关闭。
 
 ## 5. 验证结果
 
@@ -95,7 +95,7 @@
 ## 6. 后续动作（本次未做，需授权/改代码）
 
 1. **重指判据锚点**（改 `scripts/check-docs.py`、`scripts/gen-adr-index.py`）：必检文档改为 `docs/INDEX.md` 等新名；导航校验改查 `docs/INDEX.md`；ADR 索引块定位改到 `records/archive-2026-12-03-doc-restructure/D3-decisions.md`，或把 ADR 原文移为 `records/DECISIONS.md` 并同步脚本路径；`STALE_LITERALS` 与 `check_runtime_facts` 的 `docs/D2|D6` 锚点同步重指。改完必须补「注入缺陷 → 判红 → 还原 → 复绿」的判别力实证。
-2. **替换 `LICENSE.txt`** 为 Apache-2.0 全文（README 已声明；本任务不改许可证文件）。
+2. ~~替换 `LICENSE.txt` 为 Apache-2.0 全文~~（2026-12-07 已完成：删除旧文件并新增 `LICENSE`）。
 3. **裁决 `/ui` 定位**（AD-023 vs T-070）并回改归档原文状态或补新 ADR。
 4. **修订 C-01**（`memory/CONVENTIONS.md`）到本仓生成器口径。
 5. 双端同步：按 `scripts/publish.py` 流程推送后，公开镜像的文档树由 `export-public.py` 重新导出；`README.en.md` 为新增文件，需确认导出白名单包含它。

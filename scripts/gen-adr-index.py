@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-D3 = ROOT / "docs" / "D3-decisions.md"
+D3 = ROOT / "records" / "archive-2026-12-03-doc-restructure" / "D3-decisions.md"
 
 BEGIN = "<!-- ADR-INDEX:BEGIN（由 scripts/gen-adr-index.py --write 生成；禁手改，手改会被 --check 判漂移） -->"
 END = "<!-- ADR-INDEX:END -->"

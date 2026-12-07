@@ -39,7 +39,7 @@ python scripts/publish.py --self-test        # 纯函数自测（零网络零凭
 |---|---|---|
 | `STRAGENT_JDK17_HOME` | `<本机用户目录>\toolchain\jdk-17` | 本机默认 java 是 21，必须显式指定 17 |
 | `STRAGENT_EXPORT_DIR` | `build/export-public` | 与 sync-public-repo.py 同源 |
-| `GITHUB_TOKEN_FILE` | `~/.config/example/github.token` | token 值永不进仓/进日志 |
+| `GITHUB_TOKEN_FILE` | `~/.config/example/github.token`（存在则沿用；否则 `~/.config/str-agent/github_token`） | token 值永不进仓/进日志 |
 
 ## 安全边界
 

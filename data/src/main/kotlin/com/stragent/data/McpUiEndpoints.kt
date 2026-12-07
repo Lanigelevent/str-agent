@@ -32,6 +32,8 @@ internal class McpUiEndpoints(
     private val webUiHtml: String?,
     private val uiDataProvider: UiDataProvider?,
     private val authGate: McpAuthGate,
+    /** T-233：与 /mcp 同池的限流闸（鉴权后按主体分桶）；null = 不限流（回环/测试） */
+    private val tryAcquireRate: ((AuthResult) -> Boolean)?,
     private val running: () -> Boolean,
     /** T-123 写侧闭环：UI 发起 tools/call 的分发器（桥注入；null = /ui/call 不注册） */
     private val uiCallDispatcher: ((method: String, params: JsonObject) -> JsonObject)?,
@@ -68,6 +70,10 @@ internal class McpUiEndpoints(
 
     /** GET /ui —— 返回 Web UI 单页应用（无需 MCP token，浏览器直接访问） */
     private fun handleUi(exchange: HttpExchange, token: String) {
+        if (originRejected(exchange)) {
+            respond(exchange, 403, buildJsonObject { put("error", "forbidden_origin") })
+            return
+        }
         if (exchange.requestMethod != "GET") {
             respond(exchange, 405, buildJsonObject { put("error", Messages.get("error.get_only")) })
             return
@@ -91,40 +97,82 @@ internal class McpUiEndpoints(
      * 体上限 16MB（与文本导入同级）；未知工具/参数错误走 dispatch 的标准错误信封（200 isError）。
      */
     private fun handleUiCall(exchange: HttpExchange, token: String) {
-        if (exchange.requestMethod != "POST") {
-            respond(exchange, 405, buildJsonObject { put("error", Messages.get("error.get_only")) })
+        // T-248：处理器兜底——dispatch 对未知工具/参数会抛异常，此前无 catch 会让连接直接断开
+        var sent = false
+        try {
+        if (originRejected(exchange)) {
+            respond(exchange, 403, buildJsonObject { put("error", "forbidden_origin") })
             return
         }
-        if (authGate.ensureAuthorized(exchange, token, allowQueryToken = true) == null) {
-            return
+            if (exchange.requestMethod != "POST") {
+                respond(exchange, 405, buildJsonObject { put("error", Messages.get("error.get_only")) })
+                sent = true
+                return
+            }
+            val auth = authGate.ensureAuthorized(exchange, token, allowQueryToken = true) ?: return
+            // T-233：与 /mcp 同序——鉴权后才限流（未鉴权请求不消耗令牌桶）
+            if (tryAcquireRate?.invoke(auth) == false) {
+                exchange.responseHeaders.set("Retry-After", "1")
+                respond(exchange, 429, buildJsonObject {
+                    put("error", Messages.get("error.rate_limit.exceeded"))
+                    put("retryAfter", "1")
+                })
+                sent = true
+                return
+            }
+            val dispatcher = uiCallDispatcher ?: run {
+                respond(exchange, 503, buildJsonObject { put("error", "not_wired") })
+                sent = true
+                return
+            }
+            val raw = exchange.requestBody.use { it.readNBytes(MAX_UI_CALL_BYTES) }
+            if (raw.size >= MAX_UI_CALL_BYTES) {
+                respond(exchange, 413, buildJsonObject { put("error", "body_too_large"); put("limitBytes", MAX_UI_CALL_BYTES) })
+                sent = true
+                return
+            }
+            val parsed = runCatching { Json.parseToJsonElement(raw.toString(Charsets.UTF_8)).jsonObject }.getOrNull()
+            if (parsed == null || parsed["name"] !is JsonPrimitive) {
+                respond(exchange, 400, buildJsonObject { put("error", "invalid_body"); put("expect", "{name, arguments}") })
+                sent = true
+                return
+            }
+            val toolName = (parsed["name"] as JsonPrimitive).content
+            // T-233：作用域分级与 /mcp 同口径（工具名先归一化；静态 token 模式 scopes=null 自动跳过）
+            if (!authGate.ensureToolScope(exchange, McpToolNames.exposed(toolName), auth.scopes)) {
+                sent = true
+                return
+            }
+            val args = parsed["arguments"] as? JsonObject ?: JsonObject(emptyMap())
+            val envelope = McpSessionContext.with(UI_SESSION_ID) {
+                dispatcher("tools/call", buildJsonObject {
+                    put("name", toolName)
+                    put("arguments", args)
+                })
+            }
+            // T-233：走统一写出（补 nosniff / X-Frame-Options；原手写头只有 Content-Type）
+            respond(exchange, 200, envelope)
+            sent = true
+        } catch (e: McpInvalidParamsException) {
+            if (!sent) {
+                runCatching {
+                    respond(exchange, 400, buildJsonObject {
+                        put("error", "invalid_params")
+                        put("message", e.message ?: "")
+                    })
+                }
+            }
+        } catch (t: Throwable) {
+            log.warn(
+                "UI 调用处理失败",  // lint:allow zh-first（日志中文输出，D19/D21）
+                "error" to (t.message ?: t::class.simpleName ?: "unknown"),
+            )
+            if (!sent) {
+                runCatching { respond(exchange, 500, buildJsonObject { put("error", "internal_error") }) }
+            }
+        } finally {
+            runCatching { exchange.close() }
         }
-        val dispatcher = uiCallDispatcher ?: run {
-            respond(exchange, 503, buildJsonObject { put("error", "not_wired") })
-            return
-        }
-        val raw = exchange.requestBody.use { it.readNBytes(MAX_UI_CALL_BYTES) }
-        if (raw.size >= MAX_UI_CALL_BYTES) {
-            respond(exchange, 413, buildJsonObject { put("error", "body_too_large"); put("limitBytes", MAX_UI_CALL_BYTES) })
-            return
-        }
-        val parsed = runCatching { Json.parseToJsonElement(raw.toString(Charsets.UTF_8)).jsonObject }.getOrNull()
-        if (parsed == null || parsed["name"] !is JsonPrimitive) {
-            respond(exchange, 400, buildJsonObject { put("error", "invalid_body"); put("expect", "{name, arguments}") })
-            return
-        }
-        val toolName = (parsed["name"] as JsonPrimitive).content
-        val args = parsed["arguments"] as? JsonObject ?: JsonObject(emptyMap())
-        val envelope = McpSessionContext.with(UI_SESSION_ID) {
-            dispatcher("tools/call", buildJsonObject {
-                put("name", toolName)
-                put("arguments", args)
-            })
-        }
-        val bytes = envelope.toString().toByteArray(Charsets.UTF_8)
-        exchange.responseHeaders.set("Content-Type", "application/json; charset=utf-8")
-        exchange.sendResponseHeaders(200, bytes.size.toLong())
-        exchange.responseBody.use { it.write(bytes) }
-        exchange.close()
     }
 
     /**
@@ -144,22 +192,40 @@ internal class McpUiEndpoints(
      * （Bearer 或 `?token=`——页面 fetch 用与 /ui 相同的 token 查询参数）。
      */
     private fun handleUiData(exchange: HttpExchange, token: String, data: () -> JsonObject) {
-        if (exchange.requestMethod != "GET") {
-            respond(exchange, 405, buildJsonObject { put("error", Messages.get("error.get_only")) })
+        // T-248：同一兜底——数据源异常不得让连接静默断开
+        var sent = false
+        try {
+        if (originRejected(exchange)) {
+            respond(exchange, 403, buildJsonObject { put("error", "forbidden_origin") })
             return
         }
-        if (authGate.ensureAuthorized(exchange, token, allowQueryToken = true) == null) {
-            return
+            if (exchange.requestMethod != "GET") {
+                respond(exchange, 405, buildJsonObject { put("error", Messages.get("error.get_only")) })
+                sent = true
+                return
+            }
+            if (authGate.ensureAuthorized(exchange, token, allowQueryToken = true) == null) return
+            val body = data()
+            respond(exchange, 200, body)
+            sent = true
+        } catch (t: Throwable) {
+            log.warn(
+                "UI 数据端点处理失败",  // lint:allow zh-first（日志中文输出，D19/D21）
+                "error" to (t.message ?: t::class.simpleName ?: "unknown"),
+            )
+            if (!sent) {
+                runCatching { respond(exchange, 500, buildJsonObject { put("error", "internal_error") }) }
+            }
+        } finally {
+            runCatching { exchange.close() }
         }
-        val body = data()
-        val bytes = body.toString().toByteArray(Charsets.UTF_8)
-        exchange.responseHeaders.set("Content-Type", "application/json; charset=utf-8")
-        exchange.sendResponseHeaders(200, bytes.size.toLong())
-        exchange.responseBody.use { it.write(bytes) }
-        exchange.close()
     }
 
     private fun handleEvents(exchange: HttpExchange, token: String) {
+        if (originRejected(exchange)) {
+            respond(exchange, 403, buildJsonObject { put("error", "forbidden_origin") })
+            return
+        }
         if (exchange.requestMethod != "GET") {
             respond(exchange, 405, buildJsonObject { put("error", Messages.get("error.get_only")) })
             return

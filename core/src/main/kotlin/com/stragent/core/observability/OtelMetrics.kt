@@ -469,7 +469,7 @@ class FileMetricsExporter(private val file: File) : OtelMetrics.MetricsExporter 
     override fun export(resource: Map<String, String>, body: ByteArray): Boolean = try {
         synchronized(this) {
             file.parentFile?.mkdirs()
-            file.appendText(String(body, Charsets.UTF_8) + "\n", Charsets.UTF_8)
+            RotatingFile.append(file, String(body, Charsets.UTF_8))
         }
         true
     } catch (_: Exception) {

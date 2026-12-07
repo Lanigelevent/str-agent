@@ -6,6 +6,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -23,6 +24,10 @@ import com.stragent.core.i18n.Messages
  *  4. 工具描述含安全声明
  */
 class DatabaseToolTest {
+
+    /** T-258：连接表是进程级单例——每个用例结束统一释放，避免跨用例串台 */
+    @AfterTest
+    fun releaseConnections() = DatabaseConnectionStore.closeAll()
 
     @Test
     fun `SQL 校验拒绝 INSERT`() {

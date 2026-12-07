@@ -89,7 +89,7 @@ class StructuredLogger private constructor(
                     '\n' -> append("\\n")
                     '\r' -> append("\\r")
                     '\t' -> append("\\t")
-                    else -> append(c)
+                    else -> if (c < ' ' || c == '\u007F') append("\\u%04x".format(c.code)) else append(c)
                 }
             }
             append('"')

@@ -138,6 +138,11 @@ fun exportReportTool(
                     put("format", "excel")
                     put("filePath", file.absolutePath)
                     put("sizeBytes", file.length())
+                    // T-255：Excel 通道不嵌入图表——有图就明说，不静默丢
+                    val requestedCharts = sections.sumOf { it.chartOptions.size }
+                    if (requestedCharts > 0) {
+                        put("chartsNote", "Excel 导出不嵌入图表：$requestedCharts 张未嵌入（docx/pdf/pptx 支持）")  // lint:allow zh-first（用户面中文输出，D19/D21）
+                    }
                 }
             }
             "html" -> {
@@ -167,7 +172,7 @@ fun exportReportTool(
                     title = title,
                     sections = allSections.map { PdfExporter.ExportSection(it.title, it.content, it.chartOptions) },
                 )
-                val dir = outputDir ?: File(System.getProperty("java.io.tmpdir"), "stragent-export")
+                val dir = outputDir ?: File(System.getProperty("java.io.tmpdir"), "str-agent-export")
                 val file = PdfExporter.exportToFile(request, dir)
                 buildJsonObject {
                     put("format", "pdf")

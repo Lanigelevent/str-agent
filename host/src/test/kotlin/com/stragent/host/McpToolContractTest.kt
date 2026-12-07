@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
  * MCP 工具面契约测试（T-053 / D17 G-11）。
  *
  * 验证的是**边界契约**而不是工具业务：
- *  1. 53 条注册工具对外一律 `stragent_` 规范名，annotations 100% 且含 5 个字段；
+ *  1. 56 条注册工具对外一律 `stragent_` 规范名，annotations 100% 且含 5 个字段；
  *  2. 16 个旧裸名的别名 1.1.0 起退役：目录只公布规范名，旧名调用报错并带迁移指引；
  *  3. 输入 schema 结构合法（object / properties / required 有依据 / 字段有类型）；
  *  4. 声明 outputSchema 的工具双发 structuredContent，且与 text 完全一致；
@@ -72,12 +72,12 @@ class McpToolContractTest {
     // ---------------- 1. 命名与 annotations ----------------
 
     @Test
-    fun `工具面默认形态 44 条（沙箱未开裁受控计算 2 条 + 视觉未就绪裁 analyze_image + db 未授权裁 db_* 6 条）——规范名与 annotations 齐全`() {
+    fun `工具面默认形态 50 条（沙箱未开裁受控计算 2 条 + 视觉未就绪裁 analyze_image + db 未授权裁 db_* 6 条 + 语义导出导入校验 3 条）——规范名与 annotations 齐全`() {
         val b = bootstrap()
         try {
             val tools = listTools(b)
-            // T-155/T-190：默认形态 = 53 - 受控计算 2 条 - analyze_image - db_* 6 条（db 未授权）= 44；形态矩阵见后
-            assertEquals(44, tools.size, "默认形态工具面数量变化需同步文档快照")
+            // T-155/T-190/S3.4：默认形态 = 55 - 受控计算 2 条 - analyze_image - db_* 6 条（db 未授权）= 46；形态矩阵见后
+            assertEquals(50, tools.size, "默认形态工具面数量变化需同步文档快照")
 
             val names = tools.map { it.jsonObject["name"]!!.jsonPrimitive.content }
             assertEquals(names.size, names.toSet().size, "工具名重复：$names")
@@ -142,6 +142,12 @@ class McpToolContractTest {
                 val name = tool["name"]!!.jsonPrimitive.content
                 val schema = tool["inputSchema"]!!.jsonObject
                 assertEquals("object", schema["type"]!!.jsonPrimitive.content, "$name 的 inputSchema 必须是 object")
+                // T-253：入参统一封闭——未知参数由客户端在调用前拒绝
+                assertEquals(
+                    "false",
+                    schema["additionalProperties"]?.jsonPrimitive?.content,
+                    "$name 的 inputSchema 必须 additionalProperties:false",
+                )
                 val properties = schema["properties"]?.jsonObject
                     ?: throw AssertionError("$name 缺 properties")
                 // 允许零参数工具（properties 为空），但 required 必须同样为空
@@ -432,14 +438,14 @@ class McpToolContractTest {
     }
 
     @Test
-    fun `负控——沙箱开启形态恢复 46 条（T-155 与 T-190 裁剪只作用于目录；视觉与 db 仍未授权）`() {
+    fun `负控——沙箱开启形态恢复 52 条（语义导出导入校验 3 条；T-155 与 T-190 裁剪只作用于目录；视觉与 db 仍未授权）`() {
         val home = tempHome().apply {
             java.io.File(this, "prefs.properties").writeText("compute.sandbox.enabled=true\n")
         }
         val b = StrAgentHostBootstrap.create(home, llm = FakeLlmClient())
         try {
             val tools = listTools(b)
-            assertEquals(46, tools.size, "沙箱开启 = 53 - analyze_image（视觉未就绪）- db_* 6 条（db 未授权，T-190）")
+            assertEquals(52, tools.size, "沙箱开启 = 59 - analyze_image（视觉未就绪）- db_* 6 条（db 未授权，T-190）")
             assertTrue(
                 tools.any { it.jsonObject.getValue("name").jsonPrimitive.content == "stragent_compute_python" },
                 "compute_python 应随沙箱开启回归工具面",
@@ -454,7 +460,7 @@ class McpToolContractTest {
     }
 
     @Test
-    fun `正控——视觉就绪形态 45 条（analyze_image 回归工具面；db 仍未授权）`() {
+    fun `正控——视觉就绪形态 51 条（analyze_image 回归工具面；db 仍未授权；语义导出导入校验 3 条）`() {
         val home = tempHome().apply {
             // JvmKeyStore.decrypt 对裸明文恒等回退（遗留口径）——prefs 直写明文即可通过就绪判定
             java.io.File(this, "prefs.properties").writeText("stepfun.apiKey=sk-test-vision-ready\n")
@@ -462,7 +468,7 @@ class McpToolContractTest {
         val b = StrAgentHostBootstrap.create(home, llm = FakeLlmClient())
         try {
             val tools = listTools(b)
-            assertEquals(45, tools.size, "视觉就绪 = 53 - 受控计算 2 条 - db_* 6 条 = 45")
+            assertEquals(51, tools.size, "视觉就绪 = 59 - 受控计算 2 条 - db_* 6 条 = 48")
             assertTrue(
                 tools.any { it.jsonObject.getValue("name").jsonPrimitive.content == "stragent_analyze_image" },
                 "视觉就绪后 analyze_image 应回归工具面",
@@ -473,7 +479,7 @@ class McpToolContractTest {
     }
 
     @Test
-    fun `正控——双就绪形态 47 条（沙箱 + 视觉；db 未授权）`() {
+    fun `正控——双就绪形态 53 条（沙箱 + 视觉；db 未授权；语义导出导入校验 3 条）`() {
         val home = tempHome().apply {
             java.io.File(this, "prefs.properties").writeText(
                 "compute.sandbox.enabled=true\nstepfun.apiKey=sk-test-vision-ready\n",
@@ -482,7 +488,7 @@ class McpToolContractTest {
         val b = StrAgentHostBootstrap.create(home, llm = FakeLlmClient())
         try {
             val tools = listTools(b)
-            assertEquals(47, tools.size, "双就绪 = 53 - db_* 6 条（db 未授权，T-190）")
+            assertEquals(53, tools.size, "双就绪 = 59 - db_* 6 条（db 未授权，T-190）")
         } finally {
             b.close()
         }
@@ -509,14 +515,14 @@ class McpToolContractTest {
     }
 
     @Test
-    fun `正控——db 授权形态 50 条（db_* 6 条回归目录；T-190）`() {
+    fun `正控——db 授权形态 56 条（db_* 6 条回归目录；T-190；语义导出导入校验 3 条）`() {
         val home = tempHome().apply {
             java.io.File(this, "prefs.properties").writeText("tools.db.enabled=true\n")
         }
         val b = StrAgentHostBootstrap.create(home, llm = FakeLlmClient())
         try {
             val tools = listTools(b)
-            assertEquals(50, tools.size, "db 授权 = 默认 44 + db_* 6 条")
+            assertEquals(56, tools.size, "db 授权 = 默认 50 + db_* 6 条")
             assertTrue(
                 tools.any { it.jsonObject.getValue("name").jsonPrimitive.content == "stragent_db_connect" },
                 "db 授权后 stragent_db_connect 应回归工具面",

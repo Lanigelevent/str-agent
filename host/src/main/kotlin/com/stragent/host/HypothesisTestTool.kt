@@ -32,7 +32,8 @@ fun hypothesisTestTool(
         "对已导入的数据集做假设检验。支持两种检验：" +
         "t-test（独立样本 t 检验，比较两组数值列的均值差异）和 " +
         "chi-square（卡方独立性检验，检验两个分类列的关联性）。" +
-        "返回统计量、p 值与结论解读。纯确定性，可重放复核。"
+        "返回统计量、p 值与结论解读。纯确定性，可重放复核。" +
+        "诚实边界：t-test 假定两组方差齐、p 值为查表近似；不支持配对/ANOVA/非参数检验——显著不等于因果。"  // lint:allow zh-first（工具描述面向 LLM 的中文引导，D19/D21）
     override val parametersSchema = buildJsonObject {
         put("type", "object")
         put(
@@ -44,6 +45,7 @@ fun hypothesisTestTool(
                 })
                 put("testType", buildJsonObject {
                     put("type", "string")
+                    put("enum", JsonArray(listOf(JsonPrimitive("t-test"), JsonPrimitive("chi-square"))))
                     put("description", "检验类型：t-test（独立样本 t 检验）/ chi-square（卡方独立性检验），必填")
                 })
                 put("groupColumn", buildJsonObject {
@@ -69,6 +71,11 @@ fun hypothesisTestTool(
             },
         )
         put("required", JsonArray(listOf(JsonPrimitive("testType"))))
+        put("oneOf", JsonArray(listOf(
+            buildJsonObject { put("required", JsonArray(listOf(JsonPrimitive("groupColumn"), JsonPrimitive("valueColumn")))) },
+            buildJsonObject { put("required", JsonArray(listOf(JsonPrimitive("groupColumn"), JsonPrimitive("columnColumn")))) },
+        )))
+        put("additionalProperties", false)
     }
 
     override val cacheable = false

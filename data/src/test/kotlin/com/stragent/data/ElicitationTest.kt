@@ -358,84 +358,18 @@ class ElicitationTest {
         return status to text
     }
 
-    /** GET /mcp 的服务端消息流：后台线程把 data 帧塞进队列 */
-    private class ServerStream(private val port: Int, private val token: String) {
-        val payloads = LinkedBlockingQueue<String>()
-        private val connection = AtomicReference<HttpURLConnection?>()
-        private val ready = CountDownLatch(1)
-        private val readerThread = thread(name = "mcp-server-stream") {
-            try {
-                val conn = URL("http://127.0.0.1:$port/mcp").openConnection() as HttpURLConnection
-                connection.set(conn)
-                conn.requestMethod = "GET"
-                conn.setRequestProperty("Accept", "text/event-stream")
-                conn.setRequestProperty("Authorization", "Bearer $token")
-                val reader = conn.inputStream.bufferedReader()
-                ready.countDown()
-                while (true) {
-                    val line = reader.readLine() ?: break
-                    if (line.startsWith("data:")) payloads.put(line.removePrefix("data:").trim())
-                }
-            } catch (_: Exception) {
-                // 连接在收尾阶段被断开——正常
-            } finally {
-                ready.countDown()
-            }
-        }
-
-        fun awaitOpen(timeoutMs: Long = 3_000) {
-            assertTrue(ready.await(timeoutMs, TimeUnit.MILLISECONDS), "GET /mcp 未在 ${timeoutMs}ms 内建立")
-        }
-
-        fun close() {
-            runCatching { connection.get()?.disconnect() }
-            readerThread.join(2_000)
-        }
-    }
-
     @Test
-    fun `HTTP 端到端——GET 流收到提问、POST 回包 202、调用拿到 accept`() {
-        val broker = ElicitationBroker()
-        val (bridge, token, _) = bridgeWith(ElicitProbeTool(broker), broker = broker)
+    fun `GET mcp 一律 405——2026-07-28 已移除服务端消息流`() {
+        val (bridge, token, _) = bridgeWith()
         val port = bridge.start(0)
-        val stream = ServerStream(port, token)
         try {
-            stream.awaitOpen()
-            // 客户端认为「流已建立」时通道必须已经可用（先注册再发响应头）
-            val hasChannel = bridge.elicitation.hasChannel(SessionRegistry.DEFAULT_SESSION)
-            assertTrue(hasChannel, "GET 流建立后应已注册到 default 会话")
-
-            val callOutcome = AtomicReference<Pair<Int, String>?>()
-            val callThread = thread(name = "http-elicit-call") {
-                callOutcome.set(
-                    httpPost(
-                        port, token,
-                        """{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"elicit_probe","arguments":{}}}""",
-                    ),
-                )
-            }
-
-            val payload = stream.payloads.poll(3, TimeUnit.SECONDS)
-                ?: throw AssertionError("3 秒内没有收到 elicitation/create 帧")
-            val question = Json.parseToJsonElement(payload).jsonObject
-            assertEquals("elicitation/create", question["method"]!!.jsonPrimitive.content)
-            val id = question["id"]!!.jsonPrimitive.content
-
-            val (ackStatus, ackBody) = httpPost(
-                port, token,
-                """{"jsonrpc":"2.0","id":"$id","result":{"action":"accept","content":{"title":"季度复盘"}}}""",
-            )
-            assertEquals(202, ackStatus, "客户端回包应是 202 Accepted 且无 JSON-RPC 回执：$ackBody")
-            assertTrue(ackBody.isBlank(), "202 不应带响应体：$ackBody")
-
-            callThread.join(5_000)
-            val (status, text) = assertNotNull(callOutcome.get(), "tools/call 应已返回")
-            assertEquals(200, status, text)
-            val body = Json.parseToJsonElement(text).jsonObject["result"]!!.jsonObject["structuredContent"]!!.jsonObject
-            assertEquals("accept", body["action"]!!.jsonPrimitive.content, text)
-            assertEquals("季度复盘", body["content"]!!.jsonObject["title"]!!.jsonPrimitive.content)
+            val conn = URL("http://127.0.0.1:$port/mcp").openConnection() as HttpURLConnection
+            conn.requestMethod = "GET"
+            conn.setRequestProperty("Accept", "text/event-stream")
+            conn.setRequestProperty("Authorization", "Bearer $token")
+            assertEquals(405, conn.responseCode, "GET /mcp 必须 405（反向提问走 MRTR）")
+            conn.disconnect()
         } finally {
-            stream.close()
             bridge.stop()
         }
     }
@@ -470,7 +404,7 @@ class ElicitationTest {
             conn.requestMethod = "GET"
             conn.setRequestProperty("Accept", "application/json")
             conn.setRequestProperty("Authorization", "Bearer $token")
-            assertEquals(406, conn.responseCode, "GET /mcp 不接受 SSE 应回 406")
+            assertEquals(405, conn.responseCode, "GET /mcp 一律 405（不再有 GET 流）")
             conn.disconnect()
 
             val unauthorized = URL("http://127.0.0.1:$port/mcp").openConnection() as HttpURLConnection

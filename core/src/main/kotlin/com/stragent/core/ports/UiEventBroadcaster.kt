@@ -89,12 +89,28 @@ object UiEventBroadcaster {
         }
     }
 
+    /** T-258：测试隔离——清空全部订阅者（生产路径不调用；等价于所有 unsubscribe 已执行） */
+    internal fun resetForTests() {
+        subscribers.clear()
+    }
+
     /** 当前是否有订阅者 */
     fun hasSubscribers(): Boolean = subscribers.isNotEmpty()
 
     /** 转义 JSON 字符串 */
-    private fun escape(s: String): String =
-        s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
+    private fun escape(s: String): String = buildString(s.length + 8) {
+        for (c in s) {
+            when (c) {
+                '\\' -> append("\\\\")
+                '"' -> append("\\\"")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                // T-254：其余控制字符也必须转义，否则 /events 会吐非法 JSON
+                else -> if (c < ' ' || c == '\u007F') append("\\u%04x".format(c.code)) else append(c)
+            }
+        }
+    }
 
     /** JSON 字符串字面量（null 写成 JSON null，不是 "null"） */
     private fun jsonString(value: String?): String = if (value == null) "null" else "\"${escape(value)}\""

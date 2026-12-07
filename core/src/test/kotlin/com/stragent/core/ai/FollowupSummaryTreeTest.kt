@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
  */
 class FollowupSummaryTreeTest {
 
-    @org.junit.Before
+    @kotlin.test.BeforeTest
     fun clearIndexCache() {
         TextIndexCache.clear()
     }

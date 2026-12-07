@@ -67,7 +67,7 @@ interface UiDataProvider {
  *
  * 反向通道（T-056）：`GET /mcp`（Accept: text/event-stream）是**服务端消息流**，
  * elicitation 的 `elicitation/create` 从这条流下发；客户端把 JSON-RPC 响应 POST 回
- * `/mcp`，由 [ElicitationBroker] 收口（见 [serveServerMessages]）。
+ * `/mcp`，由 [ElicitationBroker] 收口（T-244 起反向提问走 MRTR：input_required + inputResponses）。
  *
  * 并发（T-030 / T-045）：弹性线程池（核心 4、上限 64、daemon）——长任务期间
  * 短请求不再排队。会话态由 [SessionRegistry] 按 `Mcp-Session-Id` 头分桶：
@@ -98,6 +98,11 @@ class McpBridge(
      * 宿主运行中 prefs.set 开启沙箱后，下一次 tools/list 即恢复下发）。缺省不裁。
      */
     private val catalogHiddenNames: () -> Set<String> = { emptySet() },
+    /**
+     * T-252：调度期工具授权（目录隐藏 ≠ 能力删除）。宿主可在此拒绝「目录里已隐藏、
+     * 但 client 仍按名字直呼」的调用；缺省全放行（嵌入式宿主零变化）。
+     */
+    private val dispatchAllowed: (String) -> Boolean = { true },
     /** 溯源留痕器（可选）：把每次工具调用记进分析链，供「重放复核」用 */
     private val provenance: ProvenanceRecorder? = null,
     /** 会话注册表（可选）：给了就按会话分桶「当前数据集指针」；不给保持全局语义 */
@@ -187,6 +192,7 @@ class McpBridge(
     private val taskDispatch = McpTaskDispatch(
         datasets, extraTools, extraToolsProvider, provenance, registry, taskStore, otel, metrics, sampler, log,
         catalogHiddenNames = catalogHiddenNames,
+        dispatchAllowed = dispatchAllowed,
     )
 
     /** 鉴权单元（T-094 拆分第 3 步）：OAuth/静态 Bearer 双模闸 + RFC 9728 元数据端点 */
@@ -196,10 +202,31 @@ class McpBridge(
 
     /** UI 端点单元（T-094 拆分第 4 步）：/ui、/events、/ui/data 系列端点的处理器与注册 */
     private val uiEndpoints = McpUiEndpoints(
-        webUiHtml, uiDataProvider, authGate, { running },
+        webUiHtml = webUiHtml,
+        uiDataProvider = uiDataProvider,
+        authGate = authGate,
+        tryAcquireRate = ::rateAllowed,
+        running = { running },
         uiCallDispatcher = { method, params -> dispatch(method, params) },
-        sseSlots, sseActive, sseRejected, sseDroppedFrames, log,
+        sseSlots = sseSlots,
+        sseActive = sseActive,
+        sseRejected = sseRejected,
+        sseDroppedFrames = sseDroppedFrames,
+        log = log,
     )
+
+    /**
+     * T-233：/mcp 与 /ui/call 共用的限流判据（鉴权后调用，未鉴权请求不耗桶）。
+     * 与 /mcp 完全同序：回环/显式 null = 不限流；OAuth 按主体分桶；静态模式走全局桶。
+     */
+    private fun rateAllowed(auth: AuthResult): Boolean {
+        val limiter = rateLimiter
+        return when {
+            limiter == null -> true
+            oauth != null -> oauthBuckets.tryAcquire(auth.principal)
+            else -> limiter.tryAcquire()
+        }
+    }
 
     /** 当前 SSE 连接数（诊断/测试用） */
     fun activeSseConnections(): Int = sseActive.get()
@@ -365,20 +392,50 @@ class McpBridge(
         executor = null
     }
 
+    /**
+     * S2.5 · 跨跳 trace context 的 HTTP 头回落：`_meta.traceparent` 优先，缺失时用
+     * 请求头 `traceparent`（+ `tracestate`）补进 `_meta`——stdio 没有头，只有 _meta
+     * 一条路；HTTP 客户端把 W3C trace-context 放头时服务端同样能续链。
+     *
+     * 只在 _meta 未给 traceparent 时注入（显式 _meta 优先，不被头覆盖）；
+     * 头值非法由 [McpTaskDispatch.traceparentOf] 统一按「没有上游链路」处理。
+     */
+    private fun withHeaderTraceparent(
+        params: JsonObject,
+        headerTraceparent: String?,
+        headerTracestate: String?,
+    ): JsonObject {
+        if ((params["_meta"] as? JsonObject)?.get("traceparent") != null) return params
+        if (headerTraceparent == null) return params
+        return buildJsonObject {
+            params.forEach { (k, v) -> put(k, v) }
+            put("_meta", buildJsonObject {
+                put("traceparent", headerTraceparent)
+                headerTracestate?.let { put("tracestate", it) }
+            })
+        }
+    }
+
     private fun handle(exchange: HttpExchange, token: String) {
         // 是否已经把响应头发出去过（SSE 一旦开流就不能再改状态码/Content-Type）
         var streamed = false
         // 取消/异常分支要用请求 id 组错误帧，先留个引用
         var requestIdElement: JsonElement? = null
         try {
+            // T-244：Origin 校验（DNS rebinding 防护）——无 Origin = 非浏览器，放行；
+            // 有 Origin 时只接受同源或回环来源，其余 403。
+            if (originRejected(exchange)) {
+                respond(exchange, 403, buildJsonObject { put("error", "forbidden_origin") })
+                return
+            }
             // ① 鉴权先行（AD-029）：临时令牌必须（省得同设备上别的进程扫端口白嫖）。
             //    OAuth 开启时只认 JWT；静态 token 一律不认（否则绕开过期与作用域）。
-            val principal = authGate.ensureAuthorized(exchange, token) ?: return
+            val auth = authGate.ensureAuthorized(exchange, token) ?: return
             // ② 鉴权通过后才限流（T-156 P2-13 按主体分桶）：未鉴权请求不消耗令牌桶。
             //    OAuth 模式按 JWT sub 分桶（多用户互不挤占）；静态模式单凭据=全局等价。
             val blocked = when {
                 rateLimiter == null -> false
-                oauth != null -> !oauthBuckets.tryAcquire(principal)
+                oauth != null -> !oauthBuckets.tryAcquire(auth.principal)
                 else -> !rateLimiter.tryAcquire()
             }
             if (blocked) {
@@ -389,12 +446,9 @@ class McpBridge(
                 })
                 return
             }
-            if (exchange.requestMethod == "GET") {
-                // Streamable HTTP 的**服务端消息流**（T-056）：elicitation 等反向请求靠它下发
-                serveServerMessages(exchange)
-                return
-            }
             if (exchange.requestMethod != "POST") {
+                // T-244：2026-07-28 移除了 GET 服务端消息流（也没有 Last-Event-ID 续传）——
+                // GET/DELETE 一律 405；反向提问走 MRTR（input_required + inputResponses）。
                 respond(exchange, 405, buildJsonObject { put("error", Messages.get("error.method_not_allowed")) })
                 return
             }
@@ -423,7 +477,15 @@ class McpBridge(
             val id = rpc["id"]
             requestIdElement = id
             val method = rpc["method"]?.let { (it as? JsonPrimitive)?.content } ?: ""
-            val params = rpc["params"] as? JsonObject ?: JsonObject(emptyMap())
+            // S2.5：跨跳 trace context——优先 `params._meta.traceparent`（stdio 的唯一通道，
+            // HTTP 客户端也可显式带），其次 HTTP 头（W3C trace-context 常放头；stdio 没有
+            // 头，只有 _meta 一条路）。头回落仅在 _meta 未给 traceparent 时生效——
+            // 显式 _meta 优先，不被头覆盖。
+            val params = withHeaderTraceparent(
+                rpc["params"] as? JsonObject ?: JsonObject(emptyMap()),
+                exchange.requestHeaders.getFirst("traceparent")?.takeIf { it.isNotBlank() },
+                exchange.requestHeaders.getFirst("tracestate")?.takeIf { it.isNotBlank() },
+            )
             // 协议版本（T-056 / D17 G-15）：无状态核心下版本由请求头声明，不再依赖 initialize。
             // 未知版本回 400 + JSON-RPC -32022（UnsupportedProtocolVersionError，带 supported/requested）。
             if (!negotiateProtocol(exchange, id, params)) return
@@ -432,6 +494,12 @@ class McpBridge(
             // 回包，不是请求，不适用路由头）。
             if (rpc.containsKey("method")) {
                 McpProtocol.validateRoutingHeaders({ exchange.requestHeaders.getFirst(it) }, method, params)
+            }
+            // S2.6：按工具检查作用域——tools/call 需要该工具对应的 scope tier
+            // （BASIC 可读、WRITE 才能写；STRAGENT_SCOPE_STRICT=0 回到单 scope 旧行为）
+            if (method == "tools/call") {
+                val toolName = McpToolNames.exposed((params["name"] as? JsonPrimitive)?.content ?: "")
+                if (!authGate.ensureToolScope(exchange, toolName, auth.scopes)) return
             }
             // 会话 id：MCP Streamable HTTP 标准头；缺省 default（向后兼容）
             val sessionId = exchange.requestHeaders.getFirst(SESSION_HEADER)
@@ -461,7 +529,7 @@ class McpBridge(
             if (progressToken != null && method == "tools/call" && acceptsEventStream(exchange)) {
                 // 客户端带了 progressToken 且明确接受 SSE → 走渐进响应（同一条流上：进度帧… + 结果帧）
                 streamed = true
-                serveStreamed(exchange, progressToken, id, method, params, sessionId, requestKey)
+                serveStreamed(exchange, progressToken, id, method, params, sessionId, requestKey, auth.principal)  // S2.7
                 return
             }
             val result = McpSessionContext.with(sessionId) {
@@ -470,7 +538,9 @@ class McpBridge(
                         // 没协商 SSE 的调用保持原行为：进度落 stderr（宿主日志可见），响应仍是单帧 JSON
                         log.info(message, "transport" to "stdio-fallback")
                     }) {
-                        dispatch(method, params, requestKey)
+                        McpSessionContext.withPrincipal(auth.principal) {  // S2.7：任务句柄绑定主体  // lint:allow zh-first
+                            dispatch(method, params, requestKey)
+                        }
                     }
                 }
             }
@@ -523,6 +593,7 @@ class McpBridge(
         params: JsonObject,
         sessionId: String,
         requestId: String,
+        principal: String,  // S2.7
     ) {
         val writer = SseProgressWriter(exchange)
         var counter = 0L
@@ -536,7 +607,9 @@ class McpBridge(
                         val estimate = if (counter == 1L) estimateTotalMs?.invoke() else null
                         writer.frame(McpFrames.progress(progressToken, counter, message, estimate))
                     }) {
-                        dispatch(method, params, requestId)
+                        McpSessionContext.withPrincipal(principal) {  // S2.7
+                            dispatch(method, params, requestId)
+                        }
                     }
                 }
             }
@@ -578,99 +651,7 @@ class McpBridge(
         return true
     }
 
-    /**
-     * GET /mcp —— **服务端消息流**（MCP Streamable HTTP 的反向通道，T-056）。
-     *
-     * 为什么需要它：HTTP 传输里请求都是客户端发起的，服务端没有反向通道；
-     * elicitation（`elicitation/create`）必须借一条长期 SSE 把问题送给客户端。
-     * 客户端收到后把 JSON-RPC 响应 POST 回 `/mcp`，由 [handle] 交给
-     * [ElicitationBroker]——两条线共用同一个会话桶（`Mcp-Session-Id`）。
-     *
-     * 资源纪律与 `/events` 相同：连接额度 [MAX_SSE_CONNECTIONS]、有界队列、
-     * 慢消费者丢帧计数（不拖主链）、15s 心跳、`stop()` 后 ~0.5s 内退出。
-     *
-     * 没有这条流时 elicitation 照样能用：工具侧**立刻**返回 `cancel` + 原因
-     * （如实降级），不阻塞等待。
-     */
-    private fun serveServerMessages(exchange: HttpExchange) {
-        if (!negotiateProtocol(exchange, null, JsonObject(emptyMap()))) return
-        if (!acceptsEventStream(exchange)) {
-            // MCP 规定 GET /mcp 必须声明接受 text/event-stream（浏览器直接访问会走到这里）
-            respond(exchange, 406, buildJsonObject {
-                put("error", "not_acceptable")
-                put("detail", "GET /mcp 需要 Accept: text/event-stream（服务端消息流，用于 elicitation）")
-            })
-            return
-        }
-        if (!sseSlots.tryAcquire()) {
-            sseRejected.incrementAndGet()
-            exchange.responseHeaders.set("Retry-After", "1")
-            respond(exchange, 429, buildJsonObject {
-                put("error", Messages.get("error.rate_limit.exceeded"))
-                put("retryAfter", "1")
-                put("limit", MAX_SSE_CONNECTIONS)
-            })
-            return
-        }
-        sseActive.incrementAndGet()
-        try {
-            val sessionId = eventSessionOf(exchange)
-            val queue = SseEventQueue(SSE_QUEUE_CAPACITY)
-            // 稳定引用（register/unregister 按同一实例匹配，避免顶掉后来的新连接）
-            val sender: (String) -> Boolean = { payload -> queue.offer(payload) }
-            // 先注册再发响应头：客户端认为「流已建立」时通道必须已经可用
-            elicitation.register(sessionId, sender)
-            try {
-                exchange.responseHeaders.set("Content-Type", "text/event-stream")
-                exchange.responseHeaders.set("Cache-Control", "no-cache")
-                exchange.responseHeaders.set("Connection", "keep-alive")
-                exchange.sendResponseHeaders(200, 0L)
-                val out = exchange.responseBody
-                var lastHeartbeat = System.nanoTime()
-                while (running) {
-                    val payload = queue.poll(SSE_POLL_MS)
-                    if (payload == null) {
-                        val now = System.nanoTime()
-                        if (now - lastHeartbeat >= SSE_HEARTBEAT_MS * 1_000_000) {
-                            out.write(HEARTBEAT_FRAME.toByteArray(Charsets.UTF_8))
-                            out.flush()
-                            lastHeartbeat = now
-                        }
-                    } else {
-                        // 帧形制：event: message + data: <JSON-RPC>（Streamable HTTP 的服务端消息）
-                        out.write(("event: message\ndata: $payload\n\n").toByteArray(Charsets.UTF_8))
-                        out.flush()
-                    }
-                }
-            } catch (_: java.io.IOException) {
-                // 客户端断开——SSE 的正常结局
-            } catch (_: InterruptedException) {
-                // 服务停止（stop() 中断轮询）——正常退出
-                Thread.currentThread().interrupt()
-            } finally {
-                elicitation.unregister(sessionId, sender)
-                if (queue.droppedCount() > 0) {
-                    log.warn(
-                        "服务端消息流丢帧",
-                        "session" to sessionId,
-                        "dropped" to queue.droppedCount().toString(),
-                    )
-                }
-                runCatching { exchange.close() }
-            }
-        } finally {
-            sseActive.decrementAndGet()
-            sseSlots.release()
-        }
-    }
-
-    /**
-     * 协议响应头（T-056）：版本回显 + 旧版弃用提示。
-     *
-     * `MCP-Protocol-Version` 每响应都回，客户端据此确认协商结果；请求里带了旧版
-     * 会话头时附一条 `Warning: 299`（RFC 7234 的「持续性警告」），明说它已弃用、
-     * 何时移除——不静默阉割旧客户端，也不假装它仍是协议前提。
-     */
+    /** 协商通过后把版本回显到响应头；用了会话头时附弃用告警（Warning: 299）。 */
     private fun applyProtocolHeaders(exchange: HttpExchange, requestedVersion: String?) {
         exchange.responseHeaders.set(McpProtocol.PROTOCOL_HEADER, McpProtocol.negotiate(requestedVersion))
         val usingSession = !exchange.requestHeaders.getFirst(McpProtocol.SESSION_HEADER).isNullOrBlank()

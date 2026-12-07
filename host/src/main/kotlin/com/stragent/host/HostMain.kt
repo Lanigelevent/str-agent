@@ -144,7 +144,7 @@ fun main(args: Array<String>) {
                 println("kv-export requires a target path: --args=\"kv-export /path/backup.json\"")
                 return
             }
-            val count = KvBackup.export(bootstrap.kv, java.io.File(path))
+            val count = KvBackup.export(bootstrap.kv, java.io.File(path), bootstrap.prefs)
             println("Exported $count entries -> $path")
             return
         }
@@ -155,7 +155,7 @@ fun main(args: Array<String>) {
                 println("kv-import requires a snapshot path: --args=\"kv-import /path/backup.json\"")
                 return
             }
-            val written = KvBackup.import(bootstrap.kv, java.io.File(path))
+            val written = KvBackup.import(bootstrap.kv, java.io.File(path), prefs = bootstrap.prefs)
             val restored = bootstrap.abilityDatasets.restore()
             println("Imported $written entries -> $path (datasets restored: $restored)")
             return

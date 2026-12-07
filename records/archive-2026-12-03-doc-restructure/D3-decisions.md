@@ -52,6 +52,8 @@
 | AD-043 | 2026-11-16 | 输出交付内嵌图：引入 Apache Batik 做 SVG→PNG 栅格化（零依赖纪律的第二次破例） | 生效中（D4 P-224 |
 | AD-044 | 2026-12-03 | 算式容差统一到分档口径——但小值加相对上限（S1.4） | 生效中（S1.4 |
 | AD-045 | 2026-12-03 | OTel 属性名跟 semconv v1.37.0；token 拆分不编造（S2.3） | 生效中（S2.3 |
+| AD-046 | 2026-12-04 | 语义层以文件为真相源，存储为派生缓存（S3.7） | 生效中（S3.7 决策 |
+| AD-047 | 2026-12-07 | 构建链升级：Kotlin 2.4.21 + Gradle 9.7.1（工具链仍 17）；DuckDB 2.0.1.0 | 生效中（T-264/T-267 |
 
 <!-- ADR-INDEX:END -->
 
@@ -335,3 +337,22 @@
   ② token 拆分**不执行**：`LlmClient`/`ChatResult` 契约只有 `totalTokens`，无输入/输出拆分——写 `input_tokens`/`output_tokens` 只能编造（把 total 劈成两半或按比例猜），与「不编数」纪律冲突（InsightTraceTest 既有负控已锁：`attrs` 不得含这两键）。`INPUT_TOKENS`/`OUTPUT_TOKENS` 常量先入映射层，契约扩展出拆分后埋点。
 - **代价**：①若观测端只认旧名，迁移窗口内需补双写（触发条件见决策 ①）；②token 拆分缺标准必需属性——观测端按 semconv 严格校验时会缺这两键，缺口根源在 LlmClient 契约（待扩展），不在埋点。
 - **状态**：**生效中**（S2.3；属性锁见 `InsightTraceTest`「根 span 携带 gen_ai 语义与 token」——断言 `gen_ai.provider.name` 在场且旧名双写）。
+
+### AD-046 · 2026-12-04 ｜ 语义层以文件为真相源，存储为派生缓存（S3.7）
+
+- **背景**：语义术语与指标现存在 kv（`SemanticStore` 的 store），口径变更不可 review、不可回滚——改一个术语口径只能改 kv，git 历史里没有「谁在什么时候把口径从 X 改成 Y」的记录；口径冲突只能在写入时挡（AD-035），事后无法审计「这份报告当时用的是哪版口径」。升级手册 S3.7 要求把语义层文件化。
+- **备选**：A. 维持 kv 单源（现状）——不可 review/回滚，与「口径可审计」冲突；B. 文件为真相源、kv 为派生缓存（双读过渡）——口径进 git 可 diff 可回滚，代价是读取路径多一次分支；C. 文件为真相源、彻底删 kv（一步切单读）——迁移期无回落，出错即事故。
+- **决策**：**B**。`semantic.json` 为真相源（schema 见 `docs/semantic-file-schema.md`，导出器 `SemanticFileCodec`、导入工具 `stragent_semantic_import`、CI 校验 `stragent_semantic_check` + `scripts/semantic-check.py` 已落 S3.4/S3.5）；kv 为派生缓存。迁移期**双读**：文件优先，缺失回落 kv；持续两个版本后切单读（S3.8 落地双读路径）。
+- **理由**：①口径进 git 是「可 review、可回滚」的唯一形态——文件 diff 即口径变更审计，kv 做不到；②双读过渡保证迁移期零事故（文件缺失/损坏时 kv 仍在服务），一步切单读把迁移风险前置；③导出/导入/校验三件套（S3.4/S3.5）已把「文件↔运行时」的同口径比对做实（canonicalHash 双哈希对拍），双读的优先级判定有确定性依据；④弃用链进文件（S3.6 `includeDeprecated=true` 导出），历史口径不丢、报告引用弃用口径有 `deprecated_term` 软门禁显式标记。
+- **代价**：①读取路径多一次分支（文件存在→解析→用；缺失→回落 kv），延迟增加一次文件读（毫秒级，语义层非热路径）；②需处理「文件与 kv 同时存在但不同」的优先级——裁定为**文件优先**，以 `stragent_semantic_check` 的 canonicalHash 比对暴露漂移；③导入是写操作（`stragent_semantic_import` readOnly=false），文件真相源意味着写面扩大，需 fail-fast（id 重复/schemaVersion 非法拒绝，S3.4 已锁）；④双读期两个载体可能漂移——过渡窗口内以 check 工具 + CI 门禁兜底，切单读后 kv 降级为纯缓存可删。
+- **回滚**：ADR 决策层回滚 = 恢复 kv 单源（`SemanticStore.listTerms` 回到不过滤文件分支）；已落盘的 `semantic.json` 与导入记录保留，不影响运行；双读切单读的窗口未到，回滚零成本。
+- **状态**：**生效中**（S3.7 决策；双读实现见 S3.8，导出/导入/校验三件套见 S3.4/S3.5，弃用链见 S3.6）。
+
+### AD-047 · 2026-12-07 ｜ 构建链升级：Kotlin 2.4.21 + Gradle 9.7.1（工具链仍 17）；DuckDB 2.0.1.0
+
+- **背景**：仓库停在 Kotlin 2.0.21 / Gradle 8.10.2。用户从「日后可选项」中选批 Kotlin 2.4 + Gradle 9，并授权属性测试基座、core.api 再收窄、DuckDB 2.0 影子评估（T-264~T-267）。
+- **备选**：A. 继续冻结（现状）——安全补丁与新工具链能力都拿不到；B. 升 Kotlin 2.4.21 + Gradle 9.7.1（Kotlin 2.4 官方测到 9.7），工具链维持 17——CI/Docker 零改动；C. 同时升 JDK 21 工具链——类文件 65.0，需同步 Docker 运行镜像与只装 17 的 CI runner。
+- **决策**：**B**。DuckDB 走影子对拍后留用 2.0.1.0（LTS）。
+- **理由**：①Gradle 9.7.1 是 Kotlin 2.4.20 发布说明里明确测试的上限（KT-87992/87994），9.9.3 超出测试范围；②C 的收益（JVM 21 运行时）在本项目无对应需求，代价却是容器与 runner 的同步升级，超出本批授权——记为独立后续项；③DuckDB 2.0 在 engine-parity 568/568 与全量 1697 用例上无差异，且 2.0 是 LTS。
+- **代价**：①foojay-resolver 必须 1.0.0（0.8 在 Gradle 9 下初始化失败）；②detekt 基线条目随 `internal` 收窄做签名重生成；③Gradle 输出保留「与 Gradle 10 不兼容」的插件弃用提示。
+- **状态**：**生效中**（T-264/T-267；证据见 D4 P-284/P-287）。

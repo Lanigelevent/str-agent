@@ -195,20 +195,43 @@ class AbilityDatasetStore(
     }
 
     /** 全部已持久化的数据集（按保存时间顺序，最新的在最后） */
-    fun loadAll(): List<Pair<String, Dataset>> =
-        blobs.keys()
-            .filter { it.startsWith(KEY_PREFIX) }
-            .mapNotNull { key ->
-                val raw = blobs.get(key) ?: return@mapNotNull null
-                val id = key.removePrefix(KEY_PREFIX)
-                sizes[id] = raw.toByteArray(Charsets.UTF_8).size.toLong()
-                val body = runCatching { json.decodeFromString<StoredBody>(raw) }.getOrNull()
-                    ?: return@mapNotNull corruptedOnce(key)
-                savedAts[id] = body.savedAt
-                Triple(id, body.savedAt, body)
+    fun loadAll(): List<Pair<String, Dataset>> = loadLatestN(Int.MAX_VALUE)
+
+    /**
+     * T-249：只保留最新 [limit] 条（启动恢复用）。逐条解码、只留 N 个 Dataset 引用，
+     * 峰值内存不再与数据集总数成正比（旧实现同时持有全部解码结果与全部 Dataset）。
+     * 其余数据集由 [com.stragent.data.AbilityDatasets.byId] 按需懒加载。
+     */
+    fun loadLatestN(limit: Int): List<Pair<String, Dataset>> {
+        if (limit <= 0) return emptyList()
+        val kept = mutableListOf<Pair<Long, Pair<String, Dataset>>>()
+        for (key in blobs.keys().filter { it.startsWith(KEY_PREFIX) }) {
+            val raw = blobs.get(key) ?: continue
+            val id = key.removePrefix(KEY_PREFIX)
+            sizes[id] = raw.toByteArray(Charsets.UTF_8).size.toLong()
+            val body = runCatching { json.decodeFromString<StoredBody>(raw) }.getOrNull()
+            if (body == null) {
+                corruptedOnce(key)
+                continue
             }
-            .sortedBy { it.second }
-            .mapNotNull { (id, _, body) -> datasetFromBody(body)?.let { id to it } }
+            savedAts[id] = body.savedAt
+            val dataset = datasetFromBody(body) ?: continue
+            kept.add(body.savedAt to (id to dataset))
+            if (kept.size > limit) {
+                val oldest = kept.minByOrNull { it.first } ?: kept.first()
+                kept.remove(oldest)
+            }
+        }
+        return kept.sortedBy { it.first }.map { it.second }
+    }
+
+    /** 已持久化的数据集 id（排除损坏条目——列表与 loadAll 的同口径） */
+    fun storedIds(): List<String> =
+        blobs.keys().filter { it.startsWith(KEY_PREFIX) }.mapNotNull { key ->
+            val raw = blobs.get(key) ?: return@mapNotNull null
+            val body = runCatching { json.decodeFromString<StoredBody>(raw) }.getOrNull() ?: return@mapNotNull null
+            if (datasetFromBody(body) == null) null else key.removePrefix(KEY_PREFIX)
+        }
 
     /**
      * 损坏条目的诚实告警（T-074）：每个实例只告警一次（防 ids()/loadAll 反复刷屏），

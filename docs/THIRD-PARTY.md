@@ -8,16 +8,16 @@
 
 | 公开项目 | 仓库地址 | 引用类型 | 引用部分 | 本项目位置/用途 | 许可证 | 依据 |
 |---|---|---|---|---|---|---|
-| kotlinx-serialization-json | https://github.com/Kotlin/kotlinx.serialization | 直接依赖 | `kotlinx-serialization-json` 1.7.3 | 语义审查结果 JSON、数据契约编解码 | Apache-2.0 | core/data/str-agent 的 build.gradle.kts |
-| kotlinx-coroutines-core | https://github.com/Kotlin/kotlinx.coroutines | 直接依赖 | `kotlinx-coroutines-core` 1.9.0 | 记者条线并行采访 | Apache-2.0 | core/build.gradle.kts |
+| kotlinx-serialization-json | https://github.com/Kotlin/kotlinx.serialization | 直接依赖 | `kotlinx-serialization-json` 1.9.0 | 语义审查结果 JSON、数据契约编解码 | Apache-2.0 | core/data/str-agent 的 build.gradle.kts |
+| kotlinx-coroutines-core | https://github.com/Kotlin/kotlinx.coroutines | 直接依赖 | `kotlinx-coroutines-core` 1.10.2 | 记者条线并行采访 | Apache-2.0 | core/build.gradle.kts |
 | DuckDB JDBC | https://github.com/duckdb/duckdb-java | 直接依赖 | `duckdb_jdbc` 1.4.5.0 | tier-2 列式引擎（host/bench） | MIT | engine-duckdb；host/build.gradle.kts |
 | Apache PDFBox | https://github.com/apache/pdfbox | 直接依赖 | `pdfbox` 3.0.5 | PDF 文本层抽取（零依赖纪律例外） | Apache-2.0 | host/build.gradle.kts |
 | Apache Batik | https://github.com/apache/xmlgraphics-batik | 直接依赖 | `batik-transcoder`/`batik-codec` 1.17 | SVG→PNG 栅格化、导出件内嵌图表 | Apache-2.0 | host/build.gradle.kts |
 | sqlite-jdbc | https://github.com/xerial/sqlite-jdbc | 直接依赖 | `sqlite-jdbc` 3.46.1.3 | 外部 Spider2 SQLite 基准执行 | Apache-2.0 | bench/build.gradle.kts |
 | SLF4J（NOP） | https://github.com/qos-ch/slf4j | 直接依赖 | `slf4j-nop` 1.7.36 | sqlite-jdbc 日志绑定 | MIT | bench/build.gradle.kts |
-| binary-compatibility-validator | https://github.com/Kotlin/binary-compatibility-validator | 直接依赖 | Gradle 插件 0.17.0 | 公开 API dump 门禁 | Apache-2.0 | build.gradle.kts |
-| JDK 17 / Gradle 8.10.2 / Kotlin 2.0.21 | https://github.com/adoptium/temurin17-binaries | 运行时 | 编译运行；wrapper SHA-256 固定 | 构建链 | GPL-2.0 + 例外 / Apache-2.0 | README；gradle-wrapper.properties |
-| Docker 镜像 gradle:8.10.2-jdk17 / eclipse-temurin:17-jre-jammy | https://hub.docker.com/_/gradle | 运行时 | 多阶段构建/运行（按 digest 固定） | Dockerfile | 各层许可 | Dockerfile:16,22 |
+| binary-compatibility-validator | https://github.com/Kotlin/binary-compatibility-validator | 直接依赖 | Gradle 插件 0.18.2 | 公开 API dump 门禁 | Apache-2.0 | build.gradle.kts |
+| JDK 17 / Gradle 9.7.1 / Kotlin 2.4.21 | https://github.com/adoptium/temurin17-binaries | 运行时 | 编译运行；wrapper SHA-256 固定 | 构建链 | GPL-2.0 + 例外 / Apache-2.0 | README；gradle-wrapper.properties |
+| Docker 镜像 gradle:9.7.1-jdk17 / eclipse-temurin:17-jre-jammy | https://hub.docker.com/_/gradle | 运行时 | 多阶段构建/运行（按 digest 固定） | Dockerfile | 各层许可 | Dockerfile:16,22 |
 | Python 3 | https://github.com/python/cpython | 运行时 | 门禁与取数脚本 | lint/mutation/fetch | PSF-2.0 | README；scripts/*.py |
 
 ## 2. 代码 / 数据 / 模型级引用
@@ -48,7 +48,7 @@
 | DAB 来源与许可 | manifest 为空，仓内无 URL | 接入前补上游地址与许可，或保持 SKIP |
 | ChartQAPro 许可 | 上游未声明 | 以数据集卡为准；题面/图片不入库，风险限于评测 |
 | the upstream host project 公开性 | 代码来源自述私有仓 | 所有者裁决是否入公开台账；如公开补 URL |
-| 本地 LICENSE.txt | 仍为专有声明，与 README/GitHub Apache-2.0 冲突 | 按 2026-12-03 裁定替换为 Apache-2.0 全文 |
+| 根 LICENSE | 已按 2026-12-03 裁定统一为 Apache-2.0 全文（2026-12-07 完成；旧专有 `LICENSE.txt` 已删除） | 已解决 |
 
 ## 5. 维护规则
 

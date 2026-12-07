@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
  */
 class TextIndexCacheTest {
 
-    @org.junit.Before
+    @kotlin.test.BeforeTest
     fun clear() = TextIndexCache.clear()
 
     @Test

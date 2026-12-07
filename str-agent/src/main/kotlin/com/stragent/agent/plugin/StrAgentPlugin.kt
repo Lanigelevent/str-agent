@@ -1,5 +1,7 @@
 package com.stragent.agent.plugin
 
+import com.stragent.core.context.ContextEnvelope
+
 import com.stragent.agent.AgentCheckpointStore
 import com.stragent.agent.AgentIntegratedOrchestrator
 import com.stragent.agent.PluginRegistry
@@ -98,11 +100,13 @@ class StrAgentPlugin : HostPlugin {
         costPer1kTokens: Double? = null,
         /** T-105 按调用输出适配：prefs 键→值覆盖（analysis.reportType/style/industry/depth/audience/requirements）；空 = 零差异 */
         styleOverrides: Map<String, String> = emptyMap(),
+        /** 显式上下文契约（the upstream host project context-v1）：null = 既有调用零行为差异 */
+        context: ContextEnvelope? = null,
     ): InsightResult {
         val oc = engine
-        val context = ctx
+        val hostContext = ctx
         // 宿主两个回调都没给时保持「裸调用」：不包 lambda、引擎侧不建节流器、请求形态不变
-        if (context == null || (context.progressListener == null && context.bodyListener == null)) {
+        if (hostContext == null || (hostContext.progressListener == null && hostContext.bodyListener == null)) {
             return oc.generateInsight(
                 dataset, useWeb, caliberNotes,
                 cancelSignal = cancelSignal,
@@ -113,12 +117,13 @@ class StrAgentPlugin : HostPlugin {
                 traceParent = traceParent,
                 costPer1kTokens = costPer1kTokens,
                 styleOverrides = styleOverrides,
+                context = context,
             )
         }
         return oc.generateInsight(
             dataset, useWeb, caliberNotes,
-            onStage = context.progressListener,
-            onBody = context.bodyListener,
+            onStage = hostContext.progressListener,
+            onBody = hostContext.bodyListener,
             cancelSignal = cancelSignal,
             traceSink = traceSink,
             memory = memory,
@@ -127,6 +132,7 @@ class StrAgentPlugin : HostPlugin {
             traceParent = traceParent,
             costPer1kTokens = costPer1kTokens,
             styleOverrides = styleOverrides,
+            context = context,
         )
     }
 

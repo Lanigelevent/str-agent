@@ -158,4 +158,23 @@ class VerifyGateTest {
         assertTrue(describeVerification(clean).startsWith("已核对"))
         assertTrue(countHardIssues(clean) == 0)
     }
+    @Test
+    fun `半角百分比归一化——百分之五十与零点五互认 四九点九判未溯源（T-259）`() {
+        // 关键：摘要用**裸小数** 0.5、正文用**半角 %** 50.0%。
+        // 少归一化任何一侧，两边就不再相等——这样才真正咬住 NORMALIZE_PERCENT 的 % 分支。
+        val brief = "客单价占比 0.5，样本 4 行"
+        val ok = verifyReport("占比为 50.0%。", brief)
+        assertTrue(ok.unsourced.isEmpty(), "50.0% 应归一到 0.5：${ok.unsourced}")
+        val bad = verifyReport("占比为 49.9%。", brief)
+        assertTrue(bad.unsourced.isNotEmpty(), "49.9% ≠ 0.5，必须判未溯源")
+    }
+
+    @Test
+    fun `normalize 契约——半角与全角百分号都必须剥掉（否则五十与百分之五十不可比）`() {
+        assertEquals(50.0, normalize("50.0%")!!, 1e-9)
+        assertEquals(50.0, normalize("50.0％")!!, 1e-9)
+        assertEquals(50.0, normalize("50.0")!!, 1e-9)
+        assertTrue(normalize("abc%") == null)
+    }
+
 }

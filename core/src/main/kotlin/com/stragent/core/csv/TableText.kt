@@ -33,7 +33,7 @@ private fun toTable(header: List<String>, body: List<List<String>>): ParsedTable
 }
 
 /** JSON：数组-of-对象（最常见）或数组-of-数组 */
-fun parseJsonTable(text: String): ParsedTable {
+internal fun parseJsonTable(text: String): ParsedTable {
     val root = runCatching { Json.parseToJsonElement(text) }
         .getOrElse { throw IllegalArgumentException("不是合法的 JSON") }
     var data: JsonElement = root
@@ -81,7 +81,7 @@ private fun stringify(value: JsonElement?): String = when (value) {
 }
 
 /** HTML 表格：抽出所有 <tr>，单元格取 <td>/<th>，去标签留文本 */
-fun parseHtmlTable(text: String): ParsedTable {
+internal fun parseHtmlTable(text: String): ParsedTable {
     val rows = mutableListOf<List<String>>()
     val trRegex = Regex("<tr[^>]*>([\\s\\S]*?)</tr>", RegexOption.IGNORE_CASE)
     val cellRegex = Regex("<t[hd][^>]*>([\\s\\S]*?)</t[hd]>", RegexOption.IGNORE_CASE)
@@ -96,7 +96,7 @@ fun parseHtmlTable(text: String): ParsedTable {
 }
 
 /** Markdown 表格：| a | b | 形式，第二行 |---|---| 分隔行跳过 */
-fun parseMarkdownTable(text: String): ParsedTable {
+internal fun parseMarkdownTable(text: String): ParsedTable {
     val rows = mutableListOf<List<String>>()
     for (line in text.lines()) {
         val trimmed = line.trim()
@@ -126,13 +126,13 @@ private fun stripTags(html: String): String = html
     .trim()
 
 /** 粘贴格式种类（csv 由 csv.ts 的 parseDelimited 兜底） */
-enum class PasteKind { MARKDOWN, HTML, JSON, CSV }
+internal enum class PasteKind { MARKDOWN, HTML, JSON, CSV }
 
 /**
  * 粘贴探测器：顺序有讲究——先验特征最鲜明的（JSON 结构 / HTML 标签 /
  * Markdown 分隔行），最后才落到 CSV（最宽容的格式，放最后当兜底）。
  */
-fun detectPasteKind(text: String): PasteKind {
+internal fun detectPasteKind(text: String): PasteKind {
     val trimmed = text.trim()
     // Java 正则的字符类里 [ 必须转义（JS 的 [[{] 写法在 Java 是未闭合类）
     if (Regex("^\\s*[\\[{]").containsMatchIn(trimmed)) return PasteKind.JSON
@@ -150,7 +150,7 @@ fun detectPasteKind(text: String): PasteKind {
 }
 
 /** 按探测结果解析粘贴内容；CSV 返回 null（调用方走 parseDelimited） */
-fun parsePasted(text: String): ParsedTable? = when (detectPasteKind(text)) {
+internal fun parsePasted(text: String): ParsedTable? = when (detectPasteKind(text)) {
     PasteKind.JSON -> parseJsonTable(text)
     PasteKind.HTML -> parseHtmlTable(text)
     PasteKind.MARKDOWN -> parseMarkdownTable(text)

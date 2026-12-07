@@ -18,9 +18,9 @@
 | 关键事实 | 值 |
 |---|---|
 | 平台 | JVM 17+（Windows 实测；Linux + JDK 17 容器已实测；macOS 未实测）。纯 JVM 模块，无 Android / GUI 依赖 |
-| 依赖 | 编译/运行必需 JDK 17；构建用仓库自带 Gradle Wrapper 8.10.2（SHA-256 固定）；运行时 core / str-agent 零三方依赖，宿主模块含 PDFBox 与 Batik，tier-2 用 DuckDB JDBC；仅门禁脚本需 Python 3 |
+| 依赖 | 编译/运行必需 JDK 17；构建用仓库自带 Gradle Wrapper 9.7.1（SHA-256 固定）；运行时 core / str-agent 零三方依赖，宿主模块含 PDFBox 与 Batik，tier-2 用 DuckDB JDBC；仅门禁脚本需 Python 3 |
 | 网络 | 工具自身不主动联网；HTTP 默认只绑 `127.0.0.1:7787`（Bearer）。出站仅有你配置的 LLM 端点、vision 接口、对象存储只读导入（可选）、OTel 导出（可选）、报告链内部 `web_search` |
-| 许可 | 内部 Git 服务 内网仓为专有；GitHub 公开镜像为 Apache-2.0（见「许可证」节） |
+| 许可 | Apache-2.0（两端一致，见「许可证」节） |
 
 ## 目录
 
@@ -73,7 +73,7 @@
 | 单 runner 单并发、CI 非沙箱 | 作业以 runner 用户权限执行，能读该用户全部文件 | 仓库与实例保持私有 |
 | macOS 未实测 | Linux 已实测通过；macOS 无覆盖 | 在目标平台跑全量门禁 |
 | 任务恢复为句柄级 | 重启后终态任务句柄可取，非终态转 failed（不续跑）；落盘 best-effort | `McpTaskStorePersistenceTest` |
-| 双端许可证差异（已裁定统一） | 2026-12-03 起统一声明 Apache-2.0；内部 Git 服务 端旧 `LICENSE.txt` 专有声明需随交付替换 | 见「许可证」节 |
+| 双端许可证历史差异（已解决） | 2026-12-03 裁定统一 Apache-2.0；2026-12-07 已用 Apache-2.0 全文替换 内部 Git 服务 端旧专有 `LICENSE.txt`，两端一致 | 见「许可证」节 |
 
 ## 安装与运行
 
@@ -82,7 +82,7 @@
 | 项 | 要求 |
 |---|---|
 | JDK | 17+，设置 `JAVA_HOME` |
-| 构建 | 仓库自带 Gradle Wrapper 8.10.2，无需预装 Gradle；首次构建需联网拉依赖 |
+| 构建 | 仓库自带 Gradle Wrapper 9.7.1，无需预装 Gradle；首次构建需联网拉依赖 |
 | 控制台 | Windows 先 `chcp 65001`，否则中文横幅与回包乱码（服务端数据本身是 UTF-8） |
 | Python | 3.x，仅门禁脚本需要；产品运行不需要 |
 | Docker | 仅容器方式需要 |
@@ -247,14 +247,16 @@ python scripts/secret-scan.py
 
 - 分支/提交信息：`feat|fix|test|docs|bench: 一句话（T-xxx）`，含改了什么 / 为什么 / 怎么验证三要素。
 - `git add <显式路径>`，禁止 `git add -A`；提交前 `git status` 核对暂存清单。
-- PR 附相关测试与门禁实测输出；新门禁配「故意造 FAIL」的负控证据。
+- PR 接收：附相关测试与门禁实测输出；新门禁配「故意造 FAIL」的负控证据。
+- 提问与缺陷：仓库 Issue（内部 Git 服务 端渠道见根 `SECURITY.md`；敏感披露标题加 `[security]` 前缀并留空细节）。
+- 协作行为与安全：GitHub 端 `CODE_OF_CONDUCT.md`（公开端文件，本端无此文件，纯文本提及）；安全政策两端均为根 `SECURITY.md`。
 - 贡献指南入口按端区分（纯文本，不做跨端链接）：内部 Git 服务 端 `docs/CONTRIBUTING.md`；GitHub 端 `CONTRIBUTING.md`。
 - 接手顺序：[docs/INDEX.md](docs/INDEX.md) → [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) → 数值现取（[docs/INDEX.md](docs/INDEX.md) §6）→ 待办（[records/D7-tasks.md](records/D7-tasks.md)）→ 运维（[docs/OPERATIONS.md](docs/OPERATIONS.md)）。
-- 惠及发版的仓规：公开面变更必 `apiDump`；生成文件必 `--write`；金标必 LF；依赖版本不升；推送需显式授权。
+- 惠及发版的仓规：公开面变更必 `apiDump`；生成文件必 `--write`；金标必 LF；依赖升级只走 ADR 显式授权批（AD-047）；推送需显式授权。
 
 ## 许可证
 
 **Apache License 2.0**（2026-12-03 裁定两端统一授权，含专利授权条款）：允许在遵守许可证条款（保留版权与许可声明、标明修改）的前提下使用、修改与分发。
 
-- GitHub 端 `LICENSE` 已是 Apache-2.0 全文；内部 Git 服务 端旧 `LICENSE.txt` 为专有声明，**待随交付替换为 Apache-2.0（本次文档合并未替换该文件）**。
+- 两端根目录均为 Apache-2.0 全文（2026-12-07 完成 内部 Git 服务 端替换，旧专有 `LICENSE.txt` 已删除，见 `records/D4-progress-log.md` P-288）。
 - 第三方运行时依赖各自遵循其原始许可（kotlinx-* Apache-2.0、DuckDB JDBC MIT、PDFBox Apache-2.0、Batik Apache-2.0，见 [docs/DECISIONS.md](docs/DECISIONS.md) AD-004/AD-040/AD-042/AD-043）；测试数据集来源与许可分类见 GitHub 端 `FIXTURES.md`（公开端文件，本端无此文件，纯文本提及）。

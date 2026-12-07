@@ -154,7 +154,7 @@ class FileSpanExporter(private val file: File) : SpanExporter {
         val line = OtlpJson.envelope(resource, spans).toString()
         synchronized(this) {
             file.parentFile?.mkdirs()
-            file.appendText(line + "\n", Charsets.UTF_8)
+            RotatingFile.append(file, line)
         }
         true
     } catch (_: Exception) {

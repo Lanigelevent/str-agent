@@ -172,4 +172,46 @@ class PdfOcrFallbackTest {
             pdf.delete()
         }
     }
+    /** T-248：多页 OCR——渲染串行、视觉调用并行（锁内渲染不再跨线程共享 PDFRenderer）。 */
+    private class ConcurrencyVision : VisionClient {
+        override val id = "fake-ocr-concurrency"
+        val current = java.util.concurrent.atomic.AtomicInteger(0)
+        val max = java.util.concurrent.atomic.AtomicInteger(0)
+        val calls = java.util.concurrent.atomic.AtomicInteger(0)
+        override fun isAvailable() = true
+        override fun describe(request: VisionRequest): VisionResult {
+            val now = current.incrementAndGet()
+            max.accumulateAndGet(now) { a, b -> maxOf(a, b) }
+            try {
+                Thread.sleep(120)
+            } finally {
+                current.decrementAndGet()
+            }
+            val n = calls.incrementAndGet()
+            return VisionResult(
+                text = "扫描件第${n}页：并行转写",
+                model = "fake-ocr-model",
+                totalTokens = 10,
+                manifest = VisionManifest(imageHash = "img", promptHash = "p", outputHash = "o", model = "fake-ocr-model", env = "fake"),
+            )
+        }
+    }
+
+    @Test
+    fun `多页扫描件渲染串行视觉并行且按页序归并`() {
+        val vision = ConcurrencyVision()
+        val pdf = imageOnlyPdf(pages = 3)
+        try {
+            val r = extractPdfTextWithOcr(pdf, vision)
+            assertTrue(r.ocrUsed, "应走 OCR 兜底")
+            assertEquals(3, vision.calls.get(), "三页三次视觉调用")
+            assertEquals(3, r.lines.size, "结果按页序归并且页数完整")
+            if (com.stragent.core.ai.Parallel.DEFAULT_CONCURRENCY >= 2) {
+                assertTrue(vision.max.get() >= 2, "视觉调用应并行（观察到的最大并发=${vision.max.get()}）")
+            }
+        } finally {
+            pdf.delete()
+        }
+    }
+
 }

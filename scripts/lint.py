@@ -28,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # 各模块的 main/test 源码目录
-MODULES = ["core", "str-agent", "data", "host", "engine-duckdb"]
+MODULES = ["core", "str-agent", "data", "host", "engine-duckdb", "bench"]
 
 # 规则：正则 -> (严重级别, 描述)
 RULES = [
@@ -162,6 +162,11 @@ def lint():
                 # 内容型豁免（T-087）：中文是产品内容本体（数据词表/prompt 模板）的文件，
                 # 不适用「硬编码中文」规则——理由见 CHINESE_RULE_EXEMPT_FILES 定义处
                 if "硬编码中文" in desc and str(rel).replace("\\", "/") in CHINESE_RULE_EXEMPT_FILES:
+                    continue
+                # T-263：bench 是内部评测基座——报告文案/套件说明是中文内容本体，不适用 i18n 规则；
+                # 其余规则（print/KDoc/空 catch/通配符/热路径正则）照查。
+                val_bench = str(rel).replace("\\", "/").startswith("bench/")
+                if val_bench and "硬编码中文" in desc:
                     continue
 
                 if re.search(pattern, line):
@@ -383,6 +388,44 @@ def check_hot_path_regex():
     return findings
 
 
+# ---- 取消语义（T-251）：core/ai 里的裸 catch 必须先放行 GenerationCancelled ----
+#
+# 背景：`catch (_: Exception)` 会连 `GenerationCancelled`（RuntimeException）一起吞掉，
+# 用户取消被当成「评审失败」并继续下一次计费调用。正确写法是紧邻一个
+# `catch (cancelled: GenerationCancelled) { throw cancelled }`（仓内已有先例）。
+# 作用域限定在 core/ai（取消信号的流经地），避免全仓 54 处存量 catch 大面积假阳性。
+CANCEL_GUARD_DIRS = ("core/src/main/kotlin/com/stragent/core/ai/",)
+BARE_CATCH_RE = re.compile(r"catch\s*\(\s*[_a-zA-Z]+\s*:\s*Exception\s*\)")
+
+
+def check_cancel_swallows() -> list[dict]:
+    findings: list[dict] = []
+    for fpath, rel, kind in iter_kotlin_files():
+        if kind != "main":
+            continue
+        key = norm_path(rel)
+        if not key.startswith(CANCEL_GUARD_DIRS):
+            continue
+        try:
+            lines = fpath.read_text(encoding="utf-8").splitlines()
+        except Exception:
+            continue
+        for i, line in enumerate(lines):
+            if not BARE_CATCH_RE.search(line) or ALLOW_MARKER in line:
+                continue
+            window = "\n".join(lines[max(0, i - 6):i])
+            if "GenerationCancelled" in window:
+                continue
+            findings.append({
+                "file": key,
+                "line": i + 1,
+                "level": "ERROR",
+                "rule": "裸 catch 吞掉 GenerationCancelled（先加 catch (cancelled: GenerationCancelled) { throw cancelled }，或 lint:allow 带理由）",
+                "code": line.strip()[:120],
+            })
+    return findings
+
+
 def norm_path(p):
     """仓库相对路径统一成正斜杠（基线键与平台无关）。"""
     return str(p).replace("\\", "/")
@@ -409,6 +452,61 @@ def load_baseline():
     return files, None
 
 
+def _git_show_baseline(ref: str) -> str | None:
+    """读某 ref 的 lint 基线文件（无 git / 无该 ref 时返回 None）。"""
+    try:
+        out = subprocess.run(
+            ["git", "show", f"{ref}:scripts/lint-baseline.json"],
+            cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+        )
+        return out.stdout if out.returncode == 0 else None
+    except Exception:
+        return None
+
+
+def baseline_integrity_errors(files: dict) -> list[dict]:
+    """T-239：基线自身不可手改（三道检查）。
+
+    ① 自洽：top-level `total` 必须等于 files 计数之和（手改单条计数即不一致）；
+    ② 已提交：工作区基线必须与 HEAD 版本一致（本地手改未提交即红；
+       合法改法 = `--update-baseline` 后提交，这样改动会进 review 且被 ③ 拦住）；
+    ③ 只收不放：与对比基线（origin/master，缺失时 HEAD~1）比，总警告数不得上调。
+       确有必要的重置用 `STRAGENT_LINT_BASELINE_RESET=1`（显式、可审计）。
+    """
+    errors: list[dict] = []
+
+    def add(code: str) -> None:
+        errors.append({
+            "file": "scripts/lint-baseline.json", "line": 0, "level": "ERROR",
+            "rule": "基线完整性检查（T-239）", "code": code,
+        })
+
+    try:
+        raw = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return errors  # load_baseline 已报「解析失败」，不重复
+    declared = raw.get("total")
+    actual = sum(files.values())
+    if not isinstance(declared, int) or declared != actual:
+        add(f"自洽检查失败：total={declared!r}，files 之和={actual}")
+    head = _git_show_baseline("HEAD")
+    if head is not None:
+        try:
+            if json.loads(head).get("files") != files:
+                add("工作区基线与 HEAD 不一致（未提交的手改基线无效；请走 --update-baseline 并提交）")
+        except Exception:
+            pass
+    prev = _git_show_baseline("origin/master") or _git_show_baseline("HEAD~1")
+    if prev is not None and os.environ.get("STRAGENT_LINT_BASELINE_RESET") != "1":
+        try:
+            prev_total = int(json.loads(prev).get("total", 0))
+            if actual > prev_total:
+                add(f"预算上调被拒：当前 total={actual} > 对比基线 {prev_total}（只收不放）")
+        except Exception:
+            pass
+    return errors
+
+
 def budget_check(warning_findings):
     """T-072 警告预算门禁。
 
@@ -427,7 +525,7 @@ def budget_check(warning_findings):
         fake = {"file": "scripts/lint-baseline.json", "line": 0, "rule": f"警告预算基线不可用：{err}", "code": ""}
         return [{"level": "ERROR", **fake}], [], counts
 
-    budget_errors = []
+    budget_errors = baseline_integrity_errors(baseline)
     notices = []
     for key in sorted(counts):
         cur = counts[key]
@@ -575,6 +673,8 @@ if __name__ == "__main__":
     findings = findings + budget_errors
     # 热路径正则：ERROR 级、按文件配额（不进 warning 预算）
     findings = findings + check_hot_path_regex()
+    # T-251：取消语义——core/ai 里的裸 catch 不得吞掉 GenerationCancelled
+    findings = findings + check_cancel_swallows()
     # 裸 XML 解析：ERROR 级（XXE 边界）
     findings = findings + check_raw_xml_parsing()
 

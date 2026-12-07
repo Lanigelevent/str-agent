@@ -24,8 +24,8 @@
 
 - **表格导入**：CSV / TSV / TXT / JSON / HTML / Markdown 文本与粘贴格式；文件导入 csv / tsv / txt（大文件确定性抽样）、jsonl / ndjson、parquet、xlsx / xls / ods / fods / docx（取最大表）；纯文本 PDF 表格抽取；`s3://` / `gs://` / `https://` 对象只读导入（256MB 上限）；编码探测（BOM / UTF-8 / GB18030 / ISO-8859-1）与 schema 推断理由随回包返回；数据库经 JDBC 只读查询（随包 DuckDB 驱动，其余驱动由宿主提供）。
 - **中文分析报告**：8 报告类型 × 8 文风 × 47 行业；经典流水线、编辑部多 Agent、单 Agent 插件三条路径；数字溯源 + 写作审计 + 语义一致性三层确定性门禁。
-- **追问与记忆**：报告后追问、跨会话记忆（按数据内容指纹召回）、跨数据集语义层（文本口径 + 可执行 `MetricDef` 指标）、口径修正（caliber）。
-- **统计与可视化**：描述统计、分组聚合、交叉表、同比/环比、归因分解、相关、分布与异常、预测（forecast）、情景模拟（what-if）、回归、假设检验；8 类图表（bar / line / pie / scatter / heatmap / histogram / boxplot / radar），SVG + ECharts option 双输出。
+- **追问与记忆**：报告后追问、跨会话记忆（按数据内容指纹召回）、跨数据集语义层（文本口径 + 可执行 `MetricDef` 指标）、口径修正（caliber：存储、注入块与 MCP 工具面已接线，T-246）。
+- **统计与可视化**：描述统计、分组聚合、交叉表、同比/环比、归因分解、相关、分布与异常、预测（forecast）、情景模拟（what-if）、回归、假设检验；8 类图表（bar / line / pie / scatter / heatmap / histogram / boxplot / radar）：4 类（bar/line/pie/scatter）有 SVG 静态渲染，8 类均有 ECharts option；其余 4 类的 SVG 请求显式报不支持。
 - **受控计算**：自研表达式求值器与 Python 标准库子集子进程沙箱，两者**默认关闭，需显式授权**；Python 开启即等同 RCE，只应信任调用方时开启。
 - **多模态**：OpenAI 兼容 vision 的看图问答与图表反解（CSV 可回灌分析链）。
 - **规模数据**：按文件路径交给 tier-2 做大文件聚合/画像，数据不进 JVM 堆；百万行 CSV 走确定性系统抽样进内存（1 万行），报告声明样本口径并提供行号回链与文件指纹；数据集持久化在 `<home>/kv`，重启可取回。
@@ -59,7 +59,7 @@
 | tier-1 | Kotlin 内存分析引擎：≤ 10,000 行、可逐行回溯，**报告路径恒走此档** |
 | tier-2 | DuckDB 列式引擎：按 CSV 文件路径直接读，数据不进 JVM 堆；只服务探索与中间聚合，不生成报告 |
 | 数据契约 | 四条冻结的 `stragent_*` 工具（import / column_profile / group_aggregate / list_rows），由跨语言金标逐字段对拍 |
-| MCP 工具面 | 运行时注册表注册 53 条（按部署形态下发，默认 44 条）；全部 `stragent_` 规范名；唯一事实源是代码，`--list-tools` 现取 |
+| MCP 工具面 | 运行时注册表注册 56 条（按部署形态下发：默认 50 条，`db_*` 6 条经授权才出现在目录）；全部 `stragent_` 规范名；唯一事实源是代码，`tools/list` 现取 |
 | OTel 追踪 | 可选标准追踪出口：`InsightTrace` 输出 `report.generate` + 阶段 span，`_meta.traceparent` 串起客户端调用；OTLP/HTTP 或 JSONL，未配置零成本 |
 | brief | 数据统计摘要（`buildDatasetBrief`），跨语言逐字节金标；报告提示词的数据底座 |
 | allowed_numbers | brief 抽出的数字白名单（自然值口径：`50.6%` → `0.506`、`24.1 万元` → `241000`）；白名单外的数字被判「未溯源」 |
@@ -74,7 +74,7 @@
 | 溯源清单（manifest） | 每次工具调用留痕（参数 + 结果哈希 + 调用时数据集哈希），可当场重放复核 |
 | 语义层 | 跨数据集两层：文本术语（全局唯一键，不按数据指纹失效）与可执行指标 `MetricDef`（表达式 + 聚合 + 维度 + 粒度 + 自检 + 版本 + 属主） |
 | 会话记忆 | 同一数据集内容指纹下的报告要点与追问结论；换数据即召不回，旧记忆不删 |
-| 口径记忆（caliber） | 用户确认过的口径修正；独立 `<user_caliber>` 块注入，不进数字白名单 |
+| 口径记忆（caliber） | 用户确认过的口径修正；独立 `<user_caliber>` 块注入，不进数字白名单（T-246 已接线：报告路径生成前按数据集召回并注入） |
 | 意图澄清闸 | 追问前的确定性启发式：悬空指代 / 复合请求 / 泛问 / 过短时注入 `<intent_gate>` |
 | 受控表达式 | 自研白名单表达式求值（算术 / 比较 / 列引用 / 聚合函数），默认关闭 |
 | Python 子集沙箱 | `python -I -X utf8` 子进程 + 一次性目录 + 超时杀进程树；仅标准库；导入白名单 / 禁网络 / 受限 builtins / stderr 上限 |
@@ -100,7 +100,7 @@ host/          参考宿主 + 无头 MCP 服务器（装配层 + 对外工具面
 
 ### 5.2 core
 
-`csv`（分隔符探测、类型推断、确定性系统抽样 + SHA-256 指纹）、`io`（编码探测与 BOM）、`jsonl`（两遍流式扫描）、`dataset`（摘要/聚合/质量，`finalizeAggregate` 为两档共用收尾）、`stats`（同比/环比/交叉表/归因/Forecast/WhatIf/Regression/HypothesisTest，`AnalysisContract` 为契约单一事实源）、`brief`（逐字节金标）、`report`（章节规划、报告库、`WritingAudit`、`ReviewerAgent`、结构规则）、`verify`（`verifyReport`）、`ai`（`InsightOrchestrator` 经典流水线、`Followup`、提示词栈、截断续写）、`caliber`、`memory`、`semantic`（语义层与 `MetricDef`）、`ports`（`LlmClient` / `DatasetStore` / `PrefsStore` / `SearchClient` / `VisionClient`）、`engine`（`AnalysisEngine` + `EngineRouter`）、`chart`（8 类 SVG 渲染与 ECharts option）、`compute`（受控表达式）、`eval`、`trace`（`InsightTrace` / `ProvenanceManifest` / `VisionManifest`）、`i18n`、`format` / `observability`。
+`csv`（分隔符探测、类型推断、确定性系统抽样 + SHA-256 指纹）、`io`（编码探测与 BOM）、`jsonl`（两遍流式扫描）、`dataset`（摘要/聚合/质量，`finalizeAggregate` 为两档共用收尾）、`stats`（同比/环比/交叉表/归因/Forecast/WhatIf/Regression/HypothesisTest，`AnalysisContract` 为契约单一事实源）、`brief`（逐字节金标）、`report`（章节规划、报告库、`WritingAudit`、`ReviewerAgent`、结构规则）、`verify`（`verifyReport`）、`ai`（`InsightOrchestrator` 经典流水线、`Followup`、提示词栈、截断续写）、`caliber`、`memory`、`semantic`（语义层与 `MetricDef`）、`ports`（`LlmClient` / `DatasetStore` / `PrefsStore` / `SearchClient` / `VisionClient`）、`engine`（`AnalysisEngine` + `EngineRouter`）、`chart`（4 类 SVG 渲染 + 8 类 ECharts option）、`compute`（受控表达式）、`eval`、`trace`（`InsightTrace` / `ProvenanceManifest` / `VisionManifest`）、`i18n`、`format` / `observability`。
 
 ### 5.3 str-agent
 
@@ -195,7 +195,7 @@ stragent_ask_followup(datasetId, question)
 
 ## 7. 外部依赖与集成点
 
-- **三方运行时库**：kotlinx-serialization-json 1.7.3、kotlinx-coroutines-core 1.9.0、DuckDB JDBC 1.4.5.0；宿主模块另含 PDFBox 与 Batik（导出/栅格化）。禁止升级版本（AD-042 只给 pdfbox 例外）。构建期插件：binary-compatibility-validator 0.17.0（`apiCheck` 进 CI）。
+- **三方运行时库**：kotlinx-serialization-json 1.9.0、kotlinx-coroutines-core 1.10.2、DuckDB JDBC 2.0.1.0；宿主模块另含 PDFBox 与 Batik（导出/栅格化）。禁止升级版本（AD-042 只给 pdfbox 例外）。构建期插件：binary-compatibility-validator 0.18.2（`apiCheck` 进 CI）。
 - **模型接口**：OpenAI 兼容 `/chat/completions`（8 服务商配置、自定义 baseUrl/model）；原生 `tools` / `tool_choice` 默认关闭（`llm.nativeTools=on`）；OpenAI 兼容 vision。Key 走 `STRAGENT_API_KEY` 或本机密钥文件，不进 `prefs.properties` 明文。
 - **MCP**：stdio 与 Streamable HTTP（默认 `127.0.0.1:7787`，Bearer；`Mcp-Session-Id` 分桶；限流在鉴权后，回环默认关、远程绑定默认 10 req/s（burst 20），`/events` 另有 8 条连接额度）。
 - **搜索**：阶跃 MCP（仅进程内 Agent 使用，不进对外工具面）。

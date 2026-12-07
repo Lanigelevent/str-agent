@@ -2026,3 +2026,135 @@
 - **CI 终态验证内置（同日追加）**：`ci_verdict` 判据= `status=completed` 且 `conclusion=success` 才绿——completed+null/failure/cancelled/skipped 一律红，queued/in_progress 为 pending，绝不拿旧 run 冒充（`find_ci_run` 按 head_sha 精确匹配，无目标 run 显式失败，delta=0 也不假绿）。内部 Git 服务 用 INTERNAL_GIT_TOKEN + Actions API（list 的 head_commit 为空，须逐条 detail 取 head_sha），GitHub 复用 token 文件。轮询 25 分钟。`--self-test` 扩至 22 判据（含 8 条 CI 负控 + 零网络 HTTP 桩）。
 - **两处实战踩坑（均已修）**：①`_http_json` 漏 `import json`——纯函数自测不触达 HTTP 路径，真实查询才暴露（补内存桩判据）；②首次 live 跑 CI 等待时工具 10 分钟上限中断脚本（非脚本失败），后台重跑 rc=0 闭环。
 - **端到端实证**：`publish.py` LIVE rc=0——10/10 门禁全绿、PUSH/STAGE/SYNC/VERIFY OK、CI 内部 Git 服务 run #234 `completed/success` GREEN、CI github run #38 `completed/success` GREEN、`PUBLISH COMPLETE`。CI 终态验证不再依赖人工查询。
+
+### 条目 P-272 · 升级优化立项（2026-12-06，四份并行审计 → T-233~T-263 + 立项总纲）
+- **依据**：在「开源自用、不考虑商用与大规模分发」前提下做全项目审查（功能完整性 / 架构设计 / 代码质量 / 性能 / 安全 / 稳定性 / 可维护性 / 测试覆盖 / 文档体验 / 依赖管理 / 部署运维），4 份并行审计 + 主线逐条抽验，识别短板 60 余项，立项 31 项。
+- **已实跑读数（可复现）**：`python scripts/lint.py` **RED**（1 Error / 1545 Warnings vs 基线 1538，Error 指向 `core/src/main/kotlin/com/stragent/core/context/ContextContract.kt`「当前 8 条警告，基线无此文件」）；`python scripts/check-docs.py` **PASSED**（24 个 Markdown，0 错 0 警）；`python scripts/gate-audit.py` 公开仓 58% / 内部仓 83%（未接入：gen-report-libs / make-pptx-template / secret-scan）；对 `export-public.py` 的 `collect_files()` 只读调用——1906 个文件中 **932 个来自 `export/**`**。
+- **本轮新发现（门禁静默失效）**：`scripts/check-docs.py:256` 的 `check_task_states()` 读 `DOCS / "D7-tasks.md"`（= `docs/`），而 D7 已于 2026-12-03 迁至 `records/` → 该函数 `if not path.exists(): return` **静默失效**，「编号唯一 + 标题含状态关键字」这道检查自迁移起不再生效；这也解释了 D7 为何能缺 T-220~T-232 卡而不红。修法并入 T-243。
+- **对立项依据的更正（防错账立项）**：①MCP Registry **已发布**（T-216 / P-267：`io.github.Lanigelevent/str-agent@1.1.0` 已收录并经 registry API 验证），`registry/server.json` 的 `_meta.status: preparation-not-published` 是过期标记；②`core.api` 收窄**已做过一轮**（P-195④ / T-156），当前 4931 行 / 27 包是收窄后状态，「继续收窄」降为日后可选项；③口径记忆 caliber 是 **T-008 的余量未立项**——记忆余量由 T-028 补齐，caliber 宿主从未接线（`StrAgentHostBootstrap.kt:86` 构造后全文件再无引用），本轮 T-246 首次立项；④`tasks.jsonl` 无轮转是 T-204 **已声明边界**（恢复由 maxTasks 有界），本轮 T-249 只补「启动 `readAllLines` 读入量无界」这一未覆盖面；⑤变异门进 CI 已由 P-196 完成，T-242 只补「触发面 > 变异面」与「无 schedule」；⑥磁盘 kv 淘汰已由 P-196 完成，T-250 关联项只补「保护前缀漏 `chapter-draft.` / `checkpoint.`」；⑦`STRAGENT_LANG` 在 `docs/OPERATIONS.md:132` 有记载（子代理「完全未文档化」不准确），真实缺口是 README/USAGE 未说明且生效面极小（255 处硬编码中文 vs 53 处 `Messages.get`）——按定位指令不入列。
+- **子代理结论的处置**：**否证 1 条**——`McpTaskStore.recordPartial` 覆盖旧片段是 KDoc 明确的有意设计（`McpTaskStore.kt:374-387`「同章 attempt 变大 → 覆盖旧片段；attempt 更小 → 忽略」），不立项；**未证实 1 条**——`messages_{en,zh}.properties` 的「stray `Modes:` 块」在 58–72 行未见到，不采信。
+- **用户裁定（2026-12-06，四项均取推荐）**：①范围=全量立项分四批（B0 止血 → B1 门禁自证 → B2 安全与稳定性 → B3 技术债与测试基座），外部条件依赖项单列「日后可选项」不占排期；②caliber=**接线**（新增 3 工具 + 注入报告提示词，工具面 44→47）；③安全默认值=**混合**（PII 默认开并回归报告样例；`JvmKeyStore` 只补「换网卡丢 key」显式报错与迁移提示、不改加密方案以保持 T-201 跨平台；TLS 只文档化强制反代、不实现）；④门禁加严=**允许一次性重写基线**（coverage / lint / tools.snapshot），换取 patch 覆盖率、lint 基线完整性、tool-surface 边车校验、gate-audit 进 CI。
+- **产物**：`records/upgrade-charter-2026-12-06.md`（立项总纲：范围 / 四批次 / 依赖图 / 风险登记 / 度量验收 / 不入列项 / 日后可选项 / 更正表）；`records/D7-tasks.md` 追加 T-233~T-263 共 31 张任务卡（全部 `待办`，按 B0–B3 分批）+「日后可选项」+「按定位指令不入列」两节。
+- **诚实边界**：本机 `JAVA_HOME`=JDK 21 而项目 `jvmToolchain(17)` → **所有 Gradle 门禁本机不可复现**（实测 `tool-surface-snapshot.py --check` 报 "No locally installed toolchains match"）；磁盘 JaCoCo 报告时间戳 2026-12-02 23:01 早于 HEAD（12-04）→ **引用的一切覆盖率数字不含 12-04 合入的 `ContextContract.kt`，不可当现值**；内部 Git 服务 API（`example.internal:8888`）返回 `not found` → CI 现况无法核实；未跑 `export-public.py`（会动 sync 仓 `.git` 与 fork guard）、未跑 `mutation-verify.py`、未跑任何 gradle 任务；MCP 2026-07-28 条款属**二手解读层**（本轮 `modelcontextprotocol.io` 抓取失败），T-244 动手前须复核原文；`getenv` 在 DuckDB 1.4.5.0 的实际可达性未实跑（黑名单缺口已坐实）；`safe_runner.py` 是否设 `rlimit` 未读完（只读前 80 行）；`fatJar` 的 `DuplicatesStrategy.EXCLUDE` 是否丢 `META-INF/services/java.sql.Driver` 未构建验证。
+- **未提交**：本轮只写 `records/` 三处（立项总纲 + D7 追加 + 本条），**未做任何 git 提交**——提交需另行授权。
+
+### 条目 P-273 · B0 止血批收口（T-233~T-237，2026-12-06）
+- **环境前提更正**：本机 `C:/Users/<user>/toolchain/jdk-17` 存在（17.0.2），`JAVA_HOME` 指向它即可运行全部 Gradle 门禁——P-272 的「本机不可复现」边界在本次执行中解除；所有 B0 测试均为真跑（JDK 17，`--no-daemon`）。
+- **T-233 完成**：`/ui/call` 改为 auth → 限流 → 读体 → `ensureToolScope`（工具名经 `McpToolNames.exposed` 归一化）→ `respond(200)`；限流复用 `McpBridge.rateAllowed`（与 `/mcp` 同桶同序）。新增 `UiCallScopeTest` 2 例（真 RSA 桩 AS）：BASIC 令牌调 WRITE 工具 403 `insufficient_scope`、WRITE 令牌调读工具 200 且带 nosniff；远程绑定下 40 连调触发 429 + Retry-After。回归 `UiCallIntegrationTest` / `McpTransportSecurityTest` / `HealthAndHeadersTest` / `McpBridgeTest` 全绿。
+- **T-233 顺带修复（T-248 前半）**：`handleUiCall`/`handleUiData` 增加 try/catch/finally。新增测试初版即复现旧缺陷——dispatch 对未知工具抛 `McpInvalidParamsException`，`/ui/call` 无 catch 导致连接直接断开（`SocketException: Unexpected end of file from server`）。T-248 因此只剩 PDFRenderer 串行化。
+- **T-234 完成**：`FORBIDDEN_SOURCE_FUNCTIONS` 补 `GETENV|DUCKDB_SECRETS|DUCKDB_SETTINGS|CURRENT_SETTING|SECRET_DIRECTORY`；`connect()` 在取连接后执行 `SET enable_external_access=false` + `SET lock_configuration=true`（失败即关连接、fail-closed）。**实测更正（P-272 的边界声明）**：用 jshell 直连 DuckDB 1.4.5.0——`getenv` **不存在**（`Catalog Error: Scalar Function with name getenv does not exist`），`current_setting` / `duckdb_settings()`（134 行）/ `duckdb_secrets()`（0 条）可达。即「环境变量外泄」不成立，真实可达面是配置/密钥枚举；黑名单仍全数保留（防未来版本，成本为零）。测试：拒绝用例 +4，新增「连接级硬边界」用例（配置锁定后 SET 必失败；对已存在临时 CSV 的 `read_csv` 必失败）；`SqlDefenseTest` + `DatabaseToolTest` 绿。
+- **T-235 完成**：`ContextContract` 闭标签注入封堵（`[[/CONTEXT_TRUST` 与开标签一并拒；不整段禁 `[[`，避免误伤 wiki 链接），digest KDoc 明确「只做损坏检测、不是认证」；新增 `ContextContractTest` 13 例（开/闭标签注入、重复编号、摘要不一致、大写/非 64 位摘要、空编号、策略块缺失/重复、pin 三态、merge 三种 firstUser 顺序、构造即校验）。全绿。
+- **T-236 完成**：8 条中文错误文案加 `lint:allow zh-first` 理由；`python scripts/lint.py` → **Errors 0 / Warnings 1537（基线 1538）/ Budget violations 0**；`scripts/lint-baseline.json` 未改（git diff 为空）。
+- **T-237 完成**：`export/` 932→13 个公开专有资产（原文件完整备份在 `build/export-backup-2026-12-06/`）；`MODULES` 去 `export`；overlay 改白名单 + `apply_replacements`；`.gitignore` 去掉 `export/`（13 个资产入库）；`export-public.py` → **GATE GREEN**（989 文件），无嵌套 `export/`、无陈旧 D1/D2/D3、专有 `LICENSE.txt` 不再进公开镜像（只留 Apache-2.0）、settings 已换 Maven Central。过程记录：gate 真实拦下一次泄漏——T-262 卡里写的 Windows 凭据路径字面量（`records/` 随镜像导出），已改写为不复述原文。
+- **验证**：`lint` 绿、`check-docs` 绿（24 文件 0/0）、`export-public.py` GATE GREEN；B0 触及模块的测试按窄口真跑（见各条）。**未推送**（推送需另行授权）。
+
+### 条目 P-274 · B1 门禁自证批收口（T-238~T-243，2026-12-06）
+- **T-238 覆盖率**：`coverage-gate.py` 增变更行覆盖率——聚合下限 70% + 「整文件零覆盖」硬规则，逐文件不足只告警（处理器错误分支结构性不可全达）。基线按 `-Pcoverage` 全量重测后重建：**88.46%**（23998/27184，2026-12-06），旧基线 88.16%（2026-12-02）作废。首跑即抓到 B0 自己的变更覆盖 55.7% → 补 `UiCallHandlerTest`（`/ui/call` 405/401/400/413/500、`/ui/data` 三态）后 99/106 = **93.4%**；合成负控 1/4 → 红、4/4 → 绿。`engine-duckdb` 73.91% 仍最低（B3 补测范围）。
+- **T-239 lint 基线完整性**：新增 total↔files 自洽、工作区 vs HEAD、与 `origin/master`（缺失则 HEAD~1）的只收不放检查；负控手改 total → FAILED，还原绿。
+- **T-240 工具面**：采集切到**真实 stdio MCP 会话**（installDist + `java -cp` + JSON-RPC `tools/list`，临时 STRAGENT_HOME），`--check` 读边车 sha256。正控 47 条一致、负控改边车转红。**实测**：默认下发 47 条、`db_*` 6 条不在默认目录 → ARCHITECTURE 的「默认 44」已过期。
+- **T-241 gate-audit 进 CI**：公开侧优先读 `build/export-public`，缺失时打印 NOTICE 只审内部仓；`smoke.yml` build-gate 已接线。双形态实测：导出产物在场 → 公开 58% / 内部 83%（exit 1）；模拟干净检出 → 单仓 83%（exit 0）。**公开 58% 缺口如实登记**（3 项未进公开 CI）。
+- **T-242 变异门**：`mutation-verify.py` 增 `safeXml` 域 + 4 个 XXE 单点变异体；`mutation.yml` 增周一定时。**修复一条既有坏账**：`oauth-scope-check-removed` 的锚点自 S2.6 起已 0 次命中，preflight 会让变异门直接红——锚点改指 `verifyForTool`。4 个 XXE 变异体全部 SURVIVED（与 SafeXml KDoc 的冗余防线声明一致，杀死率 40/44 = 90.9% 仍 ≥80%；全量 44 例跑批结果另行回填）。
+- **T-243 记账对账**：`check-docs.py` 的 D7 路径改到 `records/`，「编号唯一 + 状态关键字」检查恢复（238 卡 0 错；此前自 2026-12-03 迁移后静默失效）；补 T-231/T-232 卡、声明 T-220~T-230 未使用；`registry/server.json` 状态回填 `published`；`ARCHITECTURE.md` 四处失实改正（图表 4 类 SVG + 8 类 ECharts、caliber 未接线、工具面默认 47、chart 模块描述）。
+- **验证**：`check-docs` 绿；`lint` 绿（0/1537/0）；`coverage-gate` 绿（88.46% + 93.4% 变更覆盖）；`tool-surface --check` 绿；`gate-audit` 双形态符合预期。**未推送**。
+
+### 条目 P-275 · B2 安全与稳定性批收口（T-242/244/245/247~250/252/253/255，2026-12-06）
+- **变异门（T-242）**：全量 44 例 = **39 杀 / 5 存活 = 88.6% ≥ 80%**（无效 0）。4 个 XXE 单点存活 = SafeXml KDoc 声明的冗余防线（单关一条仍挡得住）；1 个 `normalize-drops-halfwidth-percent` 存活 = 半角 `%` 归一化缺测试（真实缺口，并入 T-259⑤）。首次全量跑批有 10 例因**我在跑批期间改 data** 而编译失败（INVALID）——按纪律重跑补齐；同时修复了 `oauth-scope-check-removed` 的存量锚点漂移（preflight 原本直接红）。
+- **T-244 协议符合性**：Origin 校验（同源 Host 或回环放行，其余 403）覆盖 `/mcp`、`/ui`、`/events`、`/ui/call`、`/ui/data`；GET `/mcp` 改 405 并删除 `serveServerMessages`（反向提问走 MRTR）。测试踩坑：`HttpURLConnection` 静默丢 `Origin`（受限头），改用 `java.net.http.HttpClient`；另修复删函数时误删 `applyProtocolHeaders` 的编译错误。
+- **T-245 数据集身份**：16 个会话工具统一回带 `datasetId/datasetName/datasetFingerprint`，schema 增可选 `datasetId`（显式指定按 `byId` 解析）。
+- **T-247 图表**：非 SVG 4 类返回 `svg=null + svgError`（不再占位假图）；导出侧跳过非 SVG，避免假图栅格化。
+- **T-248 PDF**：渲染+编码进锁内、视觉调用并行；`/ui` 兜底在 B0 已完成。
+- **T-249 启动恢复**：`loadLatestN(8)` 懒恢复（峰值与数据集总数脱钩），`ids()` 合并持久化键且排除损坏条目（`FaultInjectionTest` 守住）。
+- **T-250 稳定性**：prefs 先写盘后提交（失败回滚）+ `ATOMIC_MOVE`；SQL 看门狗 2 线程 + 取消移出队列 + cancel 超时日志；淘汰保护增草稿/检查点前缀。
+- **T-252 授权**：`db_connect` 路径收口 + 拒 URL 参数；`dispatchAllowed` 调度期拦截（目录隐藏≠能力删除），宿主按 `dbToolsAuthorized` 拒 `db_*`；`STRAGENT_IMPORT_ROOT` 允许清单。
+- **T-253 契约面**：报告轴与 `testType` 加 enum、检验形状 `oneOf`、三个报告工具 `additionalProperties:false`、统计诚实边界进描述；industry 47 项未内联（避免第三份名单，运行时兜底，如实登记）。
+- **T-255**：create-venv 空路径指引改可执行命令、PDF 导出目录名统一、Excel 回执披露未嵌入图表。
+- **验证**：`:data:test`（344 例）+ `:host:test`（431 例）+ `:bench:test --tests GateExitTest` 全绿（JDK 17）；`lint` Errors 0 / Warnings 1535 / violations 0；`check-docs` PASSED；工具面快照按 T-245/T-253 的新 schema 重写（47 条，工具数不变）。
+- **未推送**。
+
+### 条目 P-276 · T-246 口径记忆接线（2026-12-06）
+- **落地**：新增 3 个口径工具（list/add/remove，按 datasetId 分组）；`stragent_generate_report` 生成前召回并注入 `<user_caliber>`（`caliberNotes=`，不进数字白名单）；宿主装配透传 bootstrap 的 `caliber`。工具面 47→50，快照与 sha256 重写；ARCHITECTURE/INDEX/USAGE 条数与 caliber 描述同步（56 注册 / 50 默认）。
+- **测试**：`CaliberWiringTest`（CRUD + FakeLlmClient 捕获提示词确证口径块在场）绿。
+- **诚实边界**：追问路径未接 caliber（core 追问签名无该参数），本轮只接报告路径。
+- **验证**：`lint` 0/1535/0；`check-docs` PASSED；`tool-surface --check` 一致（50 条）。**未推送**。
+
+### 条目 P-277 · T-251 取消语义修正（2026-12-06）
+- **代码**：语义审查/复审前的裸 catch 加 GenerationCancelled rethrow；Followup/InsightPrompt 8 处回落 catch 补 guard；HedgedCall 取消只走 `future.cancel(true)`（删直接 interrupt 与线程引用）；HttpLlmClient 中断映射 `STEP_ERR_CANCELLED`（retryable=false）。
+- **门禁**：新增 lint 规则 `check_cancel_swallows()`（限 core/ai，6 行回看，allow 可豁免）——上线即抓 8 处存量并修复。
+- **测试**：`HttpLlmClientCancelTest`（真桩 + 中断 → cancelled 且不可重试）；`:core:test` + `:data:test` 全绿。
+- **验证**：lint 0/1535/0。**未推送**。
+
+### 条目 P-278 · T-254 可观测性与运维收口（2026-12-06）
+- **落地**：`RotatingFile`（10MB/3 份）接入 span/log/metric 文件导出器；启动器 `-Xmx1g/-XX:MaxMetaspaceSize=256m`（build + Dockerfile JAVA_OPTS）；`KvBackup` 可选覆盖 prefs（导出/导入/版本拒绝高版本，`PrefsStore.keys()` 新默认方法，HostMain 两 CLI 传入）；日志与 `/events` 转义覆盖全部控制字符；OPERATIONS.md 补 TLS 前置反代硬要求。
+- **连带**：T-246 工具面 +3 后，4 个测试里的默认/各形态条数断言同步 +3（47/48/49/50/53 → 50/51/52/53/56；注册 56→59）。
+- **验证**：core+data+host 全绿（432 例 host，0 失败）；lint 0/1535/0；check-docs PASSED。**未推送**。
+
+### 条目 P-279 · B3 批次进展与授权阻塞（2026-12-06）
+- **T-257（进行中）**：新建 `gradle/libs.versions.toml`（9 版本 / 8 库 / 3 插件），6 个模块 build 文件的 15 处硬编码依赖改为 `libs.*`，根插件改 `alias(...)`；`:core:compileKotlin` 绿。**阻塞**：DuckDB/PDFBox/coroutines/serialization 升级与 foojay 工具链供给需下载新构件并重签 `verification-metadata.xml`。
+- **T-258（进行中）**：根构建 JaCoCo `executionData` 改为跨模块聚合（`*/build/jacoco/test.exec`）+ `dependsOn` 各模块 test（修 Gradle 隐式依赖校验）；**实测覆盖率 88.46%→88.61%**（SafeXml 等被跨模块测试覆盖的类不再记 0）。**阻塞**：JUnit 5 迁移需新增 junit-jupiter 依赖→重签 metadata。
+- **T-259（已完成，见 989aa73/7387ca3）**：五个 0% 工具手算数值断言 + 半角 % 归一化（杀掉 T-242 存活变异体）+ `PortsContractTest`（core/ports 4 例；HostMain 解析已有 HostCliTest）。
+- **T-256 / T-260（待授权）**：签名校验 / SBOM / action SHA 钉 / detekt 均属「新增依赖或信任上游签名 → 必须联网重签 verification-metadata」，是一次供应链决定，需一次性授权窗口；现状已写明（renovate osv 告警、action 可变 tag）。
+- **T-261（待办）**：两条行为中性拆分（McpTaskDispatch → dispatch/tasks/errors；PluginMcpTools 按工具）需独占全量测试窗口，拆分边界已写入卡面。
+- **全量门禁（本批收尾读数）**：`cleanTest test jacocoTestReport -Pcoverage` 全绿（bench jacoco 的跨模块隐式依赖已修）；覆盖率 **88.61%**（基线已重写）；变更行覆盖 **245/302 = 81.1%**（下限 70%）；`lint` 0/1535/0；`check-docs` PASSED；`tool-surface --check` 一致（50 条）；`export-public.py` GATE GREEN（996 文件）。
+- **未推送**（推送需另行授权）。
+
+### 条目 P-280 · B3 授权批：依赖升级 / JUnit 5 / detekt / SBOM / action SHA（2026-12-06~07）
+- **授权**：用户批准一次性联网重签窗口（全部授权）。`gradle/verification-metadata.xml` 由 `--write-verification-metadata pgp,sha256` + sha256 多次重写（+~1400 行）。
+- **T-257**：`libs.versions.toml` 落地；升级 **DuckDB 1.5.6.0 / PDFBox 3.0.7 / coroutines 1.10.2**；**serialization 1.9.0 与 Kotlin 2.0.21 不兼容（internal compiler error），实测后改用 1.8.1**（如实更正卡面）。`:bench:benchmark` 13 跑 3 SKIP 全绿（engine-parity 在 DuckDB 1.5.6 下通过）；`externalBench` SKIP + `SKIPCOUNT` 可见。foojay-resolver 0.8.0 已接；**本机到 adoptium GitHub Release 的 HEAD 失败**，未能完成真实工具链下载。
+- **T-258**：JaCoCo 跨模块聚合（覆盖率 88.61%→**91.02%**）；**JUnit 5 迁移**（Jupiter + vintage 兼容存量；修复 12 处 Before/After 在 Jupiter 下不生效导致的 1 例串台）；全量 **1685 例绿**；单例重置钩子（`UiEventBroadcaster.resetForTests()` internal + 新测试；DB 两套件 `@AfterTest closeAll()`）。覆盖率门禁的「整文件零覆盖」规则细化为：文件总量达 PATCH_FLOOR（70%）视为成熟文件 → 防御性 rethrow 分支零覆盖只告警（本轮 Followup 73% / InsightPrompt 81% 属此档）。
+- **T-260**：detekt 1.23.8 + `detekt/detekt.yml`（complexity/potential-bugs/performance/exceptions）+ 6 份 per-module baseline；`detekt` 绿；`smoke.yml` build-gate 增步骤。
+- **T-256**：CycloneDX 3.6.1（每模块 bom.json/xml）+ 公开 CI 步骤；4 个 action 改 SHA 钉（API 现查）；`mavenCentral()` 置于 aliyun 之前。**签名强制未启用**：pgp 元数据只记录到 5 块，开启会让未签名构件转红 → 保持 `verify-signatures=false`，如实记账。
+- **API**：`core.api` 因 internal 钩子新增 4 行（`apiDump` 已更新）。
+- **门禁终值**：cleanTest 全量 + detekt + apiCheck 绿；覆盖率 **91.02%**；变更行 **478/486 = 98.4%**；lint 0/1535/0；check-docs PASSED；tool-surface 一致（50 条）。**未推送**。
+
+### 条目 P-281 · T-256/T-257/T-261 收口：签名强制、foojay 实证、上帝文件拆分（2026-12-07）
+- **T-256**：`verify-signatures=true` 真正开启。官方文档更正了我的判断——`.asc` 缺失时回退校验和；失败点是 foojay（Gradle Inc. 密钥未授信）与 `jacocoAgent` 未入元数据。补 trusted-key 与 jacoco 元数据后，**签名强制下的全量 `test+jacoco+detekt+apiCheck` 绿**。SBOM/action SHA 钉/源顺序同批交付。
+- **T-257**：工具链 vendor 钉 **Amazon Corretto**（Temurin 的 GitHub Release 在本机不可达，Corretto CDN 可达）。`JAVA_HOME=JDK21` 启动构建时 foojay 自动下载并检测到 `Amazon Corretto JDK 17.0.21.1+2-LTS（Auto-provisioned）`，全量测试绿；换机不再手装 JDK 17。serialization 用 1.8.1（1.9.0 与 Kotlin 2.0.21 不兼容）。
+- **T-261**：`PluginMcpTools` 820→308（Report 314 / Followup 148 / Support 50）；`McpTaskDispatch` 770→680（errors + tasks 层拆出）。行为中性，data/host 全绿。
+- **门禁终值**：全量（签名强制）绿；覆盖率 **91.04%**；变更行 **823/858 = 95.9%**；lint 0/1519/0；check-docs PASSED；tool-surface 50 条一致；export GATE GREEN。覆盖率基线待刷新到 91.04。
+- **未推送**。
+
+### 条目 P-282 · 落地审计：不是"声称完成"，而是逐卡核验证（2026-12-07）
+- **触发**：用户问「是否所有开发任务均已完成落地？」——按完成审计口径把 31 张卡逐张对「实现/卡面要求的验证」两侧核。
+- **发现并修正 5 处缺口**：
+  1. **T-242/T-259 假结论**：`normalize-drops-halfwidth-percent` 此前报"已杀"不成立（补测两边同口径丢 % 仍相等）。改为直接钉 `normalize()` 契约后**重跑 = KILLED**；全量口径更正为 **40/44 = 90.9%**。
+  2. **T-245 无身份测试** → 新增 `SessionToolIdentityTest`（A/B 双数据集 + 显式覆盖）。
+  3. **T-249 无懒恢复测试** → 新增 `LazyRestoreTest`（只预载 8、ids 完整、旧条目懒加载）。
+  4. **T-252 三处守卫无测试** → 新增 `DatabaseGuardTest` 与 `DispatchAuthorizationTest`；`STRAGENT_IMPORT_ROOT` 仅 env、未单测（如实登记）。
+  5. **T-253 只有 3 个工具封闭** → 改为工具目录出口 `closedInputSchema()` 统一注入，`McpToolContractTest` 断言 **50/50**；MCP 协议快照重录（2 文件，仅 tools/list 一行）。
+- **回归**：`:core:test`+`:data:test`+`:host:test` 全绿；lint 0/1519/0；check-docs PASSED；tool-surface 快照重写并一致。
+- **未推送**。
+
+### 条目 P-283 · 审计遗留验证缺口关闭（2026-12-07 第二轮）
+- **T-252**：`STRAGENT_IMPORT_ROOT` 从 env 内联判断抽成纯函数 `enforceImportRoot(...)`；新增 `ImportRootGuardTest`（未配置/目录内/目录外/远程四态）。
+- **T-248**：新增多页并发测试（3 页扫描件 + 在途并发计数桩），断言「渲染串行、视觉并行 ≥2、结果按页序归并」；此前只有单页与页数上限用例。
+- **验证**：`:host:test` 定向绿；随后跑覆盖改动面的全量门禁。**未推送**。
+### 条目 P-284 · T-264 构建链升级：Kotlin 2.4.21 + Gradle 9.7.1（2026-12-07）
+- **版本**：wrapper `gradle-9.7.1-bin.zip`，sha256 `acd53f1e…d20a`（官方 `.sha256` 现取；wrapper 自下载在本机 TLS 超时，用 curl 播种 dists 目录后由 wrapper 校验）；catalog：kotlin **2.4.21**、kotlinx-serialization **1.9.0**、BCV **0.18.2**、foojay-resolver-convention **0.8.0→1.0.0**（0.8 在 Gradle 9 下 `DistributionsKt` 初始化失败，实测）。
+- **代码修正**：Kotlin 2.4 新增硬错误「禁止 `synchronized(Int)`」——bench `ConcurrencyBaseline` 原实现对装箱 Int 加锁（本身不成立），改为专用 `counterLock`。
+- **detekt**：1.23.8 在 Gradle 9.7.1 下可用；`internal` 改动使基线条目签名失配，重生成后逐条核对 **142→142 条**、仅可见性前缀/XML 转义差异。
+- **api**：`apiDump` 按 Kotlin 2.4 重生成，新增 18 行 `$default` 合成方法（纯编译器产物）。
+- **JDK 21 不采用（诚实）**：实测工具链 21 把类文件抬到 65.0，牵动 Docker 运行镜像、只装 17 的 CI runner、工具面快照；用户选批是「Kotlin 2.4 + Gradle 9」，升 21 记为独立后续项。工具链维持 17，Docker/JRE 仍 17。
+- **容器**：builder 换 `gradle:9.7.1-jdk17@sha256:b0405bbc…5529`（docker.1ms.run 与 docker.m.daocloud.io 两代理 `buildx imagetools inspect` 交叉一致）；实建 `str-agent-mcp:kotlin24` 绿，容器内 `--list-tools` = **50**。
+- **供应链更正（关键）**：此前 T-256 的「`verify-signatures=true` 通过全量」是**本机公钥缓存假绿**。全新 `GRADLE_USER_HOME`/容器复跑时 40+ 个已签名构件因密钥服务器不可达而失败（trusted-key 对 settings 插件 classpath 未生效）。处置：**回退 `verify-signatures=false`**，把 metadata 补到 **366 个组件**全量 SHA-256（`--write-verification-metadata` + 按验证报告缓存路径/中央仓补算迭代）；随后**播种发行包的全新 home** 跑 `help` 绿、`cleanTest test` 1697/0 绿、容器构建绿。校验和仍能挡构件替换；签名校验待可内嵌密钥分发方案再启用（T-256 卡已追加更正）。
+- **门禁**：`cleanTest test jacocoTestReport -Pcoverage` 绿（**1697 用例 / 0 失败 / 13 跳过**）；detekt/apiCheck/lint/check-docs/coverage-gate/tool-surface 快照全绿；外部基准 SKIP 如实。
+- **未推送**。
+
+### 条目 P-285 · T-265 属性测试基座（2026-12-07）
+- kotest-property **6.2.7** 入 catalog（metadata 同步补签）；`PropertyInvariantsTest` 三条：ContextDigest 确定性/定长十六进制、normalize 三种写法归一一致、CSV RFC4180 往返。
+- kotest 6 API 差异落地：`checkAll` 返回 `PropertyContext`（`runBlocking<Unit>` 显式）；`Arb.string` 用 `acceptableChars: String`；`Arb` 扩展需 `io.kotest.property.arbitrary.*`。
+- 窄口 3/3 绿，全量计数包含之。**边界**：MCP 帧编解码未做属性测试（留给 transcript 金标）。
+
+### 条目 P-286 · T-266 core.api 再收窄（2026-12-07）
+- 扫描「整文件顶层声明零跨模块引用」：16 文件候选 → 编译暴露 5 个报表类型被 `stats.Analysis.analyze()` 公共签名引用（bench 也在用）→ 回退 5 文件；最终 **11 文件 / 62 个顶层声明**改 `internal`。
+- `core.api` **4935→4330 行**（-623/+18）；`apiCheck` 绿；全量 1697/0 不受影响。
+- **边界**：只做保守的整文件档；`ports/`、`context/` 契约整目录不动；文本扫描对反射不可见，以编译+apiCheck 兜底。
+
+### 条目 P-287 · T-267 DuckDB 2.0.1.0 影子评估（2026-12-07，留用）
+- catalog `duckdb=2.0.1.0`；`bench:benchmark` 13 套件通过，**engine-parity 568/568（100%）**；`externalBench` 三套 SKIP（无数据集，如实 0/0）；全量 `test` 1697/0。
+- 结论：**留用 2.0.1.0**（LTS）；D11/DECISIONS 以 AD-047 记录。**边界**：外部题差异未测；「留用」只基于本仓对拍与全量。
+### 条目 P-288 · 手册维护：许可证统一 Apache-2.0（2026-12-07）
+- 按《项目维护手册》许可证同步操作卡执行：删除 内部 Git 服务 端旧专有 `LICENSE.txt`，新增根 `LICENSE`（Apache-2.0 全文，来源 `05-交付与验收/README标准化-2026-12-03/licenses/Apache-2.0.txt`）。
+- 四处同值核对：README×2 的许可表格行/已知差异行/许可证节改为「两端一致」，徽章仍 Apache-2.0；`docs/THIRD-PARTY.md` 待确认行关闭；`docs/MIGRATION-2026-12-03.md` 待办改写为已完成；`export-public.py` 注释更正。
+- 机检：手册 `verify_readmes.py --root` **TOTAL ERRORS: 0**（两版各 10 链接、结构/目录/双语 0 错误）；`lint`/`check-docs`/`export-public` 复跑见本批提交说明。
+- **未推送**。
+

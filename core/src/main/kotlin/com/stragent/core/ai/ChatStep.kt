@@ -59,6 +59,9 @@ class StepError(
  * `data` 的同名常量保留为别名，调用方无需改动。
  */
 const val STEP_ERR_AUTH = "auth"
+
+/** T-251：调用被取消（用户/宿主主动取消，不是网络故障） */
+const val STEP_ERR_CANCELLED = "cancelled"
 const val STEP_ERR_QUOTA = "quota"
 const val STEP_ERR_BAD_REQUEST = "bad-request"
 const val STEP_ERR_NETWORK = "network"

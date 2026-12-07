@@ -18,12 +18,12 @@ import kotlin.math.floor
  *
  * fmt 与 TS 的 toLocaleString('zh-CN') 对齐：两位小数 + 千分位逗号。
  */
-enum class AnomalyKind { SHIFT, MIX, GAP, DUPLICATE, NEGATIVE, FLATLINE }
-enum class Severity { HIGH, MEDIUM, LOW }
+internal enum class AnomalyKind { SHIFT, MIX, GAP, DUPLICATE, NEGATIVE, FLATLINE }
+internal enum class Severity { HIGH, MEDIUM, LOW }
 
-data class Contributor(val label: String, val delta: Double, val share: Double)
+internal data class Contributor(val label: String, val delta: Double, val share: Double)
 
-data class AnomalyFinding(
+internal data class AnomalyFinding(
     val kind: AnomalyKind,
     val severity: Severity,
     val metric: String,
@@ -37,7 +37,7 @@ data class AnomalyFinding(
     val detail: String,
 )
 
-data class AnomalyCoverage(
+internal data class AnomalyCoverage(
     val monthly: Boolean,
     val sparse: Boolean,
     val dimension: String?,
@@ -45,7 +45,7 @@ data class AnomalyCoverage(
     val months: Int,
 )
 
-data class AnomalyScan(
+internal data class AnomalyScan(
     val findings: List<AnomalyFinding>,
     val coverage: AnomalyCoverage,
     val summary: Summary,
@@ -479,7 +479,7 @@ private fun rankFindings(findings: List<AnomalyFinding>): List<AnomalyFinding> {
     return (floored.toList() + rest.take(room)).sortedWith(bySeverity)
 }
 
-fun scanAnomalies(dataset: Dataset, preferredGroup: Int? = null): AnomalyScan {
+internal fun scanAnomalies(dataset: Dataset, preferredGroup: Int? = null): AnomalyScan {
     val stats = summarize(dataset)
     val numericNames = stats.filter { it.type == ColumnType.NUMBER && !looksLikeIdColumn(it.name) }.map { it.name }.toSet()
 

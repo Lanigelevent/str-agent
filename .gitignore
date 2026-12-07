@@ -32,4 +32,3 @@ bench/external/data/
 __pycache__/
 *.pyc
 .zcode/
-export/

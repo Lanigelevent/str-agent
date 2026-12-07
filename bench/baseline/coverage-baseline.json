@@ -11,36 +11,36 @@
   "excluded": [
     "bench（评测基座，覆盖率不代表产品质量）"
   ],
-  "lineCovered": 16683,
-  "lineTotal": 18987,
-  "linePercent": 87.87,
+  "lineCovered": 24997,
+  "lineTotal": 27433,
+  "linePercent": 91.12,
   "tolerancePp": 0.1,
   "perModule": {
     "core": {
-      "covered": 8829,
-      "missed": 825,
-      "percent": 91.45
+      "covered": 12791,
+      "missed": 900,
+      "percent": 93.43
     },
     "str-agent": {
-      "covered": 1777,
-      "missed": 805,
-      "percent": 68.82
+      "covered": 1840,
+      "missed": 296,
+      "percent": 86.14
     },
     "data": {
-      "covered": 2985,
-      "missed": 355,
-      "percent": 89.37
+      "covered": 4582,
+      "missed": 366,
+      "percent": 92.6
     },
     "engine-duckdb": {
-      "covered": 187,
-      "missed": 66,
-      "percent": 73.91
+      "covered": 229,
+      "missed": 24,
+      "percent": 90.51
     },
     "host": {
-      "covered": 2905,
-      "missed": 253,
-      "percent": 91.99
+      "covered": 5555,
+      "missed": 850,
+      "percent": 86.73
     }
   },
-  "measuredAt": "2026-10-29"
+  "measuredAt": "2026-12-07"
 }

@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
  */
 class FollowupMultiGranularityTest {
 
-    @org.junit.Before
+    @kotlin.test.BeforeTest
     fun clearIndexCache() {
         TextIndexCache.clear()
     }

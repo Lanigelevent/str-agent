@@ -34,3 +34,9 @@ host/src/main/kotlin/com/stragent/host/XlsxExporter.kt 1
 str-agent/src/main/kotlin/com/stragent/agent/AgentLoop.kt 1
 str-agent/src/main/kotlin/com/stragent/agent/AgentTools.kt 4
 str-agent/src/main/kotlin/com/stragent/agent/StepSearchClient.kt 3
+# T-263：bench 纳入 lint 时的一次性存量登记（4 文件 8 条；notes 解析每次跑批只执行一次，非热路径）。
+# 清理方向：把 Regex 提为 private val 后逐行调低/删除配额。
+bench/src/main/kotlin/com/stragent/bench/BenchMain.kt 5
+bench/src/main/kotlin/com/stragent/bench/suites/ConcurrencyBaseline.kt 1
+bench/src/main/kotlin/com/stragent/bench/suites/TextPipeline.kt 1
+bench/src/main/kotlin/com/stragent/bench/suites/WritingQuality.kt 1

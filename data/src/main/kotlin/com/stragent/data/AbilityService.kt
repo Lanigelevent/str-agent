@@ -103,8 +103,14 @@ class AbilityDatasets(private val persistence: AbilityDatasetStore? = null) {
         return map[id]
     }
 
-    /** 全部数据集 id（按导入顺序） */
-    fun ids(): List<String> = order.toList()
+    /** 全部数据集 id（内存顺序 + 持久化键；T-249 起恢复只预载最新 N 条，列表仍须完整） */
+    fun ids(): List<String> {
+        val stored = persistence?.storedIds() ?: emptyList()
+        if (stored.isEmpty()) return order.toList()
+        val merged = java.util.LinkedHashSet<String>(stored)
+        merged.addAll(order)
+        return merged.toList()
+    }
 
     /**
      * 会话当前数据集 = **最近一次导入**的那份。
@@ -122,7 +128,8 @@ class AbilityDatasets(private val persistence: AbilityDatasetStore? = null) {
      * @return 恢复的数据集条数（0 = 没有持久化或全部损坏）
      */
     fun restore(): Int {
-        val loaded = persistence?.loadAll() ?: return 0
+        // T-249：只预恢复最新 N 条；其余按需 byId 懒加载（启动峰值与数据集总数脱钩）
+        val loaded = persistence?.loadLatestN(RESTORE_EAGER_LIMIT) ?: return 0
         synchronized(this) {
             for ((id, dataset) in loaded) {
                 if (!map.containsKey(id)) {
@@ -137,6 +144,11 @@ class AbilityDatasets(private val persistence: AbilityDatasetStore? = null) {
 
     /** 本次 put 是否落盘（null = 该注册表没接持久化） */
     fun persistedState(id: String): Boolean? = persistence?.let { persisted[id] }
+
+    companion object {
+        /** T-249：启动时预恢复的数据集条数（其余懒加载） */
+        const val RESTORE_EAGER_LIMIT = 8
+    }
 }
 
 /** csv 内容 → ds_xxxxxxxxxxxx（sha256 前 12 位，幂等） */

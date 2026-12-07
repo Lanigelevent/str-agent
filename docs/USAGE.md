@@ -1,6 +1,6 @@
 # str-agent · 使用说明与接口
 
-> 权威范围：接入方式、MCP 工具面（53 条注册 / 44 条默认）、传输与协议行为、调用示例、输出解读、CLI 与门禁退出码。
+> 权威范围：接入方式、MCP 工具面（56 条注册 / 50 条默认）、传输与协议行为、调用示例、输出解读、CLI 与门禁退出码。
 > 不是权威：工具参数与回执以运行时 `tools/list` 为准；完整参数表见快照 `records/archive-2026-12-03-doc-restructure/mcp-tool-surface.md`（2026-12-02）；环境见 `OPERATIONS.md`。
 > 合并说明：由 `mcp-tool-surface.md`、README 使用节与 `QUICKSTART.md` 的调用部分合并（2026-12-03）。
 
@@ -52,7 +52,7 @@ STRAGENT_OAUTH_ISSUER=https://idp.example.com docker compose up -d --build
 curl -s -H "Authorization: Bearer <token>" -H "Content-Type: application/json; charset=utf-8" --data-binary @req.json http://127.0.0.1:7787/mcp
 ```
 
-预期：`result.tools` 为当前形态条数（**以 `--list-tools` 现取为准**；默认形态 44 条），首项为 `stragent_import_table`；每条带 `annotations` 与宽松 `outputSchema`。协议 2026-07-28 是无状态核心，`tools/list` / `tools/call` 不依赖 `initialize`。
+预期：`result.tools` 为当前形态条数（**以 `--list-tools` 现取为准**；默认形态 50 条），首项为 `stragent_import_table`；每条带 `annotations` 与宽松 `outputSchema`。协议 2026-07-28 是无状态核心，`tools/list` / `tools/call` 不依赖 `initialize`。
 
 **示例 2：导入 4 行 CSV**
 
@@ -89,7 +89,7 @@ curl -s -H "Authorization: Bearer <token>" -H "Content-Type: application/json; c
 
 **唯一事实源是运行时**：`./gradlew :host:run --args="--list-tools"`（与 HTTP/stdio 的 `tools/list` 同一分发路径）；上表数字仅为 2026-12-03 实测的快照口径，若与现场不一致以现场为准。
 
-### 3.2 工具目录（53 条注册名）
+### 3.2 工具目录（56 条注册名）
 
 - **数据契约（4）**：`stragent_import_table`、`stragent_get_column_profile`、`stragent_get_group_aggregate`、`stragent_list_rows`
 - **报告、记忆与语义（9）**：`stragent_generate_report`、`stragent_ask_followup`、`stragent_save_profile`、`stragent_list_profiles`、`stragent_recall_memory`、`stragent_list_semantic_terms`、`stragent_list_metrics`、`stragent_define_metric`、`stragent_evaluate_metric`
@@ -152,7 +152,7 @@ curl -s -H "Authorization: Bearer <token>" -H "Content-Type: application/json; c
 - **回执纪律**：新字段恒输出（「扫过且干净」与「没这路信息」是两种事实）；失败路径给可读中文诊断 + 恢复动作。
 - **质量注记**：`qualityNotes` 承载软伤（写作审计、语义审校建议）；`gateFailed` 表示硬伤未清零，报告不应被当作已验收。
 - **诚实标注**：样本口径、编码判定理由、`schema.inferredBy`、`metricConflicts`、`injectionScan`、`datasetAsOf` 都是「可核事实」，不是承诺。
-- **工具目录**：`stragent_tools_list` / `stragent_tools_call` 是能力层（ability）的对外扩展口，用于插件/宿主侧枚举与派发，不属于 MCP `tools/list` 的 53 条。
+- **工具目录**：`stragent_tools_list` / `stragent_tools_call` 是能力层（ability）的对外扩展口，用于插件/宿主侧枚举与派发，不属于 MCP `tools/list` 的 56 条。
 
 ## 7. 退出码
 

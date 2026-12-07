@@ -8,10 +8,10 @@ package com.stragent.core.verify
  */
 import kotlin.math.abs
 
-data class ExtractItem(val key: String, val value: Double, val metric: String? = null)
+internal data class ExtractItem(val key: String, val value: Double, val metric: String? = null)
 
 /** 标签的一个取值，连同它来自哪个指标段 */
-data class LabelEntry(val metric: String, val value: Double)
+internal data class LabelEntry(val metric: String, val value: Double)
 
 private val MOM = Regex("^\\s*((?:19|20)\\d{2}-\\d{2})\\s*环比[：:]\\s*([+-]?[\\d.]+)\\s*%")
 private val YOY = Regex("^\\s*((?:19|20)\\d{2})\\s*年同比[：:]\\s*([+-]?[\\d.]+)\\s*%")
@@ -124,7 +124,7 @@ private val EXTRACTORS = listOf(
 )
 
 /** 提取「标签 → 取值列表」（一个标签可多值，值记住自己来自哪个指标段） */
-fun extractLabelValues(brief: String): Map<String, List<LabelEntry>> {
+internal fun extractLabelValues(brief: String): Map<String, List<LabelEntry>> {
     val map = LinkedHashMap<String, MutableList<LabelEntry>>()
     fun put(key: String, value: Double, metric: String) {
         val list = map.getOrPut(key) { mutableListOf() }
@@ -161,7 +161,7 @@ private val DERIVED_KIND_WORDS = mapOf(
     "利润率" to listOf("利润率", "毛利", "收益率"),
 )
 
-data class LabelHit(val label: String, val values: List<LabelEntry>, val kind: String? = null)
+internal data class LabelHit(val label: String, val values: List<LabelEntry>, val kind: String? = null)
 
 /** 从嵌套命中的标签里挑最长者（最长者必须包含其余每一个）；并列则放弃 */
 private fun pickNested(entries: List<Map.Entry<String, List<LabelEntry>>>, text: String): LabelHit? {
@@ -236,7 +236,7 @@ private fun pairByMetric(a: List<LabelEntry>, b: List<LabelEntry>): List<Pair<Do
     return a.flatMap { x -> b.map { y -> x.value to y.value } }
 }
 
-data class RelationIssueRaw(
+internal data class RelationIssueRaw(
     val context: String,
     val claimed: String,
     val expected: String,

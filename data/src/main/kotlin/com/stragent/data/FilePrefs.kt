@@ -41,17 +41,34 @@ class FilePrefs(dir: File) : PrefsStore {
     override fun get(key: String, fallback: String): String =
         synchronized(lock) { cache.getProperty(key, fallback) }
 
+    /** T-254：备份需要枚举全部键（含 token/api-key 等凭据——调用方负责落盘权限） */
+    override fun keys(): List<String> =
+        synchronized(lock) { cache.stringPropertyNames().toList() }
+
     override fun set(key: String, value: String) {
         synchronized(lock) {
+            // T-250：先写盘、成功后才提交缓存；失败把缓存回滚，避免内存/磁盘永久分叉
+            val previous = cache.getProperty(key)
             cache.setProperty(key, value)
-            persist()
+            try {
+                persist()
+            } catch (e: Exception) {
+                if (previous == null) cache.remove(key) else cache.setProperty(key, previous)
+                throw e
+            }
         }
     }
 
     override fun remove(key: String) {
         synchronized(lock) {
+            val previous = cache.getProperty(key)
             cache.remove(key)
-            persist()
+            try {
+                persist()
+            } catch (e: Exception) {
+                previous?.let { cache.setProperty(key, it) }
+                throw e
+            }
         }
     }
 
@@ -60,13 +77,19 @@ class FilePrefs(dir: File) : PrefsStore {
         FileOutputStream(tmp).use { cache.store(it, null) }
         // 临时文件在改名之前就收紧，避免「刚写盘、还没改名」的窗口里可被他人读取
         restrictPermissions(tmp)
-        if (!tmp.renameTo(file)) {
-            // Windows 上目标存在时 renameTo 可能失败：删了再试
+        // T-250：优先原子替换（同卷 ATOMIC_MOVE），避免「删了再改」的暂时缺失窗口
+        try {
+            java.nio.file.Files.move(
+                tmp.toPath(), file.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+            )
+        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: java.io.IOException) {
+            // 目标被占用（Windows 常见）：退回删除后替换
             file.delete()
-            if (!tmp.renameTo(file)) {
-                tmp.copyTo(file, overwrite = true)
-                tmp.delete()
-            }
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         }
         restrictPermissions(file)
     }

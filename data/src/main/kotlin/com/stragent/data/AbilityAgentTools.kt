@@ -43,11 +43,23 @@ fun toolsCatalog(datasets: AbilityDatasets, extraTools: List<AgentTool> = emptyL
         buildJsonObject {
             put("name", exposedName)
             put("description", tool.description)
-            put("parameters", tool.parametersSchema)
+            put("parameters", closedInputSchema(tool.parametersSchema))
             tool.outputSchema?.let { put("outputSchema", it) }
             put("annotations", McpToolNames.withTitle(tool.annotations, exposedName))
         }
     }
+
+/**
+ * T-253：工具入参统一封闭（`additionalProperties:false`）——未知参数由客户端在调用前拒绝，
+ * 而不是悄悄传给工具再被忽略。已显式声明该键的工具保持原样。
+ */
+internal fun closedInputSchema(schema: JsonObject): JsonObject {
+    if (schema.containsKey("additionalProperties")) return schema
+    return buildJsonObject {
+        schema.forEach { (k, v) -> put(k, v) }
+        put("additionalProperties", false)
+    }
+}
 
 /** 四条能力契约的返回结构（与 AbilityService 的 buildJsonObject 逐字段对拍） */
 private val ABILITY_OUTPUT_SCHEMAS: Map<String, JsonObject> = mapOf(

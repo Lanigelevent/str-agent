@@ -55,11 +55,11 @@
 
 ## 5. 高频上下文（新会话先读）
 
-- **项目**：Str Agent（`str-agent`）——纯 agent 插件（Kotlin/JVM，Kotlin 2.0.21 / JDK 17 / Gradle Wrapper 8.10.2）。交付 = 插件库 + 参考宿主 `host` + 无头 MCP 服务器（stdio / HTTP）+ 插件清单；无 UI、无 APK、无安装包（AD-020）。
+- **项目**：Str Agent（`str-agent`）——纯 agent 插件（Kotlin/JVM，Kotlin 2.4.21 / JDK 17 / Gradle Wrapper 9.7.1）。交付 = 插件库 + 参考宿主 `host` + 无头 MCP 服务器（stdio / HTTP）+ 插件清单；无 UI、无 APK、无安装包（AD-020）。
 - **核心价值**：确定性数字溯源。报告数字可回溯到原始行；三层确定性门禁 = `verifyReport`（数字与算式）→ `WritingAudit`（写作）→ `ReviewerAgent`（语义一致性）；不用 LLM-as-judge（AD-003）。
 - **模块方向**：`host → data → str-agent → core`；`bench` / `engine-duckdb → core` 为旁路；`core` 不知道 agent 存在。
 - **双轨数据层**：tier-1 内存引擎（≤ 10,000 行，报告恒走此档，可逐行回溯）；tier-2 DuckDB（按 CSV 路径读，数据不进 JVM 堆，只服务探索与中间聚合）；`engine-parity` 逐样本对拍。
-- **MCP 工具面**：注册面 53 条；默认形态下发 44 条（沙箱未开、视觉未就绪、db 未授权时裁剪），全部 `stragent_` 规范名。**条数与下发形态以 `--list-tools` 现取为准**。
+- **MCP 工具面**：注册面 56 条；默认形态下发 50 条（沙箱未开、视觉未就绪、db 未授权时裁剪），全部 `stragent_` 规范名。**条数与下发形态以 `--list-tools` 现取为准**。
 - **传输与协议**：stdio（进程边界即信任边界）与 HTTP（默认 `127.0.0.1:7787`，Bearer，`Mcp-Session-Id` 分桶）；协议默认 2026-07-28 无状态核心，旧版兼容至 2027-07-28；Tasks 进程内有界；远程绑定可切 OAuth 2.1 RS（RS256），未配 issuer 拒绝启动（fail-closed）。
 - **安全边界**：默认回环 + Bearer；对外工具面无网络型工具；SQL 只读由校验 + 护栏 + 只读账号保证；Python 沙箱默认关，开启即 RCE 授权。
 - **版本**：单一事实源 = 根 `build.gradle.kts` 的 `version`。

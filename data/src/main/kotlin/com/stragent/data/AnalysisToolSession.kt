@@ -6,6 +6,10 @@ import com.stragent.core.brief.buildDatasetBrief
 import com.stragent.core.dataset.Dataset
 import com.stragent.core.ports.PrefsStore
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 
 /**
  * 策展分析工具 → MCP 工具适配（**会话当前数据集**模式）。
@@ -58,34 +62,80 @@ class AnalysisToolSession(
     }
 
     /** 对外暴露的 MCP 工具集（每次取目录时重建，保证与当前数据同步） */
-    fun tools(): List<AgentTool> = templateTools().map { template ->
-        object : AgentTool {
-            override val name: String = template.name
-            override val description: String =
-                template.description + "（作用于会话当前数据集：最近一次导入的那份；纯文本数据集不可用，请用 stragent_summarize_text）" // lint:allow zh-first（用户面中文输出，D19/D21 语言定位）
-            override val parametersSchema: JsonObject = template.parametersSchema
-            override val outputSchema: JsonObject = template.outputSchema
-            override val cacheable: Boolean get() = template.cacheable
-            override val readOnly: Boolean get() = template.readOnly
-            override val destructive: Boolean get() = template.destructive
-            override val openWorld: Boolean get() = template.openWorld
+    fun tools(): List<AgentTool> = templateTools().map { template -> wrap(template) }
 
-            override fun invoke(args: JsonObject): JsonObject {
-                val dataset = currentDataset()
-                // 纯文本数据集：表格分析工具没有可作用的列/行——给中文指引，
-                // 而不是放任下游在空表上算出一个「看起来对」的垃圾数
-                if (dataset.rows.isEmpty() && dataset.text != null) {
-                    throw IllegalArgumentException(
-                        "这是文本型数据集（没有表格行、正文 ${dataset.text!!.segments.size} 段）：表格分析工具不可用——" + // lint:allow zh-first（用户面中文输出，D19/D21 语言定位）
-                            "请用 stragent_summarize_text 总结正文，或走综述报告/追问链路。", // lint:allow zh-first（用户面中文输出，D19/D21 语言定位）
+    /**
+     * T-245：包装每个工具——入参加可选 datasetId（缺省=会话当前），
+     * 结果信封统一回带 datasetId / datasetName / 指纹（样本数据集才有指纹）。
+     * 没这层时「导入 A→导入 B→调分析」返回的是 B 的数字却与 A 无法区分。
+     */
+    private fun wrap(template: AgentTool): AgentTool = object : AgentTool {
+        override val name: String = template.name
+        override val description: String =
+            template.description + "（作用于会话当前数据集：最近一次导入的那份；可传 datasetId 指定其他数据集；纯文本数据集不可用，请用 stragent_summarize_text）" // lint:allow zh-first（用户面中文输出，D19/D21 语言定位）
+        override val parametersSchema: JsonObject = withDatasetId(template.parametersSchema)
+        override val outputSchema: JsonObject = template.outputSchema
+        override val cacheable: Boolean get() = template.cacheable
+        override val readOnly: Boolean get() = template.readOnly
+        override val destructive: Boolean get() = template.destructive
+        override val openWorld: Boolean get() = template.openWorld
+
+        override fun invoke(args: JsonObject): JsonObject {
+            val explicitId = (args["datasetId"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
+            val id: String?
+            val dataset: Dataset
+            if (explicitId != null) {
+                dataset = datasets.byId(explicitId)
+                    ?: throw IllegalArgumentException("数据集不存在：$explicitId")  // lint:allow zh-first（用户面中文输出，D19/D21）
+                id = explicitId
+            } else {
+                id = sessionDatasetId()
+                dataset = sessionDataset()
+                    ?: throw IllegalArgumentException(
+                        "尚未导入数据：请先用 stragent_import_table / stragent_import_text 导入数据，再调用分析工具",  // lint:allow zh-first（用户面中文输出，D19/D21）
                     )
-                }
-                val brief = buildDatasetBrief(dataset, prefs)
-                val tool = buildAnalysisTools(dataset, brief)
-                    .firstOrNull { it.name == template.name }
-                    ?: throw IllegalArgumentException("未知工具: ${template.name}")
-                return tool.invoke(args)
             }
+            // 纯文本数据集：表格分析工具没有可作用的列/行——给中文指引，
+            // 而不是放任下游在空表上算出一个「看起来对」的垃圾数
+            if (dataset.rows.isEmpty() && dataset.text != null) {
+                throw IllegalArgumentException(
+                    "这是文本型数据集（没有表格行、正文 ${dataset.text!!.segments.size} 段）：表格分析工具不可用——" + // lint:allow zh-first（用户面中文输出，D19/D21 语言定位）
+                        "请用 stragent_summarize_text 总结正文，或走综述报告/追问链路。", // lint:allow zh-first（用户面中文输出，D19/D21 语言定位）
+                )
+            }
+            val brief = buildDatasetBrief(dataset, prefs)
+            val tool = buildAnalysisTools(dataset, brief)
+                .firstOrNull { it.name == template.name }
+                ?: throw IllegalArgumentException("未知工具: ${template.name}")
+            val result = tool.invoke(args)
+            return buildJsonObject {
+                result.forEach { (k, v) -> put(k, v) }
+                id?.let { put("datasetId", it) }
+                put("datasetName", dataset.name)
+                dataset.sampling?.fingerprint?.let { put("datasetFingerprint", it) }
+            }
+        }
+    }
+
+    /** 缺省数据集 id：注册表在场按会话取，否则全局最近导入 */
+    private fun sessionDatasetId(): String? {
+        val reg = registry ?: return datasets.currentId()
+        return reg.currentId(McpSessionContext.current())
+    }
+
+    /** 给入参 schema 增加可选 datasetId（已有则不重复加） */
+    private fun withDatasetId(schema: JsonObject): JsonObject {
+        val props = schema["properties"]?.jsonObject ?: return schema
+        if (props.containsKey("datasetId")) return schema
+        return buildJsonObject {
+            schema.forEach { (k, v) -> if (k != "properties") put(k, v) }
+            put("properties", buildJsonObject {
+                put("datasetId", buildJsonObject {
+                    put("type", "string")
+                    put("description", "数据集编号（缺省取会话当前数据集）")  // lint:allow zh-first（用户面中文输出，D19/D21）
+                })
+                props.forEach { (k, v) -> put(k, v) }
+            })
         }
     }
 

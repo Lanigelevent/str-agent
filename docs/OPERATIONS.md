@@ -11,15 +11,15 @@
 | 工具 | 要求 | 用途 |
 |---|---|---|
 | JDK | **17**（设置 `JAVA_HOME`；建议 17.0.20+） | 全部模块编译运行 |
-| Gradle | wrapper 锁定 **8.10.2**（`distributionSha256Sum` 已固定） | 构建 |
-| Kotlin | **2.0.21**（由 Gradle 插件管理，禁止升级） | 编译 |
-| Kotlinx | serialization-json 1.7.3 / coroutines 1.9.0（禁止升级） | 运行时 |
+| Gradle | wrapper 锁定 **9.7.1**（`distributionSha256Sum` 已固定） | 构建 |
+| Kotlin | **2.4.21**（由 Gradle 插件管理；只有经 ADR 显式授权的升级批次可动） | 编译 |
+| Kotlinx | serialization-json 1.9.0 / coroutines 1.10.2（同上，显式授权才动） | 运行时 |
 | Python 3 | **仅**运行 `scripts/` 门禁脚本（lint / check-docs / coverage-gate / gen-report-libs / fetch-external-bench / mutation-verify / secret-scan / publish）与 CI 时需要 | 静态检查 / CI |
 | Docker | 仅构建/运行容器镜像时需要 | 部署 |
 | 控制台 | Windows 先 `chcp 65001`，否则中文横幅与回包乱码（服务端数据本身是 UTF-8） | 显示 |
 | ~~Android SDK~~ | **已不需要**（AD-020，无 Android 模块） | — |
 
-本机示例路径（换设备替换为自己的，**不得写死进提交文件**）：JDK `%USERPROFILE%\.zcode\tools\jdk17\jdk-17.0.20.1+1` 或 `<本机用户目录>\toolchain\jdk-17`；Gradle `%USERPROFILE%\.zcode\tools\gradle\gradle-8.10.2`。`gradle.properties` 不再含 `org.gradle.java.home`，「默认 java 是 21」的机器必须显式 `JAVA_HOME=<JDK 17>`（脚本同理用 `STRAGENT_JDK17_HOME`）。
+本机示例路径（换设备替换为自己的，**不得写死进提交文件**）：JDK `%USERPROFILE%\.zcode\tools\jdk17\jdk-17.0.20.1+1` 或 `<本机用户目录>\toolchain\jdk-17`；Gradle `%USERPROFILE%\.zcode\tools\gradle\gradle-9.7.1`。`gradle.properties` 不再含 `org.gradle.java.home`，「默认 java 是 21」的机器必须显式 `JAVA_HOME=<JDK 17>`（脚本同理用 `STRAGENT_JDK17_HOME`）。
 
 ## 2. 从零搭建
 
@@ -27,7 +27,7 @@
 2. 拉取依赖：首次构建需联网（settings 已配镜像）；完全离线可把旧机 `~/.gradle` 缓存整体拷到新机同路径。
 3. 验证：`./gradlew --offline :core:test :str-agent:test :data:test :engine-duckdb:test :host:test :bench:benchmark` 全绿。
 
-**wrapper 离线播种**（网络受限时）：把 `gradle-8.10.2-bin.zip` 解压到 `~/.gradle/wrapper/dists/gradle-8.10.2-bin/<hash>/` 并在同目录建同名 `.ok` 空标记文件（`<hash>` = distributionUrl 的 MD5 按 base36 表示），之后 `./gradlew` 不再联网。
+**wrapper 离线播种**（网络受限时）：把 `gradle-9.7.1-bin.zip` 解压到 `~/.gradle/wrapper/dists/gradle-9.7.1-bin/<hash>/` 并在同目录建同名 `.ok` 空标记文件（`<hash>` = distributionUrl 的 MD5 按 base36 表示），之后 `./gradlew` 不再联网。
 
 **换设备清单**（已迁移过，保留复用）：
 
@@ -156,8 +156,9 @@ docker compose down         # 停止（数据卷保留）
 ```
 
 - **构建**用 `:host:installDist` 产物（`bin/ + lib/` 含全部运行时依赖），不用 plain jar（缺 kotlinx/duckdb 会 `NoClassDefFoundError`）；镜像构建允许联网解析依赖，本地开发仍按纪律 `--offline`。
-- **镜像固定**：两阶段基础镜像按 **manifest-list digest** 固定（`gradle:8.10.2-jdk17@sha256:…` → `eclipse-temurin:17-jre-jammy@sha256:…`）；升级须同时改 digest 并重建验证；builder 内依赖校验生效。
+- **镜像固定**：两阶段基础镜像按 **manifest-list digest** 固定（`gradle:9.7.1-jdk17@sha256:…` → `eclipse-temurin:17-jre-jammy@sha256:…`）；升级须同时改 digest 并重建验证；builder 内依赖校验生效。
 - **监听地址**：容器内必须 `STRAGENT_HTTP_BIND=0.0.0.0`（否则端口映射到容器回环）；T-146 起还必须配 `STRAGENT_OAUTH_ISSUER`，compose 未设时 `up` 在启动前报错退出。
+- **TLS（T-254）**：服务本身**不终止 TLS**（未内置 keystore/HTTPS 监听）。任何非 loopback 部署都必须在前置反代（Caddy / Traefik / nginx）上终止 TLS——否则 Bearer/JWT 与报告数据在链路上明文；compose 的 7787 端口只应绑定到反代或本机。
 - **数据卷**：`str-agent-data`（容器内 `/data`）；`down` 后卷保留。
 - **历史实测（2026-10-28，T-038）**：单容器构建成功，`--capabilities` / `manifest` 正常，映射端口后带 Bearer 调 `initialize` 与 `tools/list` 通过、中文表导入正常；`down` 后卷保留。**该记录是 T-146 前的流程**：`exec … token` 取静态 Bearer 再调用的路径已随 fail-closed 失效；OAuth 下的容器全链实测依赖真实 IdP，本机无 IdP，**如实登记为未验证**。
 - **未验证**：`STRAGENT_API_KEY` 环境变量注入路径（当时无可用 Key）。

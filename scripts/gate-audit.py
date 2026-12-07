@@ -60,7 +60,13 @@ def is_gate_command(cmd: str, line: str) -> bool:
     name = script.rsplit("/", 1)[-1]
     return name in GATE_SCRIPTS or GATE_FLAG_RE.search(line) is not None
 
-PUBLIC_DOCS = ["export/README.md", "export/README.en.md", "export/CONTRIBUTING.md"]
+PUBLIC_DOCS_CANDIDATES = [
+    # 导出产物（publish 流程 / 本地审计时存在）
+    ["build/export-public/README.md", "build/export-public/README.en.md", "build/export-public/CONTRIBUTING.md"],
+    # 旧形态兜底（公开资产入库前的目录布局）
+    ["export/README.md", "export/README.en.md", "export/CONTRIBUTING.md"],
+]
+PUBLIC_DOCS = PUBLIC_DOCS_CANDIDATES[0]
 INTERNAL_DOCS = ["README.md", "README.en.md", "CONTRIBUTING.md", "docs/CONTRIBUTING.md"]
 # 单面形态（公开仓检出后没有 export/ 目录）
 FALLBACK_DOCS = ["README.md", "README.en.md", "CONTRIBUTING.md", "docs/CONTRIBUTING.md"]
@@ -193,14 +199,28 @@ def audit_face(label: str, docs: list[str], ci_dirs: list[Path]) -> bool:
     return clean
 
 
+def public_docs() -> list[str]:
+    """公开侧文档路径：优先导出产物，其次旧目录；都没有返回空表。"""
+    for docs in PUBLIC_DOCS_CANDIDATES:
+        if all((ROOT / d).is_file() for d in docs):
+            return docs
+    for docs in PUBLIC_DOCS_CANDIDATES:
+        if (ROOT / docs[0]).is_file():
+            return docs
+    return []
+
+
 def main() -> int:
-    has_export = (ROOT / "export").is_dir()
     faces: list[tuple[str, list[str], list[Path]]] = []
-    if has_export:
+    docs = public_docs()
+    if docs:
         public_ci = ROOT / "export" / ".github" / "workflows"
-        faces.append(("公开仓口径", PUBLIC_DOCS, [public_ci] if public_ci.is_dir() else []))
+        faces.append(("公开仓口径", docs, [public_ci] if public_ci.is_dir() else []))
         faces.append(("内部仓口径", INTERNAL_DOCS, discover_ci_dirs()))
     else:
+        # T-241：不再静默退化成「一面 100%」——明确告诉读者公开侧没被审
+        print("NOTICE: 公开侧不可用（缺 build/export-public/README.md 与 export/README.md）"
+              "→ 按单侧口径只审内部仓；公开面执行率本轮未测。")
         faces.append(("单仓口径", FALLBACK_DOCS, discover_ci_dirs()))
 
     all_clean = True

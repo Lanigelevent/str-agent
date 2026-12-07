@@ -33,6 +33,9 @@ FILES = {
     "report": VERIFY_DIR / "VerifyReport.kt",
     "oauth": ROOT / "data/src/main/kotlin/com/stragent/data/OAuthResourceServer.kt",
     "injection": ROOT / "core/src/main/kotlin/com/stragent/core/security/PromptInjectionHeuristics.kt",
+    # T-242：全仓唯一 XML 解析入口（XXE 六道防线）——此前触发面覆盖了 core/security，
+    # 但 FILES 里没有它，变异跑 25–35 分钟却一个变异体都不产生。
+    "safeXml": ROOT / "core/src/main/kotlin/com/stragent/core/security/SafeXml.kt",
 }
 
 # T-152：每个文件域有独立测试域（module, test-pattern）；缺省仍打 verify 包
@@ -41,6 +44,7 @@ TEST_SCOPES = {
     "report": (":core:test", "com.stragent.core.verify.*"),
     "oauth": (":data:test", "com.stragent.data.OAuthResourceServerTest*"),
     "injection": (":core:test", "com.stragent.core.security.*"),
+    "safeXml": (":data:test", "com.stragent.data.XxeRegressionTest*"),
 }
 
 MUTANTS = [
@@ -309,9 +313,10 @@ MUTANTS = [
     dict(
         id="oauth-scope-check-removed",
         file="oauth",
-        note="scope 校验移除",
-        old='if (missing.isNotEmpty()) return OAuthVerdict.InsufficientScope(missing)',
-        new='if (false) { return OAuthVerdict.InsufficientScope(missing) }',
+        note="scope 校验移除（verifyForTool 不再拒绝）",
+        # S2.6 之后 verify 不再查作用域，锚点随实现迁到 verifyForTool
+        old='            if (needed !in verdict.scopes) {',
+        new='            if (false) {',
     ),
     dict(
         id="oauth-signature-inverted",
@@ -348,6 +353,38 @@ MUTANTS = [
         note="R8 中文解码载荷致盲",
         old='(?:解码|解密|还原)',
         new='(?:解码X|解密|还原)',
+    ),
+    # ---------- T-242：XXE 防线（SafeXml，core/security 域）----------
+    # 单点变异体预期会**存活**：SafeXml KDoc 明说 ①②③ 与 ⑤ 是两条独立冗余防线，
+    # 只关一条仍挡得住（D4 P-181 逐条负控实证）。保留它们是为了让「防线被整体削弱」
+    # 这件事在变异报告里有一类可观测对象；杀死率阈值 ≥80% 不受影响。
+    dict(
+        id="xxe-external-general-enabled",
+        file="safeXml",
+        note="外部通用实体解禁（本地文件读 / SSRF 那一路）",
+        old="        factory.setFeature(EXTERNAL_GENERAL, false)",
+        new="        factory.setFeature(EXTERNAL_GENERAL, true)",
+    ),
+    dict(
+        id="xxe-external-parameter-enabled",
+        file="safeXml",
+        note="外部参数实体解禁（经参数实体间接拉取）",
+        old="        factory.setFeature(EXTERNAL_PARAMETER, false)",
+        new="        factory.setFeature(EXTERNAL_PARAMETER, true)",
+    ),
+    dict(
+        id="xxe-load-external-dtd-enabled",
+        file="safeXml",
+        note="外部 DTD 加载解禁",
+        old="        factory.setFeature(LOAD_EXTERNAL_DTD, false)",
+        new="        factory.setFeature(LOAD_EXTERNAL_DTD, true)",
+    ),
+    dict(
+        id="xxe-secure-processing-off",
+        file="safeXml",
+        note="JAXP 安全处理关闭（第 ⑤ 道防线）",
+        old="        factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)",
+        new="        factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, false)",
     ),
 ]
 

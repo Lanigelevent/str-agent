@@ -47,7 +47,6 @@ private const val LIST_TTL_MS = 60_000L
  * 也是客户端在 `_meta."io.modelcontextprotocol/clientCapabilities".extensions`
  * 里的声明键。
  */
-private const val TASKS_EXTENSION_ID = "io.modelcontextprotocol/tasks"
 
 /**
  * T-154：响应侧统一字节闸。默认 4MB（请求侧上限 8MB 的一半——回执不该比请求大），
@@ -83,6 +82,8 @@ internal class McpTaskDispatch(
     private val log: StructuredLogger,
     /** T-155：目录裁剪谓词——返回「当前不应下发的工具名集合」，每次 tools/list 现取（运行时授权可变） */
     private val catalogHiddenNames: () -> Set<String> = { emptySet() },
+    /** T-252：调度期授权（目录隐藏 ≠ 能力删除）；返回 false 即拒绝该工具调用 */
+    private val dispatchAllowed: (String) -> Boolean = { true },
 ) {
     /** 当前对外可见的完整工具集（固定工具 + 动态工具） */
     private fun allTools(): List<AgentTool> =
@@ -216,6 +217,12 @@ internal class McpTaskDispatch(
                         Messages.get("error.unknown_tool").replace("{0}", name)
                     },
                 )
+            // T-252：调度期授权——db_* 等能力即使出现在目录里，未授权也必须拒绝执行
+            if (!dispatchAllowed(McpToolNames.exposed(name))) {
+                throw McpInvalidParamsException(
+                    "工具「$name」当前未授权（宿主未开启该能力）",  // lint:allow zh-first（用户面中文输出，D19/D21）
+                )
+            }
             // 上游链路（T-056）：`_meta.traceparent`（W3C trace-context）给出调用方 trace，
             // 本服务的 tools/call span 与工具内部 span 都挂上去；坏 header 只是「没有上游链路」。
             val remoteParent = traceparentOf(params)
@@ -267,25 +274,28 @@ internal class McpTaskDispatch(
         //   tasks/get    → `GetTaskResult`（resultType=complete + DetailedTask）
         //   tasks/update → `UpdateTaskResult`（**空确认**；交付 inputResponses）
         //   tasks/cancel → `CancelTaskResult`（**空确认**）
-        "tasks/get" -> taskStore.snapshot(liveTask(params))
+        "tasks/get" -> taskStore.snapshot(liveTask(taskStore, params, McpSessionContext.currentPrincipal()))  // S2.7
         "tasks/update" -> {
             val taskId = taskIdOf(params)
-            val task = taskStore.get(taskId) ?: throw McpInvalidParamsException(unknownTaskMessage(taskId))
+            val principal = McpSessionContext.currentPrincipal()  // S2.7
+            val task = taskStore.get(taskId, principal) ?: throw McpInvalidParamsException(unknownTaskMessage(taskId))
             // 官方：inputResponses 交付给等待输入的任务（未知/已满足的 key 一律忽略）
             val responses = params["inputResponses"] as? JsonObject
             if (responses != null && responses.isNotEmpty()) {
                 taskStore.deliverAnswers(
                     taskId,
+                    principal,
                     responses.mapValues { (_, value) -> value as? JsonObject ?: JsonObject(emptyMap()) },
                 )
             }
             // 兼容：仓内既有语义（非官方字段）——ttlMs 续期保活
-            taskTtlOf(params)?.let { taskStore.update(taskId, it) }
+            taskTtlOf(params)?.let { taskStore.update(taskId, principal, it) }
             buildJsonObject { put("resultType", "complete") }
         }
         "tasks/cancel" -> {
             val taskId = taskIdOf(params)
-            taskStore.requestCancel(taskId) ?: throw McpInvalidParamsException(unknownTaskMessage(taskId))
+            val principal = McpSessionContext.currentPrincipal()  // S2.7
+            taskStore.requestCancel(taskId, principal) ?: throw McpInvalidParamsException(unknownTaskMessage(taskId))
             buildJsonObject { put("resultType", "complete") }
         }
 
@@ -382,8 +392,9 @@ internal class McpTaskDispatch(
         taskInputFlow: Boolean = false,
     ): JsonObject {
         val sessionId = McpSessionContext.current()
+        val principal = McpSessionContext.currentPrincipal()  // S2.7
         val task = try {
-            taskStore.create(McpToolNames.exposed(name), sessionId, taskTtlOf(taskMeta))
+            taskStore.create(McpToolNames.exposed(name), sessionId, principal, taskTtlOf(taskMeta))
         } catch (e: IllegalStateException) {
             // 容量满 = 当前服务状态下无法受理：-32602 让客户端稍后重试，而不是假装拿到任务
             throw McpInvalidParamsException(e.message ?: "任务数已达上限")  // lint:allow zh-first（用户面中文输出，迁自 McpBridge 原基线）
@@ -414,7 +425,7 @@ internal class McpTaskDispatch(
                 // 工具没理会取消、自己跑完了：如实记 completed（结果可用，不假装取消成功）
                 taskStore.complete(task.id, envelope)
             } catch (cancelled: McpRequestCancelledException) {
-                taskStore.cancel(task.id, cancelled.message)
+                taskStore.cancel(task.id, task.principal, cancelled.message)  // S2.7：worker 用 task.principal  // lint:allow zh-first
             } catch (error: Throwable) {
                 // 任务线程的失败不能静默：落 FAILED，客户端轮询能看到原因与下一步动作（T-079）
                 val message = error.message ?: error.javaClass.simpleName
@@ -472,7 +483,7 @@ internal class McpTaskDispatch(
                 if (round > McpTaskStore.MAX_INPUT_ROUNDS) {
                     throw IllegalStateException("输入轮次超过上限（${McpTaskStore.MAX_INPUT_ROUNDS}）")  // lint:allow zh-first（用户面中文输出，任务失败原因）
                 }
-                val future = taskStore.awaitInput(task.id, mapOf(ask.key to inputRequestEnvelope(ask)))
+                val future = taskStore.awaitInput(task.id, task.principal, mapOf(ask.key to inputRequestEnvelope(ask)))  // S2.7
                     ?: throw IllegalStateException("任务已不存在，无法等待输入")  // lint:allow zh-first（用户面中文输出，任务失败原因）
                 val delivered = awaitAnswers(future, task)
                     ?: throw IllegalStateException("等待客户端输入超时（${McpTaskStore.INPUT_WAIT_MS / 60_000} 分钟）")  // lint:allow zh-first（用户面中文输出，任务失败原因）
@@ -518,58 +529,6 @@ internal class McpTaskDispatch(
      * T-166：客户端是否声明了官方 Tasks 扩展能力
      * （`_meta."io.modelcontextprotocol/clientCapabilities".extensions."io.modelcontextprotocol/tasks"`）。
      */
-    private fun clientDeclaresTasksExtension(params: JsonObject): Boolean {
-        val meta = params["_meta"] as? JsonObject ?: return false
-        val capabilities = meta["io.modelcontextprotocol/clientCapabilities"] as? JsonObject ?: return false
-        val extensions = capabilities["extensions"] as? JsonObject ?: return false
-        return extensions.containsKey(TASKS_EXTENSION_ID)
-    }
-
-    /** 取在途/未过期任务；不存在统一按 -32602 报「未知或已过期」 */
-    private fun liveTask(params: JsonObject): McpTaskStore.Task {
-        val taskId = taskIdOf(params)
-        return taskStore.get(taskId) ?: throw McpInvalidParamsException(unknownTaskMessage(taskId))
-    }
-
-    private fun taskIdOf(params: JsonObject): String =
-        (params["taskId"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
-            ?: throw McpInvalidParamsException("缺少 taskId（tasks/get|update|cancel 的必填参数）")  // lint:allow zh-first（用户面中文输出，迁自 McpBridge 原基线）
-
-    private fun unknownTaskMessage(taskId: String): String =
-        "未知或已过期的任务：$taskId（终态任务保留 ${McpTaskStore.DEFAULT_TTL_MS / 60_000} 分钟后清理）"  // lint:allow zh-first（用户面中文输出，迁自 McpBridge 原基线）
-
-    /**
-     * 任务 TTL：`ttlMs` 数字优先，其次 `ttl` 的 ISO-8601 时长（`PT30M`）；
-     * 都不给返回 null（交给 [McpTaskStore] 用默认值，`tasks/update` 即「续一期」）。
-     */
-    private fun taskTtlOf(params: JsonObject): Long? {
-        (params["ttlMs"] as? JsonPrimitive)?.content?.toLongOrNull()?.let { return it }
-        val iso = (params["ttl"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
-        return runCatching { java.time.Duration.parse(iso).toMillis() }.getOrElse {
-            throw McpInvalidParamsException("ttl 不是合法的 ISO-8601 时长：$iso")  // lint:allow zh-first（用户面中文输出，迁自 McpBridge 原基线）
-        }
-    }
-
-    /** 解析 `params._meta.traceparent`（W3C trace-context）；缺失/非法一律 null——不阻断调用 */
-    private fun traceparentOf(params: JsonObject): OtelSpanContext? {
-        val raw = ((params["_meta"] as? JsonObject)?.get("traceparent") as? JsonPrimitive)
-            ?.takeIf { it.isString }?.content ?: return null
-        return W3cTraceparent.parse(raw)?.toContext()
-    }
-
-    /**
-     * T-166：任务失败时给官方 `error.code` 的 JSON-RPC 错误码（按异常类型映射）。
-     * 客户端据此区分「改参数能好」（-32602）与「服务端故障」（-32603）。
-     */
-    private fun errorCodeOf(error: Throwable): Int = when (error) {
-        is McpInvalidParamsException -> -32602
-        is McpMethodNotFoundException -> -32601
-        is McpHeaderMismatchException -> -32020
-        is McpUnsupportedProtocolVersionException -> -32022
-        is McpRequestCancelledException -> -32800
-        else -> McpTaskStore.DEFAULT_ERROR_CODE
-    }
-
     /**
      * 给一次工具调用套上 OTel span（T-056 / D17 G-16）与 metrics 埋点（T-065），并沿
      * [McpTraceContext] 把链路交给工具实现（报告的根 span 挂到这条链上）。
@@ -683,44 +642,6 @@ internal class McpTaskDispatch(
         // 提示缩小请求范围或改走导出。
         ResponseCap.check(envelope)
         return envelope
-    }
-
-    /**
-     * T-079（W-3）：把工具执行异常包装成 `isError` 结果回执（MCP 规范：执行错误进结果、
-     * 协议错误走 JSON-RPC error）。回执三件套：
-     *   content text    = 错误消息 + 「下一步：动作」（客户端只展示 text 也能看到动作）
-     *   structuredContent = {ok:false, error, nextAction}（客户端程序化取动作）
-     *   isError = true
-     * 调用点在 [tracedTool] 外层——metrics/追踪已按异常记完 error 状态，这里只包装。
-     */
-    private fun toolErrorEnvelope(e: Exception): JsonObject {
-        val message = e.message ?: e.javaClass.simpleName
-        val nextAction = ErrorActions.nextAction(message)
-        val text = Messages.get("error.next_action_prefix").replace("{0}", "$message\n$nextAction")
-        return buildJsonObject {
-            // T-163：执行错误也是 Result（isError:true），不是协议错误帧——同样带判别字段
-            put("resultType", "complete")
-            put(
-                "content",
-                JsonArray(
-                    listOf(
-                        buildJsonObject {
-                            put("type", "text")
-                            put("text", text)
-                        },
-                    ),
-                ),
-            )
-            put(
-                "structuredContent",
-                buildJsonObject {
-                    put("ok", false)
-                    put("error", message)
-                    put("nextAction", nextAction)
-                },
-            )
-            put("isError", true)
-        }
     }
 
     /**

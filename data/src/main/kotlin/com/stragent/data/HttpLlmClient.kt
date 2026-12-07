@@ -511,10 +511,15 @@ class HttpLlmClient(
         } catch (e: java.net.ConnectException) {
             throw networkFailure(e)
         } catch (e: java.io.IOException) {
+            // T-251：取消（hedge 落败 / 用户取消）会以线程中断形态出现在读取路径上——
+            // 不能报成「网络异常，请检查网络」
+            if (Thread.currentThread().isInterrupted) {
+                throw StepError(com.stragent.core.ai.STEP_ERR_CANCELLED, "请求已取消", retryable = false)  // lint:allow zh-first（用户面中文输出，D19/D21）
+            }
             throw networkFailure(e)
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
-            throw networkFailure(e)
+            throw StepError(com.stragent.core.ai.STEP_ERR_CANCELLED, "请求已取消", retryable = false)  // lint:allow zh-first（用户面中文输出，D19/D21）
         }
     }
 

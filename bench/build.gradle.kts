@@ -5,7 +5,12 @@ plugins {
     id("org.jetbrains.kotlin.jvm")
 }
 kotlin {
-    jvmToolchain(17)
+    // T-257：固定 vendor 为 Amazon Corretto——其 CDN（corretto.aws）可达性与稳定性优于
+    // Temurin 的 GitHub Release（本机实测后者 HEAD 失败）；foojay 按此 vendor 自动下载。
+    jvmToolchain {
+        languageVersion.set(org.gradle.jvm.toolchain.JavaLanguageVersion.of(17))
+        vendor.set(org.gradle.jvm.toolchain.JvmVendorSpec.AMAZON)
+    }
 }
 dependencies {
     api(project(":core"))
@@ -14,15 +19,18 @@ dependencies {
     api(project(":engine-duckdb"))
     // T-075 并发压测基线：McpBridge（真实 HTTP 传输 + 4+64 线程池语义）在 data 模块
     api(project(":data"))
-    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    api(libs.kotlinx.serialization.json)
     // T-057 外部基准：Spider 2.0-Lite 的 SQLite 题要用 JDBC 执行 SQL 并读回结果。
     // 3.46.1.3 内置 SQLite 3.46.1，含 math 函数（radians/sin/asin...），
     // Airlines 的 haversine 题依赖它；版本与 AI 侧 3.46.1.3 对齐。
-    implementation("org.xerial:sqlite-jdbc:3.46.1.3")
+    implementation(libs.sqlite.jdbc)
     // sqlite-jdbc 用 slf4j 1.7 API 打日志；无绑定时 JDBC 会在 stderr 提示。
     // 门禁日志要干净，装 NOP 绑定（不引入日志实现）。
-    runtimeOnly("org.slf4j:slf4j-nop:1.7.36")
-    testImplementation(kotlin("test"))
+    runtimeOnly(libs.slf4j.nop)
+    testImplementation(kotlin("test-junit5"))
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.vintage)
+    testRuntimeOnly(libs.junit.launcher)
 }
 
 // 外部 SQL 基准单独入口（T-057）：数据缺省时显式 SKIP 并退出 0。

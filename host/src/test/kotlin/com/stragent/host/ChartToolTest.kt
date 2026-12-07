@@ -254,14 +254,18 @@ class ChartToolTest {
     }
 
     @Test
-    fun heatmap_chart_produces_echarts_option_with_svg_fallback() {
+    fun heatmap_chart_produces_echarts_option_and_marks_svg_unsupported() {
         val b = bootstrap()
         try {
             val dsId = import(b, regionSalesCsv)
             val result = render(b, dsId, "heatmap")
             assertEquals("heatmap", result["chartType"]!!.jsonPrimitive.content)
-            val svg = result["svg"]!!.jsonPrimitive.content
-            assertTrue(svg.contains("暂不支持 SVG") || svg.contains("svg"), "SVG 应有回退提示")
+            // T-247：不再返回占位假图——svg 为 null，另有显式 svgError
+            assertTrue(result["svg"] is kotlinx.serialization.json.JsonNull, "非 SVG 类型不得返回占位图")
+            assertTrue(
+                result["svgError"]!!.jsonPrimitive.content.contains("暂不支持 SVG"),
+                "应显式说明 SVG 不支持",
+            )
             assertTrue(result.containsKey("echartsOption"), "应包含 echartsOption 字段")
             val opt = result["echartsOption"]!!.jsonObject
             assertEquals("heatmap", opt["series"]!!.jsonArray[0].jsonObject["type"]!!.jsonPrimitive.content)
