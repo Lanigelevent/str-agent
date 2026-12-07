@@ -9,7 +9,10 @@ class DatabaseGuardTest {
 
     @Test
     fun `数据库文件必须位于 STRAGENT_HOME 或临时目录`() {
-        val outside = "jdbc:duckdb:C:/Windows/str-agent-forbidden-${System.nanoTime()}.duckdb"
+        // 从文件系统根取一个必然在 home/tmp 之外的路径：Windows 的 C:/Windows 在
+        // Linux 上是相对路径，会落回 user.home 反而被放行（GitHub run 75 实证）。
+        val root = java.io.File(System.getProperty("java.io.tmpdir")).absoluteFile.toPath().root
+        val outside = "jdbc:duckdb:" + root.resolve("str-agent-forbidden-${System.nanoTime()}.duckdb")
         val e = assertFailsWith<IllegalArgumentException> {
             DatabaseConnectionStore.connect(outside, null, null)
         }
