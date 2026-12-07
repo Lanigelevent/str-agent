@@ -1,0 +1,39 @@
+# 依赖版本单一来源（T-257）。模块 build 文件一律通过 libs.* 访问，禁止再写死版本。
+[versions]
+kotlin = "2.4.21"
+kotlinx-serialization = "1.9.0"
+kotlinx-coroutines = "1.10.2"
+duckdb = "2.0.1.0"
+pdfbox = "3.0.7"
+batik = "1.17"
+sqlite = "3.46.1.3"
+slf4j = "1.7.36"
+bcv = "0.18.2"
+junit = "5.10.5"
+detekt = "1.23.8"
+cyclonedx = "3.6.1"
+# T-265：属性测试基座（不变量；不替代金标/对抗语料）
+kotest = "6.2.7"
+
+[libraries]
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
+duckdb-jdbc = { module = "org.duckdb:duckdb_jdbc", version.ref = "duckdb" }
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+batik-transcoder = { module = "org.apache.xmlgraphics:batik-transcoder", version.ref = "batik" }
+batik-codec = { module = "org.apache.xmlgraphics:batik-codec", version.ref = "batik" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
+slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
+
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-vintage = { module = "org.junit.vintage:junit-vintage-engine" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+bcv = { id = "org.jetbrains.kotlinx.binary-compatibility-validator", version.ref = "bcv" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
+cyclonedx = { id = "org.cyclonedx.bom", version.ref = "cyclonedx" }
