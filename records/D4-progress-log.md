@@ -2157,4 +2157,15 @@
 - 四处同值核对：README×2 的许可表格行/已知差异行/许可证节改为「两端一致」，徽章仍 Apache-2.0；`docs/THIRD-PARTY.md` 待确认行关闭；`docs/MIGRATION-2026-12-03.md` 待办改写为已完成；`export-public.py` 注释更正。
 - 机检：手册 `verify_readmes.py --root` **TOTAL ERRORS: 0**（两版各 10 链接、结构/目录/双语 0 错误）；`lint`/`check-docs`/`export-public` 复跑见本批提交说明。
 - **未推送**。
+### 条目 P-289 · 双端推送与 CI 收口（2026-12-07，用户授权推送）
+- **推送**：`python scripts/publish.py` 走七阶段（门禁 → 内部 Git 服务 push → 导出索引 → GitHub 双写 → 双端 CI 终态）。内部 Git 服务 `e3e8224..9a9449e4`；GitHub 公开镜像 main **`164c009aec`**（导出仓 HEAD 与远端逐 sha 相等）。四项自证：ahead/behind **0/0**、未推提交为空、`ls-remote`=`rev-parse`=`9a9449e4`。
+- **过程中真实缺陷（逐条修复并重跑）**：
+  1. `cd35a28`：导出索引 `git add` 被 `core.quotepath` 转义（`records/D8-è...`）卡住，内部 Git 服务 已推而 GitHub 未同步——后续所有 git 调用加 `-c core.quotepath=false`。
+  2. `4167ad9` / `eda7c3b` / `9a9449e`：校验和只覆盖了 test/runtime 面；`apiCheck`、`:bench:jacocoTestReport`（jacocoAnt/ASM 9.9）、`cyclonedxBom`（Kotlin 2.4.0 编译器 + klib commonizer 配置）在 CI/干净环境各自暴露缺口，逐面补齐；SBOM 面用 Gradle 自带 `--write-verification-metadata sha256` 一次收齐。全新 `GRADLE_USER_HOME` 的 `test+jacoco` 复验绿。
+  3. `344ac0c`：内部 Git 服务 smoke 探针仍只在根 `build.gradle.kts` 找插件 id（T-257 后已迁版本目录）→ 两文件同查；负控（删别名即红）实证。
+  4. `d46ac58`：导出白名单漏了 `gradle/libs.versions.toml`，GitHub 构建 `libs.*` 解析失败 → 补导并在导出树实跑 `test+apiCheck` 绿。
+  5. `8def9b0`：`DatabaseGuardTest` 负控写死 `C:/Windows`，Linux 上成相对路径落回 `user.home` 被放行 → 改从文件系统根取外部路径。
+- **CI 终态**：内部 Git 服务 最终 run **#304 success**（`9a9449e4`，Windows）；GitHub run **#78 success**（`164c009a`，Ubuntu，12 步全绿：test/覆盖率/文档/apiCheck/工具面/lint/SBOM）。
+- **诚实边界**：发布脚本在 内部 Git 服务 轮询期遇到一次**瞬时 401**（同一 token 随后恢复）而提前退出；已手工复核 #304 为 success，并给 `wait_ci` 加"连续错误 ≤3 次的重试"（终态判据不变）。本次 GitHub 外部基准按数据缺失 SKIP，未产生差异证据。
+- 手册跟踪表/`profiles/str-agent.json` 已回写（license=consistent，HEAD/CI 指向本轮）。
 
