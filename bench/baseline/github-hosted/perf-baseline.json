@@ -1,0 +1,51 @@
+[
+  {
+    "name": "perf-baseline-tier1-parse",
+    "baselineMs": 112,
+    "baselineMemoryMb": 0,
+    "samplesMs": [
+      112
+    ]
+  },
+  {
+    "name": "perf-baseline-tier1-resident",
+    "baselineMs": 0,
+    "baselineMemoryMb": 26,
+    "samplesMs": [
+      0
+    ],
+    "samplesMemoryMb": [
+      26
+    ]
+  },
+  {
+    "name": "perf-baseline-tier1-peak",
+    "baselineMs": 0,
+    "baselineMemoryMb": 63,
+    "samplesMs": [
+      0
+    ],
+    "samplesMemoryMb": [
+      63
+    ]
+  },
+  {
+    "name": "brief-latency-10000x20",
+    "baselineMs": 447,
+    "baselineMemoryMb": 0,
+    "samplesMs": [
+      447
+    ]
+  },
+  {
+    "name": "brief-latency-10000x20-peak",
+    "baselineMs": 0,
+    "baselineMemoryMb": 136,
+    "samplesMs": [
+      0
+    ],
+    "samplesMemoryMb": [
+      136
+    ]
+  }
+]

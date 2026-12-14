@@ -2174,3 +2174,8 @@
 - **修复**：`BenchProfile`（`bench/src/main/kotlin/com/stragent/bench/BenchProfile.kt`）按 runner 类别隔离基线——`-Pbench.profile=<name>` 使并发基线、性能回归基线与 large-data 门限走 `bench/baseline/<name>/`（`limits.json` 提供 `largeDataAggregateLimitMs`）；默认路径与 2s 门限字节不变，判定规则（3×/1-3/1.2×-1.5×）不动，只改「和谁比」。`heavy-gates` 固定带 `-Pbench.profile=github-hosted`（门限 8000ms：实测 2.9–4.6s 留同类余量，真退化仍远超），并加一次性 `update-baseline` dispatch 开关 + artifact 上传（SHA 钉 `ea165f8d…`）。
 - **机检**：`:bench:test` 60 例绿（新增 `BenchProfileTest` 3 例：路径口径 / 门限覆盖与回退 / 非法名拒绝）；`-Pbench.profile=github-hosted` 本地实跑 13 套件全 PASS，报告标注「门限 8000ms，profile=github-hosted」，并发基线缺失显式 WARN；默认口径实跑 13 套件全 PASS，门限回到 2000ms 且无 profile 注记。
 - **待引导**：首轮发布后 dispatch `update-baseline=true` 采集 github-hosted 并发基线 artifact 并提交入库；随后普通 dispatch 复验（结果回写本条）。
+### 条目 P-291 · github-hosted 基线引导采集入库（2026-12-14）
+- **采集**：发布 #1 后 dispatch `heavy-gates`（run **49269188377**，`update-baseline=true`，ubuntu-26.04 托管 runner，导出 HEAD `68409314ce`）——bench **944/944 ALL PASS**（`large-data` 13/13，门限 8000ms；`concurrency-baseline` 9/9）；artifact `bench-baseline-github-hosted` 下载核对后入库（`limits.json` 与仓内字节一致）。
+- **入库值**：`bench/baseline/github-hosted/concurrency-baseline.json`——fastP50/P95 41–44ms（c4/c16/c64 同量级）、longP50/P95 81–86ms、QPS c4 84.0 / c16 332.5 / c64 1153.2；`bench/baseline/github-hosted/perf-baseline.json`——tier1 parse 112ms、驻留 26MB、采样峰值 63MB（profile 首跑值；后续 `update-baseline` 按既有纪律保留并追加样本窗口）。与失败 run 的实测（fastP95 42–49ms、c4 QPS 83–85）同量级，属同类机器正常范围。
+- **判定未放宽**：宽倍数规则（延迟 >3×/2×、QPS </3、</2）与 perf 1.2×/1.5× 一字未动；large-data 8000ms 只缩放绝对门（同类机器真退化 2×+ 仍红）。
+- **待验证**：发布 #2 后普通 dispatch 复验（结果回写）。
