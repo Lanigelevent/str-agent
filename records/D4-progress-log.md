@@ -2179,3 +2179,7 @@
 - **入库值**：`bench/baseline/github-hosted/concurrency-baseline.json`——fastP50/P95 41–44ms（c4/c16/c64 同量级）、longP50/P95 81–86ms、QPS c4 84.0 / c16 332.5 / c64 1153.2；`bench/baseline/github-hosted/perf-baseline.json`——tier1 parse 112ms、驻留 26MB、采样峰值 63MB（profile 首跑值；后续 `update-baseline` 按既有纪律保留并追加样本窗口）。与失败 run 的实测（fastP95 42–49ms、c4 QPS 83–85）同量级，属同类机器正常范围。
 - **判定未放宽**：宽倍数规则（延迟 >3×/2×、QPS </3、</2）与 perf 1.2×/1.5× 一字未动；large-data 8000ms 只缩放绝对门（同类机器真退化 2×+ 仍红）。
 - **待验证**：发布 #2 后普通 dispatch 复验（结果回写）。
+### 条目 P-292 · github-hosted 定时门禁复验通过（2026-12-14）
+- **复验**：发布 #2（导出 HEAD `8be0a59944`）后普通 dispatch `heavy-gates`（run **49272183734**，不带 updateBaseline）——bench **944/944 ALL PASS**（`large-data` 13/13、`concurrency-baseline` 9/9，无 WARN/FAIL），externalBench 与 mutation 步骤随 job 全绿。同一工作流、同一提交族在 run #1（12-07）/run #2（12-14 03:46，均 failure）由红转绿，证明改的是 runner 类别基线口径而非放宽判据。
+- **发布终态**：发布 #1（`4619d3f`）内部 Git 服务/GitHub CI 均绿（GitHub 导出 HEAD `68409314ce`）；发布 #2（`04b61ca`）内部 Git 服务/GitHub CI 均绿（`8be0a59944`）。
+- **后续**：每周一 02:17 UTC schedule 按 github-hosted 基线运行；托管 runner 硬件代际变化造成漂移时，走一次性 `update-baseline=true` dispatch 滚动基线（旧样本窗口按既有纪律保留追加）。
