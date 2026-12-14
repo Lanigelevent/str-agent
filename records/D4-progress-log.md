@@ -2169,3 +2169,8 @@
 - **诚实边界**：发布脚本在 内部 Git 服务 轮询期遇到一次**瞬时 401**（同一 token 随后恢复）而提前退出；已手工复核 #304 为 success，并给 `wait_ci` 加"连续错误 ≤3 次的重试"（终态判据不变）。本次 GitHub 外部基准按数据缺失 SKIP，未产生差异证据。
 - 手册跟踪表/`profiles/str-agent.json` 已回写（license=consistent，HEAD/CI 指向本轮）。
 
+### 条目 P-290 · 公开端定时性能门禁的 runner 类别基线（2026-12-14，方案 1 用户裁定）
+- **现象**：GitHub 公开镜像 `heavy-gates`（周一 schedule）两次运行（12-07 run #1 / 12-14 run #2；后者与 12-07 推送 CI 绿 run #78 同一提交 `c2366fca`）均倒在 bench：`large-data` 聚合 4578/2920ms（门限 2000ms）；`concurrency-baseline` fastP95 42–49ms（基线 3–4ms，>3× 判红）、QPS 83–318（基线 264–1153，<1/3 判红）。两次数字高度一致（非随机抖动）→ 托管共享 runner 与录基线机器存在系统性 4–10× 单线程性能差；GitHub 推送 CI 不跑 bench，故长期只在定时任务翻红。
+- **修复**：`BenchProfile`（`bench/src/main/kotlin/com/stragent/bench/BenchProfile.kt`）按 runner 类别隔离基线——`-Pbench.profile=<name>` 使并发基线、性能回归基线与 large-data 门限走 `bench/baseline/<name>/`（`limits.json` 提供 `largeDataAggregateLimitMs`）；默认路径与 2s 门限字节不变，判定规则（3×/1-3/1.2×-1.5×）不动，只改「和谁比」。`heavy-gates` 固定带 `-Pbench.profile=github-hosted`（门限 8000ms：实测 2.9–4.6s 留同类余量，真退化仍远超），并加一次性 `update-baseline` dispatch 开关 + artifact 上传（SHA 钉 `ea165f8d…`）。
+- **机检**：`:bench:test` 60 例绿（新增 `BenchProfileTest` 3 例：路径口径 / 门限覆盖与回退 / 非法名拒绝）；`-Pbench.profile=github-hosted` 本地实跑 13 套件全 PASS，报告标注「门限 8000ms，profile=github-hosted」，并发基线缺失显式 WARN；默认口径实跑 13 套件全 PASS，门限回到 2000ms 且无 profile 注记。
+- **待引导**：首轮发布后 dispatch `update-baseline=true` 采集 github-hosted 并发基线 artifact 并提交入库；随后普通 dispatch 复验（结果回写本条）。

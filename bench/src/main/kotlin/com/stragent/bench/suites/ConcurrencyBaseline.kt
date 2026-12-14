@@ -1,6 +1,7 @@
 package com.stragent.bench.suites
 
 import com.stragent.core.ports.AgentTool
+import com.stragent.bench.BenchProfile
 import com.stragent.bench.fixtures.MapPrefs
 import com.stragent.bench.model.SuiteResult
 import com.stragent.data.AbilityDatasets
@@ -41,7 +42,9 @@ import kotlin.math.ceil
  *  - 指标：快查/长任务各自 P50/P95（最近邻秩取上档，ms）、错误率、QPS（总调用/墙钟）；
  *  - 门禁（宽，与 perf-baseline 同纪律——紧阈值只会产出假红，价值在数字随提交可对比）：
  *      错误率必须为 0；快查 P95 ≤ 2000ms；长任务 P95 ≤ 5000ms；
- *      基线对比（`bench/baseline/concurrency-baseline.json`，工作目录 = 仓库根）：
+ *      基线对比（`bench/baseline/concurrency-baseline.json`，工作目录 = 仓库根；
+ *      命名 profile 下为 `bench/baseline/<profile>/concurrency-baseline.json`，
+ *      只在同类 runner 环境内比较，见 BenchProfile）：
  *      延迟 >3× FAIL、>2× WARN；QPS <基线/3 FAIL、</2 WARN；基线缺键不对比（硬阈值兜底）。
  */
 fun runConcurrencyBaseline(updateBaseline: Boolean = false): SuiteResult {
@@ -101,10 +104,11 @@ fun runConcurrencyBaseline(updateBaseline: Boolean = false): SuiteResult {
             saveConcurrencyBaseline(baselineFile, flat)
         }
 
+        val profileNote = if (BenchProfile.name.isEmpty()) "" else "；profile=${BenchProfile.name}"
         val notes = results.joinToString("；") { m ->
             "c${m.level}: 快查 P50/P95=${m.fastP50}/${m.fastP95}ms，长任务 P50/P95=${m.longP50}/${m.longP95}ms，" +
                 "错误率=${m.errorRate}，QPS=${m.qps}"
-        } + if (warnings.isEmpty()) "" else "；⚠ " + warnings.joinToString("；")
+        } + profileNote + if (warnings.isEmpty()) "" else "；⚠ " + warnings.joinToString("；")
 
         return SuiteResult(
             name = "concurrency-baseline",
@@ -210,7 +214,7 @@ internal fun compareConcurrency(
 }
 
 internal fun defaultConcurrencyBaselineFile(): File =
-    File(System.getProperty("user.dir") ?: ".", "bench/baseline/concurrency-baseline.json")
+    BenchProfile.concurrencyBaselineFile(File(System.getProperty("user.dir") ?: "."))
 
 internal fun loadConcurrencyBaseline(file: File): MutableMap<String, Double>? = try {
     val obj = Json.parseToJsonElement(file.readText(Charsets.UTF_8)).jsonObject

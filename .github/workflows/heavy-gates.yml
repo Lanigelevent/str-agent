@@ -1,11 +1,23 @@
 # 重型门禁（定时）：评测基座 13 套件 + 外部 SQL 基准 + 变异测试。
 # 每周跑一次，另可手动触发——这些命令随 README/CONTRIBUTING 声明，
 # 但分钟级满载，不挤占 PR 的 30 分钟预算（gate-audit 的「schedule 候选」口径）。
+#
+# runner 类别基线（2026-12-14）：本工作流跑在 GitHub 托管共享 runner 上，
+# 单线程微延迟比录制仓库基线的机器慢 4–10 倍（run #1/#2 实证：fastP95 42–49ms
+# vs 基线 3–4ms、QPS 83–318）——性能套件统一带 `-Pbench.profile=github-hosted`，
+# 基线/门限读写 bench/baseline/github-hosted/，只在同类环境内比较（见 BenchProfile）。
+# 引导采集：workflow_dispatch 勾 update-baseline 跑一次，下载 artifact 提交入库；
+# 平时（schedule）不带该开关，profile 基线缺失显式 WARN，不伪造通过。
 name: heavy-gates
 on:
   schedule:
     - cron: "17 2 * * 1"   # 每周一 02:17 UTC（错峰，避开整点）
   workflow_dispatch:
+    inputs:
+      update-baseline:
+        description: "采集 github-hosted 性能基线（引导用；下载 artifact 提交后勿再勾选）"
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -28,7 +40,16 @@ jobs:
       - name: Install CJK fonts (PDF/Batik rendering)
         run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk fonts-wqy-microhei fontconfig
       - name: Bench suites (13 套件；外部基准缺数据时显式 SKIP)
-        run: ./gradlew :bench:benchmark --no-daemon
+        env:
+          UPDATE_BASELINE: ${{ inputs.update-baseline == true && '-Pbench.updateBaseline' || '' }}
+        run: ./gradlew :bench:benchmark --no-daemon -Pbench.profile=github-hosted $UPDATE_BASELINE
+      - name: 上传 runner 类别基线（仅引导采集 run）
+        if: ${{ always() && inputs.update-baseline == true }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bench-baseline-github-hosted
+          path: bench/baseline/github-hosted/
+          retention-days: 7
       - name: External SQL bench (缺数据显式 SKIP，下降 >5% 红)
         run: ./gradlew :bench:externalBench --no-daemon
       - name: Mutation verify (校验器变异测试，杀死率 ≥ 80%)

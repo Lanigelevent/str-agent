@@ -1,5 +1,6 @@
 package com.stragent.bench.suites
 
+import com.stragent.bench.BenchProfile
 import com.stragent.bench.model.SuiteResult
 import com.stragent.engine.duckdb.DuckDbEngine
 import java.io.File
@@ -17,7 +18,8 @@ import java.io.File
  * 口径：
  *  - 合成 CSV 完全确定性（分类 = i % 7，数值 = 确定性公式），真值在生成时同步算出；
  *  - tier-2 用 `fromCsvFile` 直接读文件（read_csv），全程不把数据搬进 JVM 堆；
- *  - 断言：分组标签与计数精确相等、数值相对容差 1e-9；聚合耗时设硬门（2s）。
+ *  - 断言：分组标签与计数精确相等、数值相对容差 1e-9；聚合耗时设硬门（默认 2s，
+ *    命名 profile 按 `bench/baseline/<profile>/limits.json` 缩放，见 BenchProfile）。
  *
  * 行数可用 `-Dbench.largeData.rows=N` 覆盖（默认 500 万）。
  */
@@ -58,6 +60,7 @@ fun runLargeData(): SuiteResult {
     var loadMs = 0L
     var aggregateMs = 0L
     var observedRows = -1
+    val limitMs = BenchProfile.largeDataLimitMs()
     val loadStart = System.nanoTime()
 
     DuckDbEngine.fromCsvFile(file).use { engine ->
@@ -89,9 +92,9 @@ fun runLargeData(): SuiteResult {
             if (ok) passed += 1 else failures.add("$expectedLabel: count=${actual.count}/$expectedCount value=${actual.value}/$expectedSum")
         }
 
-        // 耗时硬门（D10 验收：500 万行聚合 < 2s）
+        // 耗时硬门（D10 验收：500 万行聚合 < 2s；命名 profile 按 runner 类别缩放）
         total += 1
-        if (aggregateMs < 2000) passed += 1 else failures.add("聚合耗时 ${aggregateMs}ms ≥ 2000ms")
+        if (aggregateMs < limitMs) passed += 1 else failures.add("聚合耗时 ${aggregateMs}ms ≥ ${limitMs}ms")
     }
     file.delete()
 
@@ -104,10 +107,14 @@ fun runLargeData(): SuiteResult {
         total = total + highCardinality.total,
         failures = (failures + highCardinality.failures).take(12),
         notes = "合成 $rowCount 行 CSV：生成 ${writeMs}ms，tier-2 读入 ${loadMs}ms，" +
-            "聚合 ${aggregateMs}ms（门限 2000ms），真值逐分组比对（相对容差 1e-9）。" +
+            "聚合 ${aggregateMs}ms（门限 ${limitMs}ms${profileSuffix()}），真值逐分组比对（相对容差 1e-9）。" +
             "另含超高基数场景：${highCardinality.notes}",
     )
 }
+
+/** notes 里标注生效的 runner profile（默认环境不加噪）。 */
+private fun profileSuffix(): String =
+    if (BenchProfile.name.isEmpty()) "" else "，profile=${BenchProfile.name}"
 
 /**
  * 超高基数维度场景：100 万行、**每个维度值唯一**。
@@ -118,6 +125,7 @@ fun runLargeData(): SuiteResult {
 private fun runHighCardinalityCase(): SuiteResult {
     val rows = 1_000_000
     val topN = 8
+    val limitMs = BenchProfile.largeDataLimitMs()
     var passed = 0
     var total = 0
     val failures = mutableListOf<String>()
@@ -164,9 +172,9 @@ private fun runHighCardinalityCase(): SuiteResult {
             failures.add("其余汇总不对：${rest?.label}/${rest?.value}")
         }
 
-        // ④ 耗时硬门（topN 场景 < 2s）
+        // ④ 耗时硬门（topN 场景 < 2s；命名 profile 按 runner 类别缩放）
         total += 1
-        if (aggregateMs < 2000) passed += 1 else failures.add("超高基数聚合耗时 ${aggregateMs}ms ≥ 2000ms")
+        if (aggregateMs < limitMs) passed += 1 else failures.add("超高基数聚合耗时 ${aggregateMs}ms ≥ ${limitMs}ms")
     }
     file.delete()
 
@@ -175,6 +183,6 @@ private fun runHighCardinalityCase(): SuiteResult {
         passed = passed,
         total = total,
         failures = failures.take(6),
-        notes = "$rows 行 / 维度值全唯一，topN=$topN 聚合 ${aggregateMs}ms（门限 2000ms）。",
+        notes = "$rows 行 / 维度值全唯一，topN=$topN 聚合 ${aggregateMs}ms（门限 ${limitMs}ms${profileSuffix()}）。",
     )
 }

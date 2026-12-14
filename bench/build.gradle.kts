@@ -47,6 +47,8 @@ tasks.register("externalBench", JavaExec::class) {
 // 评测任务：运行主入口，产物写入 build/reports/
 // 用法：gradle --offline :bench:benchmark
 //       gradle --offline :bench:benchmark -Pbench.updateBaseline   （通过后覆盖性能基线）
+//       gradle --offline :bench:benchmark -Pbench.profile=github-hosted
+//         （runner 类别基线：基线/门限读写 bench/baseline/<profile>/，见 BenchProfile）
 tasks.register("benchmark", JavaExec::class) {
     group = "verification"
     description = "运行 str-agent 评测基座，输出量化评分卡（13 套件）"
@@ -56,6 +58,10 @@ tasks.register("benchmark", JavaExec::class) {
     args = buildList {
         add(out.absolutePath)
         if (project.hasProperty("bench.updateBaseline")) add("--update-baseline")
+    }
+    // runner 类别 profile 以系统属性透传（BenchProfile 读取）；默认不设 = 仓库既有基线
+    (project.findProperty("bench.profile") as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let {
+        systemProperty("stragent.bench.profile", it)
     }
     // T-085：并发基线 c64 需要 64 条并发 keep-alive 连接；JDK 客户端缓存默认
     // http.maxConnections=5（每目标地址只留 5 条空闲连接）——预热建立的 64 条连接

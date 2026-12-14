@@ -22,7 +22,8 @@ import kotlinx.serialization.json.put
  *   - 退化 ≥ 20% → WARN（ratio ≥ 1.2）
  *   - 退化 ≥ 50% → FAIL（ratio ≥ 1.5）
  *
- * 基线文件：bench/baseline/perf-baseline.json（JSON 数组，可往返读写）。
+ * 基线文件：bench/baseline/perf-baseline.json（JSON 数组，可往返读写；
+ * 命名 profile 下为 bench/baseline/<profile>/perf-baseline.json，见 BenchProfile）。
  */
 class PerfRegression(private val baselineFile: File = defaultBaselineFile()) {
 
@@ -215,13 +216,11 @@ class PerfRegression(private val baselineFile: File = defaultBaselineFile()) {
     }
 
     companion object {
-        private const val BASELINE_DIR = "bench/baseline"
-        private const val BASELINE_FILE = "$BASELINE_DIR/perf-baseline.json"
         private const val WARN_RATIO = 1.2
         private const val FAIL_RATIO = 1.5
 
         fun defaultBaselineFile(): File =
-            File(System.getProperty("user.dir") ?: ".", BASELINE_FILE)
+            BenchProfile.perfBaselineFile(File(System.getProperty("user.dir") ?: "."))
 
         /**
          * 写入基线（本次实测值即下次对比的基线）。

@@ -21,6 +21,7 @@ The authoritative build version lives in `build.gradle.kts`.
 
 ### Fixed
 
+- **Runner-class baselines for the scheduled heavy gates**: the weekly `heavy-gates` workflow runs on shared GitHub-hosted runners that are 4-10x slower than the machine class the performance baselines were recorded on, so the bench step failed even though no code regressed. Bench profiles (`-Pbench.profile=github-hosted`) now keep per-class concurrency and perf-regression baselines plus a class-specific large-data threshold; the verdict rules are unchanged.
 - Restored the missing user quickstart section in the Chinese public README (the table of contents already linked to it).
 
 ## [1.1.0] - 2026-10-31

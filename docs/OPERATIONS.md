@@ -179,7 +179,7 @@ docker compose down         # 停止（数据卷保留）
 | 内部 Git 服务（本仓） | `.内部 Git 服务/workflows/smoke.yml` | ①smoke 探针：工作区结构、wrapper 与 `gradle/verification-metadata.xml` 在位、`distributionSha256Sum` 已固定、金标检出后必须 LF；②build-gate：JDK 17 校验 → `test jacocoTestReport -Pcoverage` → `coverage-gate.py` → `:bench:benchmark` → `:bench:externalBench` → `gen-report-libs.py --check` → `lint.py` + `check-docs.py`；超时 30 分钟 |
 | 内部 Git 服务 | `.内部 Git 服务/workflows/mutation.yml` | 校对器变异门（杀死率门槛） |
 | 内部 Git 服务 | `.内部 Git 服务/workflows/renovate.yml` | Renovate 定时工作流（`RENOVATE_TOKEN` secret 由运维配置；未配则失败） |
-| GitHub（公开镜像） | `ci.yml` + `heavy-gates.yml`（纯文本提及，公开端文件不在本检出） | 徽章指向 ci.yml |
+| GitHub（公开镜像） | `ci.yml` + `heavy-gates.yml`（源文件在本仓 `export/.github/workflows/`，按叠加白名单导出） | 徽章指向 ci.yml；`heavy-gates` 每周一跑 bench / externalBench / mutation，性能套件统一带 `-Pbench.profile=github-hosted`——基线/门限读写 `bench/baseline/github-hosted/`，只在同类 runner 内比较（口径见 `TESTING.md`） |
 
 - 触发：push `master` / `main`、`pull_request`、`workflow_dispatch`；按需重跑走 Actions API。
 - **CI runner**：自托管 Windows CI 执行器（注册名 `stragent-win-02`，标签 `windows`，host 模式）；启动器显式设置 `JAVA_HOME`、`PATH`（含用户级 Python 与 Git）、`PYTHONIOENCODING=utf-8`、`PYTHONUTF8=1`、`GRADLE_USER_HOME`。必须用启动器启动（否则作业可能被旧 runner 抢走并 `python: command not found`）。当前无服务化/无自启，任务管理器结束进程即停；换机重注册先吊销旧注册再取 registration-token。

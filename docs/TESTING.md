@@ -71,6 +71,7 @@
 - **覆盖率**：口径 = core / str-agent / data / engine-duckdb / host 五模块合并 LINE；bench 不计入；JaCoCo 必须 `-Pcoverage` 显式开启。基线 `bench/baseline/coverage-baseline.json`（2026-10-29 实测写入 87.87%，容差 0.1pp）；当前值以 `coverage-gate.py` 现场输出为准。
 - **性能回归门**：与 `bench/baseline/perf-baseline.json` 逐指标对比，**WARN ≥ 1.2×、FAIL ≥ 1.5×**；WARN 只提示，FAIL 使 `:bench:benchmark` 退出 1。基线只在「本轮无 FAIL 且显式 `-Pbench.updateBaseline`」时覆盖，退化值不会被写成新基线。
 - **分布样本口径**：基线条目可带 `samplesMs` / `samplesMemoryMb`；样本 ≥3 条时判据自动稳健化——**中位数**作基线、**FAIL = max(1.5×中位, P90×1.1)**；`-Pbench.updateBaseline` 刷新时保留并追加样本窗口（最近 13 条）。
+- **runner 类别基线**：`-Pbench.profile=<name>`（如 `github-hosted`）把并发基线、性能回归基线与 large-data 门限切到 `bench/baseline/<name>/`（`limits.json` 的 `largeDataAggregateLimitMs` 缩放绝对门限），只在同类机器内比较；不传时沿用仓库既有基线与 2s 门限。判定规则（3× / 1-3 / 1.2×-1.5×）不变。公开镜像 `heavy-gates` 固定带 `github-hosted`，该 profile 基线由一次性 `update-baseline` dispatch 采集、下载 artifact 后提交入库。
 - **测量纪律**：100K 行解析与采样峰值取 **min-of-5**（每轮先 GC）；共享 runner 单次测量噪声可达 ±25%，最小值才是回归检测应使用的统计量。跨机只作趋势。
 - **驻留内存口径**：解析结束后显式 GC、数据集仍被强引用时的堆增量。
 - **外部基准基线**：`bench/external/baseline/external-baseline.json` 入库，首跑缺失直接失败；缺数据 SKIP 不是通过。
