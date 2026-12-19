@@ -1801,3 +1801,27 @@ T-179 的 review 分发测试暴露真旁路：verifyReport 的 normalize 用 NU
 **交付**：①`core/review`：`ReviewDocument` 模型、7 段报告生成器、数字归一/溯源（百分比、万元/亿元、合计与占比对拍）、公式安全求值（四则 + SUM/AVERAGE/MIN/MAX/COUNT + 区域）、图表/公式/合并/隐藏/批注修订检查、5 套规范档案与自定义条款；②`data/review`：docx/xlsx/pptx 零依赖解析（图表、公式、合并单元格、隐藏行/列/表/幻灯片/文字、批注、修订、页眉页脚、链接、公式）；③`host`：`stragent_review_document`（PDF/图片/链接/文本适配 + SSRF 防护 + 可选联网核实 + 手机/语音呈现）与 `stragent_route_intent`（四类意图、歧义模型回退、一次提示词强化、低置信澄清、通道约束）；④文档与两条 Skill 入口。
 **判据与证据**：`:core:test --tests "com.stragent.core.review.*" --tests "com.stragent.core.interaction.*"`（23 例）、`:data:test --tests "com.stragent.data.review.*"`（4 例）、`:host:test --tests "com.stragent.host.Review*"`（11 例）全绿；全量 **1741 例 / 0 失败 / 11 跳过**（core 765 / str-agent 112 / data 352 / engine-duckdb 5 / host 447 / bench 60）；覆盖率 **91.28% ≥ 基线下限 91.02%**；工具面 52 条默认 / 58 条 db 授权；`lint.py`/`check-docs.py`/`apiCheck`/`detekt` 全绿；`tool-surface-snapshot.py` 52 条一致。发布：内部 Git 服务 `5fa3fac` run **#313 success**，GitHub 镜像 `96acc26a` run **#83 success**，双端 `PUBLISH COMPLETE`（四项自证 local==内部 Git 服务；GitHub 脱敏双写 96acc26a）。
 **边界（诚实）**：审阅是确定性基线，不替代人工签批；PDF 表格为文本行启发式；图表趋势线/多轴配对、图片读数与规范解释仍需人工复核；联网核实只在 `useWeb=true` 时执行；图片/扫描 PDF 在视觉不可用时降级而不是假装已读。
+
+## T-269 · 发布顺序前移：内部 Git 服务 CI 先绿再同步 GitHub（R-01）｜ P1 ｜ **已完成（2026-12-19）**
+**背景**：`scripts/publish.py` 原顺序是 push → stage → sync GitHub → verify → 等 内部 Git 服务 CI → 等 GitHub CI；内部 CI 红时公开仓已被写入，违反维护手册「任一步失败必须未触碰后续远端」。
+**交付**：阶段顺序改为 `push 内部 Git 服务 → wait 内部 Git 服务 → stage export → sync GitHub → verify → wait GitHub`；新增 `PHASE_ORDER` 与三条自测（内部 Git 服务 等待先于同步、同步先于 GitHub 等待）；`--self-test` 27 项通过。
+**判据与证据**：`publish.py --self-test` 27 项通过（含阶段顺序与负控）；`publish.py --dry-run` 全量门禁通过，日志 `build/publish-dryrun-1.1.1-3.log`。
+**边界**：负控是顺序断言，不做真实强制红 CI 演练；导出目录在 内部 Git 服务 CI 前已由门禁生成，但只落本地，不触达 GitHub。
+
+## T-270 · 发布门禁用例计数与 cleanTest（R-02）｜ P1 ｜ **已完成（2026-12-19）**
+**背景**：`gradle test` 可能 UP-TO-DATE，旧结果会让门禁假绿；发布日志没有用例总数。
+**交付**：`GATES_HEAVY` 的 test 命令加 `cleanTest`；新增 JUnit XML 汇总，打印 `TEST RESULTS: files/total/failures/errors/skipped`；无结果或 failures/errors 非零即失败；自测含 XML 计数。
+**判据与证据**：dry-run 打印 `TEST RESULTS: files=294 total=1741 failures=0 errors=0 skipped=11`，门禁通过。
+**边界**：只统计 `*/build/test-results/test/TEST-*.xml`，不解析 Gradle 控制台文本。
+
+## T-271 · 本地发布接入覆盖率门禁（R-03）｜ P1 ｜ **已完成（2026-12-19）**
+**背景**：覆盖率此前只在 CI 跑；本地一键发布不检查覆盖率。
+**交付**：`jacoco_cached()` 检测 Gradle 缓存中的 `org.jacoco.agent`；有则跑 `test jacocoTestReport -Pcoverage` + `coverage-gate.py`，无则打印显式 `COVERAGE SKIP`；不把缺依赖伪装成通过。
+**判据与证据**：dry-run 覆盖率 91.28%（下限 91.02%），变更行 1/1；`jacoco_cached()` 为 true。
+**边界**：缓存检测是可用性判断，不代表报告一定成功；报告失败仍按门禁失败处理。
+
+## T-272 · 维护手册 README 根路径修正（R-04）｜ P2 ｜ **已完成（2026-12-19）**
+**背景**：`C:/Users/<user>/Desktop/项目维护手册/tools/readme-roots.json` 的 `str-agent` 指向不存在的 `C:/Users/<user>/Desktop/docs-rebuild/str-agent`。
+**交付**：改为 `C:/Users/<user>/Desktop/agent/str-agent`；JSON 可解析，条目路径存在。
+**判据与证据**：JSON 解析通过，`str-agent` 路径存在；`str-agent-clone` 未动。
+**边界**：只改路径，不重排其他项目根；`str-agent-clone` 仍指向同一目录（既有配置，未动）。

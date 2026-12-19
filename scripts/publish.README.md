@@ -1,6 +1,6 @@
 # publish.py — 一键双仓发布（D4 P-270）
 
-把「本地门禁 → 内部 Git 服务 push → 导出 → 索引刷新 → GitHub 双写 → 验证」收进一个入口。
+把「本地门禁 → 内部 Git 服务 push → 内部 Git 服务 CI 绿 → 导出索引 → GitHub 双写 → 验证 → GitHub CI 绿」收进一个入口。
 任一段失败即停，默认跑**全量门禁**。
 
 ## 用法
@@ -12,17 +12,18 @@ python scripts/publish.py --message "docs: ..."   # 覆盖公开仓 commit messa
 python scripts/publish.py --self-test        # 纯函数自测（零网络零凭据）
 ```
 
-## 六阶段
+## 七阶段
 
 | 阶段 | 动作 | 失败处理 |
 |---|---|---|
 | 0 前置 | 工作区无 tracked 改动、无非白名单未跟踪、与 origin/master 同步、token 文件与 JDK17 在位 | 立即中止，列出 BLOCKER |
-| 1 门禁 | lint / check-docs / secret-scan ×2 / sync self-test / gen-report-libs --check → gradle test / apiCheck / bench → export gate | 任一 exit≠0 即停 |
+| 1 门禁 | lint / check-docs / secret-scan ×2 / sync self-test / gen-report-libs --check → `cleanTest test`（打印用例总数）/ apiCheck / bench → 覆盖率（`jacocoTestReport -Pcoverage` + `coverage-gate.py`，缺 JaCoCo 时显式 SKIP）→ export gate | 任一 exit≠0 即停 |
 | 2 推送 | `git push origin master` | 中止，不进入双写 |
-| 3 导出 | 阶段 1 的 export gate 已完成（含四重脱敏 gate） | — |
-| 4 索引 | `git add -u` + 显式 untracked 路径，**不用 `git add -A`** | 中止 |
+| 3 内部 Git 服务 CI | 按 `head_sha` 等 内部 Git 服务 run 到 `completed+success` | **红了立即停，绝不进入 GitHub 同步** |
+| 4 索引 | 导出已在阶段 1 完成；`git add -u` + 显式 untracked 路径，**不用 `git add -A`** | 中止 |
 | 5 双写 | `sync-public-repo.py <message> <sha>`（fork guard / mode 感知 / 同源双写） | 中止 |
-| 6 验证 | local == origin/master + **两仓 CI 终态必须 `conclusion=success`** | 不等即中止 |
+| 6 验证 | local == origin/master | 中止 |
+| 7 GitHub CI | 按导出仓 HEAD 等 GitHub run 到 `completed+success` | 不等即中止 |
 
 ## CI 终态判据
 
@@ -31,7 +32,7 @@ python scripts/publish.py --self-test        # 纯函数自测（零网络零凭
 - `queued` / `in_progress` → pending，轮询至终态（默认 25 分钟超时）。
 - 按 `head_sha` **精确匹配**目标 run——不拿旧 run 的绿冒充本次提交；无目标 run 显式失败，delta=0 也不假绿。
 - 内部 Git 服务：`INTERNAL_GIT_TOKEN` + Actions API（list 的 `head_commit` 为空，须逐条 detail 取 `head_sha`）；GitHub：复用 token 文件。
-- `--self-test` 22 判据，含 CI 负控（completed+null 必红）与零网络 HTTP 桩。
+- `--self-test` 27 判据，含 CI 负控（completed+null 必红）、阶段顺序（内部 Git 服务 等待先于 GitHub 同步）、`cleanTest` 与 JUnit XML 计数、零网络 HTTP 桩。
 
 ## 环境变量
 
@@ -50,5 +51,5 @@ python scripts/publish.py --self-test        # 纯函数自测（零网络零凭
 
 ## 自测
 
-`--self-test` 覆盖 10 判据，含负控：ahead / behind / dirty / 非法未跟踪必须拦，
+`--self-test` 覆盖 27 判据，含负控：ahead / behind / dirty / 非法未跟踪必须拦，
 `add -A` 必须不出现在 stage 计划中。与 `secret-scan --self-test`、`sync --self-test` 同构。

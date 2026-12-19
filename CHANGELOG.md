@@ -6,6 +6,14 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 The authoritative build version lives in `build.gradle.kts`.
 
+## [1.1.1] - 2026-12-19
+
+### Fixed
+
+- **The release pipeline waits for internal CI before touching the public mirror**: a red internal build could previously leave the public repository already written. The order is now push 内部 Git 服务 → wait 内部 Git 服务 green → stage export → sync GitHub → wait GitHub green, with a self-test pinning the order.
+- **Release gates no longer trust Gradle's up-to-date state**: the heavy gate runs `cleanTest test` and parses the JUnit XML, failing on zero results or any failure.
+- **Local releases run the coverage gate**: `jacocoTestReport -Pcoverage` plus `coverage-gate.py`, with an explicit SKIP only when the JaCoCo agent is absent from the Gradle cache.
+
 ## [Unreleased]
 
 ### Added

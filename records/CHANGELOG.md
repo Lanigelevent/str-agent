@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-19
+
+### Fixed
+- **Publish pipeline now waits for 内部 Git 服务 CI before touching GitHub (R-01/T-269)**: the one-click release used to push 内部 Git 服务, stage the export, sync the public mirror, and only then poll either CI. A red internal build could therefore leave the public repository already written. The phase order is now `push 内部 Git 服务 -> wait 内部 Git 服务 green -> stage export -> sync GitHub -> verify -> wait GitHub green`; the self-test pins the ordering so a future edit cannot silently move the sync back in front of the internal gate. Honest limit: the negative test is an ordering assertion, not a live forced-red CI run.
+- **Release gates no longer trust Gradle's up-to-date state (R-02/T-270)**: the heavy gate runs `cleanTest test`, then parses every `*/build/test-results/test/TEST-*.xml` and prints total/failures/errors/skipped. A run that produces no results, or results with failures, fails the gate explicitly.
+- **Local releases run the coverage gate (R-03/T-271)**: `jacocoTestReport -Pcoverage` plus `coverage-gate.py` now run in the local publish pipeline. If `org.jacoco.agent` is absent from the Gradle cache, the pipeline prints an explicit `COVERAGE SKIP` instead of pretending the check ran.
+- **Maintenance-manual README verifier points at the real repository (R-04/T-272)**: `tools/readme-roots.json` had `str-agent` mapped to the non-existent `C:/Users/<user>/Desktop/docs-rebuild/str-agent`; it now points at `C:/Users/<user>/Desktop/agent/str-agent`.
+
 ## [Unreleased]
 
 ### Added
