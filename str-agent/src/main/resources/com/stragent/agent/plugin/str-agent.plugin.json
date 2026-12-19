@@ -5,7 +5,7 @@
   "kind": "agent-engine",
   "version": "1.1.0",
   "schemaVersion": 2,
-  "description": "数据分析 Agent 引擎：报告/追问/审查/编辑部多 Agent，自带 stragent_* 能力契约与 localhost:7787 MCP 服务（任何 MCP 宿主即插即用）。纯插件形态，由宿主装载，本身不独立运行。",
+  "description": "数据分析 Agent 引擎：报告/追问/审查/编辑部多 Agent，并提供独立方案审阅与四类意图路由，自带 stragent_* 能力契约与 localhost:7787 MCP 服务（任何 MCP 宿主即插即用）。纯插件形态，由宿主装载，本身不独立运行。",
   "inject": [
     { "id": "model", "role": "CONSUMER", "contract": "LlmClient", "description": "OpenAI 兼容 /chat/completions 推理服务（提供方：宿主或 the reference harness llm 缝）" },
     { "id": "storage", "role": "CONSUMER", "contract": "DatasetStore", "description": "键值文档存储（报告草稿/索引；提供方：宿主 storage 缝）" },

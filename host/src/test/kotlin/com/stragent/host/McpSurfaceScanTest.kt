@@ -30,7 +30,7 @@ class McpSurfaceScanTest {
 
     @Test
     fun `扫01 命名与描述质量——前缀规范且描述非空有引导`() {
-        assertEquals(50, tools.size) // T-155/T-190/S3.4/S3.5 默认形态（沙箱未开裁受控计算 2 条 + 视觉未就绪裁 analyze_image + db 未授权裁 db_* 6 条 + 语义导出/导入/校验 3 条）
+        assertEquals(52, tools.size) // T-155/T-190/S3.4/S3.5 + 审阅/路由两条默认形态（沙箱未开裁受控计算 2 条 + 视觉未就绪裁 analyze_image + db 未授权裁 db_* 6 条 + 语义导出/导入/校验 3 条）
         for (t in tools) {
             val o = t.jsonObject
             val name = str(o, "name")

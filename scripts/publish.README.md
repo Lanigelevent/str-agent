@@ -45,7 +45,7 @@ python scripts/publish.py --self-test        # 纯函数自测（零网络零凭
 
 - **`--dry-run` 零外部写**：不 push、不 API POST/PATCH，只跑门禁。
 - **`git add -A` 恒不用**：导出仓索引用 `add -u` + 显式路径（自测含负控）。
-- **前置检查拦漂移**：ahead/behind≠0、dirty、非白名单未跟踪（如 `junk.tmp`）全部拦下；`.reference-harness/` / `.zwork/` 属会话产物，白名单放行。
+- **前置检查拦漂移**：ahead/behind≠0、dirty、非白名单未跟踪（如 `junk.tmp`）全部拦下；`.reference-harness/` / `.zwork/` / `.box-agent/` / `memory/` 属会话产物或本地记忆，白名单放行（均不进公开仓）。
 - **凭据不外泄**：token 只读文件，不打印；本脚本不进公开仓（`export-public.py` 排除列表 + gate 校验）。
 
 ## 自测

@@ -59,7 +59,7 @@
 | tier-1 | Kotlin 内存分析引擎：≤ 10,000 行、可逐行回溯，**报告路径恒走此档** |
 | tier-2 | DuckDB 列式引擎：按 CSV 文件路径直接读，数据不进 JVM 堆；只服务探索与中间聚合，不生成报告 |
 | 数据契约 | 四条冻结的 `stragent_*` 工具（import / column_profile / group_aggregate / list_rows），由跨语言金标逐字段对拍 |
-| MCP 工具面 | 运行时注册表注册 56 条（按部署形态下发：默认 50 条，`db_*` 6 条经授权才出现在目录）；全部 `stragent_` 规范名；唯一事实源是代码，`tools/list` 现取 |
+| MCP 工具面 | 运行时注册表注册 61 条（按部署形态下发：默认 52 条；`db_*` 6 条经授权才出现，受控计算 2 条与视觉 1 条按授权/就绪裁剪）；全部 `stragent_` 规范名；唯一事实源是代码，`tools/list` 现取 |
 | OTel 追踪 | 可选标准追踪出口：`InsightTrace` 输出 `report.generate` + 阶段 span，`_meta.traceparent` 串起客户端调用；OTLP/HTTP 或 JSONL，未配置零成本 |
 | brief | 数据统计摘要（`buildDatasetBrief`），跨语言逐字节金标；报告提示词的数据底座 |
 | allowed_numbers | brief 抽出的数字白名单（自然值口径：`50.6%` → `0.506`、`24.1 万元` → `241000`）；白名单外的数字被判「未溯源」 |
@@ -100,7 +100,7 @@ host/          参考宿主 + 无头 MCP 服务器（装配层 + 对外工具面
 
 ### 5.2 core
 
-`csv`（分隔符探测、类型推断、确定性系统抽样 + SHA-256 指纹）、`io`（编码探测与 BOM）、`jsonl`（两遍流式扫描）、`dataset`（摘要/聚合/质量，`finalizeAggregate` 为两档共用收尾）、`stats`（同比/环比/交叉表/归因/Forecast/WhatIf/Regression/HypothesisTest，`AnalysisContract` 为契约单一事实源）、`brief`（逐字节金标）、`report`（章节规划、报告库、`WritingAudit`、`ReviewerAgent`、结构规则）、`verify`（`verifyReport`）、`ai`（`InsightOrchestrator` 经典流水线、`Followup`、提示词栈、截断续写）、`caliber`、`memory`、`semantic`（语义层与 `MetricDef`）、`ports`（`LlmClient` / `DatasetStore` / `PrefsStore` / `SearchClient` / `VisionClient`）、`engine`（`AnalysisEngine` + `EngineRouter`）、`chart`（4 类 SVG 渲染 + 8 类 ECharts option）、`compute`（受控表达式）、`eval`、`trace`（`InsightTrace` / `ProvenanceManifest` / `VisionManifest`）、`i18n`、`format` / `observability`。
+`csv`（分隔符探测、类型推断、确定性系统抽样 + SHA-256 指纹）、`io`（编码探测与 BOM）、`jsonl`（两遍流式扫描）、`dataset`（摘要/聚合/质量，`finalizeAggregate` 为两档共用收尾）、`review`（审阅模型、7 段报告、数字溯源、公式求值、规范条款、图表/合并/隐藏/批注修订检查）、`interaction`（四类意图路由、一次提示词强化、低置信澄清、手机/语音呈现约束）、`stats`（同比/环比/交叉表/归因/Forecast/WhatIf/Regression/HypothesisTest，`AnalysisContract` 为契约单一事实源）、`brief`（逐字节金标）、`report`（章节规划、报告库、`WritingAudit`、`ReviewerAgent`、结构规则）、`verify`（`verifyReport`）、`ai`（`InsightOrchestrator` 经典流水线、`Followup`、提示词栈、截断续写）、`caliber`、`memory`、`semantic`（语义层与 `MetricDef`）、`ports`（`LlmClient` / `DatasetStore` / `PrefsStore` / `SearchClient` / `VisionClient`）、`engine`（`AnalysisEngine` + `EngineRouter`）、`chart`（4 类 SVG 渲染 + 8 类 ECharts option）、`compute`（受控表达式）、`eval`、`trace`（`InsightTrace` / `ProvenanceManifest` / `VisionManifest`）、`i18n`、`format` / `observability`。
 
 ### 5.3 str-agent
 
@@ -112,11 +112,11 @@ host/          参考宿主 + 无头 MCP 服务器（装配层 + 对外工具面
 
 ### 5.4 data
 
-`FilePrefs` / `FileDatasetStore`（原子写、Base64url KV、POSIX 600）、`DatasetLibrary` / `ProjectStore`、`AbilityDatasetStore`（四条数据契约持久化，单集 32MB，启动 `restore()`）、`CaliberStore` / `SessionMemoryStore` / `SemanticStore`、`StepfunConfig` / `HttpLlmClient`（8 服务商配置与回退）、`OpenAiCompatibleVisionClient`、`XlsxParser` / `OdfDocxParser`（零依赖 ZIP+SAX）、`AbilityService` / `AbilityContracts` / `AbilityAgentTools`、`AnalysisToolSession`（工具面适配与网络工具过滤）、`McpBridge` / `McpStdio` / `McpFrames`（JSON-RPC 分发、Bearer、SSE、取消、进度）、`McpProtocol`（版本与生命周期）、`McpTaskStore`（Tasks 进程内有界）、`OAuthResourceServer`（RS256 JWT、JWKS、RFC 9728）、`ElicitationBroker`、`McpTraceContext`、`SessionRegistry`（按 `Mcp-Session-Id` 分桶的当前数据集指针）、`RateLimiter`、`ProvenanceRecorder` / `ProvenanceSanitizer`。
+`FilePrefs` / `FileDatasetStore`（原子写、Base64url KV、POSIX 600）、`DatasetLibrary` / `ProjectStore`、`AbilityDatasetStore`（四条数据契约持久化，单集 32MB，启动 `restore()`）、`CaliberStore` / `SessionMemoryStore` / `SemanticStore`、`StepfunConfig` / `HttpLlmClient`（8 服务商配置与回退）、`OpenAiCompatibleVisionClient`、`XlsxParser` / `OdfDocxParser`（零依赖 ZIP+SAX）、`review/`（docx/xlsx/pptx 审阅解析：图表、公式、合并、隐藏、批注、修订）、`AbilityService` / `AbilityContracts` / `AbilityAgentTools`、`AnalysisToolSession`（工具面适配与网络工具过滤）、`McpBridge` / `McpStdio` / `McpFrames`（JSON-RPC 分发、Bearer、SSE、取消、进度）、`McpProtocol`（版本与生命周期）、`McpTaskStore`（Tasks 进程内有界）、`OAuthResourceServer`（RS256 JWT、JWKS、RFC 9728）、`ElicitationBroker`、`McpTraceContext`、`SessionRegistry`（按 `Mcp-Session-Id` 分桶的当前数据集指针）、`RateLimiter`、`ProvenanceRecorder` / `ProvenanceSanitizer`。
 
 ### 5.5 host
 
-`StrAgentHostBootstrap`（装配 core 端口 → `StrAgentHostContext` → 装载插件；按环境装配 OTel 与 OAuth RS）、`HostMain`（`serve` / `--transport stdio|http` / `--manifest` / `--dsh-manifest` / `--token` / `--capabilities` / `--list-tools` / `kv-export` / `kv-import`）、`PluginMcpTools`、`ElicitationTools`、`ImportFileTool` / `ExportTool`、`ObjectStorage`（只读 GET、256MB、半截文件删除）、`ParquetImport`、`XlsxExporter` / `DocxExporter` / `PdfExporter` / `PptxExporter` / `HtmlDashboardExporter` / `LandingPageExporter`（内嵌图同源 SVG → PNG）、`CsvTierRouting` / `LargeCsvAggregateTool` / `LargeCsvProfileTool`、`DatabaseTool`（6 条只读工具）、`ChartTool` / `ForecastTool` / `WhatIfTool` / `RegressionTool` / `HypothesisTestTool` / `VisionTool` / `ProvenanceTool`、`ComputeTool` / `PythonCompute`、`WebUiPage` + `UiDashboardData`（`/ui` 驾驶舱与 `/events` SSE）、`JvmKeyStore`、`SsrfGuard`。
+`StrAgentHostBootstrap`（装配 core 端口 → `StrAgentHostContext` → 装载插件；按环境装配 OTel 与 OAuth RS）、`HostMain`（`serve` / `--transport stdio|http` / `--manifest` / `--dsh-manifest` / `--token` / `--capabilities` / `--list-tools` / `kv-export` / `kv-import`）、`PluginMcpTools`、`ElicitationTools`、`ImportFileTool` / `ExportTool`、`ObjectStorage`（只读 GET、256MB、半截文件删除）、`ParquetImport`、`XlsxExporter` / `DocxExporter` / `PdfExporter` / `PptxExporter` / `HtmlDashboardExporter` / `LandingPageExporter`（内嵌图同源 SVG → PNG）、`CsvTierRouting` / `LargeCsvAggregateTool` / `LargeCsvProfileTool`、`DatabaseTool`（6 条只读工具）、`ChartTool` / `ForecastTool` / `WhatIfTool` / `RegressionTool` / `HypothesisTestTool` / `VisionTool` / `ReviewTool`（审阅入口 + PDF/链接/图片适配）/ `RouteIntentTool` / `ProvenanceTool`、`ComputeTool` / `PythonCompute`、`WebUiPage` + `UiDashboardData`（`/ui` 驾驶舱与 `/events` SSE）、`JvmKeyStore`、`SsrfGuard`。
 
 ### 5.6 engine-duckdb 与 bench
 

@@ -416,6 +416,7 @@ class StrAgentHostBootstrap private constructor(
             otel, otelCostPer1kTokens, otelMetrics, recentReports, provenance,
             embeddingClient, rerankClient, queryDecomposer, chunkContextClient, blockSummarizerClient,
             vision, ocrVisionClient, textWarmup, elicitationBroker, usageLedger,
+            search = search,
             caliber = caliber,
         ),
         extraToolsProvider = { analysisSession.tools() },

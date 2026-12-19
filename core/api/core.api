@@ -1406,6 +1406,208 @@ public final class com/stragent/core/i18n/Messages {
 	public static synthetic fun get$default (Lcom/stragent/core/i18n/Messages;Ljava/lang/String;Ljava/util/Locale;ILjava/lang/Object;)Ljava/lang/String;
 }
 
+public final class com/stragent/core/interaction/EnhancedPrompt {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Z
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;)Lcom/stragent/core/interaction/EnhancedPrompt;
+	public static synthetic fun copy$default (Lcom/stragent/core/interaction/EnhancedPrompt;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;ILjava/lang/Object;)Lcom/stragent/core/interaction/EnhancedPrompt;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChanged ()Z
+	public final fun getNotes ()Ljava/util/List;
+	public final fun getOriginal ()Ljava/lang/String;
+	public final fun getPrompt ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/interaction/IntentContext {
+	public fun <init> ()V
+	public fun <init> (ZZLcom/stragent/core/interaction/InteractionIntent;)V
+	public synthetic fun <init> (ZZLcom/stragent/core/interaction/InteractionIntent;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Z
+	public final fun component3 ()Lcom/stragent/core/interaction/InteractionIntent;
+	public final fun copy (ZZLcom/stragent/core/interaction/InteractionIntent;)Lcom/stragent/core/interaction/IntentContext;
+	public static synthetic fun copy$default (Lcom/stragent/core/interaction/IntentContext;ZZLcom/stragent/core/interaction/InteractionIntent;ILjava/lang/Object;)Lcom/stragent/core/interaction/IntentContext;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHasDataset ()Z
+	public final fun getHasDocument ()Z
+	public final fun getLastIntent ()Lcom/stragent/core/interaction/InteractionIntent;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/interaction/IntentDecision {
+	public fun <init> (Lcom/stragent/core/interaction/InteractionIntent;DZLjava/lang/String;Ljava/util/Map;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Lcom/stragent/core/interaction/InteractionIntent;DZLjava/lang/String;Ljava/util/Map;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/stragent/core/interaction/InteractionIntent;
+	public final fun component2 ()D
+	public final fun component3 ()Z
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/util/Map;
+	public final fun component6 ()Ljava/util/List;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Lcom/stragent/core/interaction/InteractionIntent;DZLjava/lang/String;Ljava/util/Map;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/interaction/IntentDecision;
+	public static synthetic fun copy$default (Lcom/stragent/core/interaction/IntentDecision;Lcom/stragent/core/interaction/InteractionIntent;DZLjava/lang/String;Ljava/util/Map;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/interaction/IntentDecision;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAmbiguous ()Z
+	public final fun getClarification ()Ljava/lang/String;
+	public final fun getConfidence ()D
+	public final fun getEvidence ()Ljava/util/List;
+	public final fun getIntent ()Lcom/stragent/core/interaction/InteractionIntent;
+	public final fun getModelError ()Ljava/lang/String;
+	public final fun getModelReason ()Ljava/lang/String;
+	public final fun getNeedsClarification ()Z
+	public final fun getScores ()Ljava/util/Map;
+	public final fun getSource ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/stragent/core/interaction/IntentModel {
+	public abstract fun classify (Ljava/lang/String;Lcom/stragent/core/interaction/IntentContext;)Lcom/stragent/core/interaction/ModelIntent;
+}
+
+public final class com/stragent/core/interaction/IntentRouter {
+	public static final field INSTANCE Lcom/stragent/core/interaction/IntentRouter;
+	public final fun route (Ljava/lang/String;Lcom/stragent/core/interaction/IntentContext;Lcom/stragent/core/interaction/IntentModel;)Lcom/stragent/core/interaction/IntentDecision;
+	public static synthetic fun route$default (Lcom/stragent/core/interaction/IntentRouter;Ljava/lang/String;Lcom/stragent/core/interaction/IntentContext;Lcom/stragent/core/interaction/IntentModel;ILjava/lang/Object;)Lcom/stragent/core/interaction/IntentDecision;
+}
+
+public final class com/stragent/core/interaction/InteractionIntent : java/lang/Enum {
+	public static final field ANALYSIS Lcom/stragent/core/interaction/InteractionIntent;
+	public static final field FOLLOWUP Lcom/stragent/core/interaction/InteractionIntent;
+	public static final field GENERAL Lcom/stragent/core/interaction/InteractionIntent;
+	public static final field REVIEW Lcom/stragent/core/interaction/InteractionIntent;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getSuggestedTool ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/stragent/core/interaction/InteractionIntent;
+	public static fun values ()[Lcom/stragent/core/interaction/InteractionIntent;
+}
+
+public final class com/stragent/core/interaction/InteractionText {
+	public static final field CHANNEL_DESKTOP Ljava/lang/String;
+	public static final field CHANNEL_MOBILE Ljava/lang/String;
+	public static final field CHANNEL_VOICE Ljava/lang/String;
+	public static final field CLARIFY_GENERIC Ljava/lang/String;
+	public static final field INSTANCE Lcom/stragent/core/interaction/InteractionText;
+	public static final field PROMPT_MATERIAL Ljava/lang/String;
+	public static final field PROMPT_ROUTE Ljava/lang/String;
+	public static final field PROMPT_RULES Ljava/lang/String;
+	public static final field PROMPT_RULES_TEXT Ljava/lang/String;
+	public static final field PROMPT_TASK Ljava/lang/String;
+	public static final field ROUTE_ANALYSIS Ljava/lang/String;
+	public static final field ROUTE_FOLLOWUP Ljava/lang/String;
+	public static final field ROUTE_GENERAL Ljava/lang/String;
+	public static final field ROUTE_REVIEW Ljava/lang/String;
+	public static final field TABLE_TRUNCATED Ljava/lang/String;
+	public static final field TEXT_TRUNCATED Ljava/lang/String;
+	public static final field TOOL_ROUTE_CHANNEL Ljava/lang/String;
+	public static final field TOOL_ROUTE_DESC Ljava/lang/String;
+	public static final field TOOL_ROUTE_DRAFT Ljava/lang/String;
+	public static final field TOOL_ROUTE_HAS_DATASET Ljava/lang/String;
+	public static final field TOOL_ROUTE_HAS_DOCUMENT Ljava/lang/String;
+	public static final field TOOL_ROUTE_MODEL Ljava/lang/String;
+	public static final field TOOL_ROUTE_TEXT Ljava/lang/String;
+	public static final field TOOL_ROUTE_USE_MODEL Ljava/lang/String;
+	public static final field VOICE_TABLE_OMITTED Ljava/lang/String;
+	public final fun clarify (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class com/stragent/core/interaction/ModelIntent {
+	public fun <init> (Lcom/stragent/core/interaction/InteractionIntent;DLjava/lang/String;)V
+	public synthetic fun <init> (Lcom/stragent/core/interaction/InteractionIntent;DLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/stragent/core/interaction/InteractionIntent;
+	public final fun component2 ()D
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Lcom/stragent/core/interaction/InteractionIntent;DLjava/lang/String;)Lcom/stragent/core/interaction/ModelIntent;
+	public static synthetic fun copy$default (Lcom/stragent/core/interaction/ModelIntent;Lcom/stragent/core/interaction/InteractionIntent;DLjava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/interaction/ModelIntent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConfidence ()D
+	public final fun getIntent ()Lcom/stragent/core/interaction/InteractionIntent;
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/interaction/PromptEnhancer {
+	public static final field INSTANCE Lcom/stragent/core/interaction/PromptEnhancer;
+	public final fun enhance (Ljava/lang/String;Lcom/stragent/core/interaction/IntentDecision;Lcom/stragent/core/interaction/IntentContext;Lcom/stragent/core/interaction/ResponseChannel;)Lcom/stragent/core/interaction/EnhancedPrompt;
+	public static synthetic fun enhance$default (Lcom/stragent/core/interaction/PromptEnhancer;Ljava/lang/String;Lcom/stragent/core/interaction/IntentDecision;Lcom/stragent/core/interaction/IntentContext;Lcom/stragent/core/interaction/ResponseChannel;ILjava/lang/Object;)Lcom/stragent/core/interaction/EnhancedPrompt;
+}
+
+public final class com/stragent/core/interaction/ResponseChannel : java/lang/Enum {
+	public static final field Companion Lcom/stragent/core/interaction/ResponseChannel$Companion;
+	public static final field DESKTOP Lcom/stragent/core/interaction/ResponseChannel;
+	public static final field MOBILE Lcom/stragent/core/interaction/ResponseChannel;
+	public static final field VOICE Lcom/stragent/core/interaction/ResponseChannel;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLabel ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/stragent/core/interaction/ResponseChannel;
+	public static fun values ()[Lcom/stragent/core/interaction/ResponseChannel;
+}
+
+public final class com/stragent/core/interaction/ResponseChannel$Companion {
+	public final fun from (Ljava/lang/String;)Lcom/stragent/core/interaction/ResponseChannel;
+}
+
+public final class com/stragent/core/interaction/ResponseShaper {
+	public static final field INSTANCE Lcom/stragent/core/interaction/ResponseShaper;
+	public final fun policy (Lcom/stragent/core/interaction/ResponseChannel;)Lcom/stragent/core/interaction/ShapePolicy;
+	public final fun shape (Ljava/lang/String;Lcom/stragent/core/interaction/ResponseChannel;)Lcom/stragent/core/interaction/ShapedResponse;
+	public final fun stripMarkdown (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class com/stragent/core/interaction/ShapePolicy {
+	public fun <init> (IIIII)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun copy (IIIII)Lcom/stragent/core/interaction/ShapePolicy;
+	public static synthetic fun copy$default (Lcom/stragent/core/interaction/ShapePolicy;IIIIIILjava/lang/Object;)Lcom/stragent/core/interaction/ShapePolicy;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMaxBullets ()I
+	public final fun getMaxChars ()I
+	public final fun getMaxParagraphChars ()I
+	public final fun getMaxTableCols ()I
+	public final fun getMaxTableRows ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/interaction/ShapedResponse {
+	public fun <init> (Lcom/stragent/core/interaction/ResponseChannel;Ljava/lang/String;Ljava/lang/String;ZZLjava/util/List;)V
+	public synthetic fun <init> (Lcom/stragent/core/interaction/ResponseChannel;Ljava/lang/String;Ljava/lang/String;ZZLjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/stragent/core/interaction/ResponseChannel;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public final fun component6 ()Ljava/util/List;
+	public final fun copy (Lcom/stragent/core/interaction/ResponseChannel;Ljava/lang/String;Ljava/lang/String;ZZLjava/util/List;)Lcom/stragent/core/interaction/ShapedResponse;
+	public static synthetic fun copy$default (Lcom/stragent/core/interaction/ShapedResponse;Lcom/stragent/core/interaction/ResponseChannel;Ljava/lang/String;Ljava/lang/String;ZZLjava/util/List;ILjava/lang/Object;)Lcom/stragent/core/interaction/ShapedResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChannel ()Lcom/stragent/core/interaction/ResponseChannel;
+	public final fun getNotes ()Ljava/util/List;
+	public final fun getTablesTruncated ()Z
+	public final fun getText ()Ljava/lang/String;
+	public final fun getTruncated ()Z
+	public final fun getVoiceSummary ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/stragent/core/io/EncodingDetection {
 	public fun <init> (Ljava/lang/String;Ljava/nio/charset/Charset;Ljava/lang/String;I)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/nio/charset/Charset;Ljava/lang/String;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -3002,6 +3204,839 @@ public final class com/stragent/core/report/WritingRulesKt {
 	public static final fun getBANNED_WRITING_RULES ()Ljava/util/List;
 	public static final fun humanWritingBlock (Lcom/stragent/core/report/ReportLanguage;)Ljava/lang/String;
 	public static synthetic fun humanWritingBlock$default (Lcom/stragent/core/report/ReportLanguage;ILjava/lang/Object;)Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ChartData {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZZLjava/lang/Double;Ljava/lang/Double;ZZLjava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZZLjava/lang/Double;Ljava/lang/Double;ZZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Z
+	public final fun component9 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZZLjava/lang/Double;Ljava/lang/Double;ZZLjava/lang/String;)Lcom/stragent/core/review/ChartData;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ChartData;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZZLjava/lang/Double;Ljava/lang/Double;ZZLjava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/review/ChartData;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAxisMax ()Ljava/lang/Double;
+	public final fun getAxisMin ()Ljava/lang/Double;
+	public final fun getChartType ()Ljava/lang/String;
+	public final fun getHasDataLabels ()Z
+	public final fun getHasLegend ()Z
+	public final fun getLogScale ()Z
+	public final fun getPointCount ()I
+	public final fun getSeries ()Ljava/util/List;
+	public final fun getSourceNote ()Ljava/lang/String;
+	public final fun getThreeD ()Z
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getValueCount ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ChartPoint {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Double;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Double;)Lcom/stragent/core/review/ChartPoint;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ChartPoint;Ljava/lang/String;Ljava/lang/Double;ILjava/lang/Object;)Lcom/stragent/core/review/ChartPoint;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getX ()Ljava/lang/String;
+	public final fun getY ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ChartSeries {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;)Lcom/stragent/core/review/ChartSeries;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ChartSeries;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/stragent/core/review/ChartSeries;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPoints ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/FormulaData {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZLjava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZLjava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Z
+	public final fun component6 ()Z
+	public final fun component7 ()Z
+	public final fun component8 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZLjava/util/Map;)Lcom/stragent/core/review/FormulaData;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/FormulaData;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZLjava/util/Map;ILjava/lang/Object;)Lcom/stragent/core/review/FormulaData;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCachedValue ()Ljava/lang/String;
+	public final fun getCell ()Ljava/lang/String;
+	public final fun getCellValues ()Ljava/util/Map;
+	public final fun getErrorValue ()Ljava/lang/String;
+	public final fun getExpression ()Ljava/lang/String;
+	public final fun getExternalReference ()Z
+	public final fun getHiddenReference ()Z
+	public final fun getSheet ()Ljava/lang/String;
+	public final fun getSpreadsheet ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/FormulaEval {
+	public static final field INSTANCE Lcom/stragent/core/review/FormulaEval;
+	public final fun evaluate (Ljava/lang/String;Ljava/util/Map;)Ljava/lang/Double;
+}
+
+public final class com/stragent/core/review/MergedRange {
+	public fun <init> (IIII)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun copy (IIII)Lcom/stragent/core/review/MergedRange;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/MergedRange;IIIIILjava/lang/Object;)Lcom/stragent/core/review/MergedRange;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArea ()I
+	public final fun getColEnd ()I
+	public final fun getColSpan ()I
+	public final fun getColStart ()I
+	public final fun getRowEnd ()I
+	public final fun getRowSpan ()I
+	public final fun getRowStart ()I
+	public fun hashCode ()I
+	public final fun label ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/NumberAnalysis {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;Ljava/util/List;)Lcom/stragent/core/review/NumberAnalysis;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/NumberAnalysis;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/stragent/core/review/NumberAnalysis;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFindings ()Ljava/util/List;
+	public final fun getStructural ()Ljava/util/List;
+	public final fun getTableFindings ()Ljava/util/List;
+	public final fun getTraced ()Ljava/util/List;
+	public final fun getTraces ()Ljava/util/List;
+	public final fun getUntraced ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/NumberOccurrence {
+	public fun <init> (Ljava/lang/String;DLjava/lang/String;Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()D
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;DLjava/lang/String;Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;)Lcom/stragent/core/review/NumberOccurrence;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/NumberOccurrence;Ljava/lang/String;DLjava/lang/String;Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/review/NumberOccurrence;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContext ()Ljava/lang/String;
+	public final fun getLocator ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun getRaw ()Ljava/lang/String;
+	public final fun getUnit ()Ljava/lang/String;
+	public final fun getValue ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/NumberTrace {
+	public fun <init> (Lcom/stragent/core/review/NumberOccurrence;Lcom/stragent/core/review/TraceStatus;Ljava/util/List;)V
+	public synthetic fun <init> (Lcom/stragent/core/review/NumberOccurrence;Lcom/stragent/core/review/TraceStatus;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/stragent/core/review/NumberOccurrence;
+	public final fun component2 ()Lcom/stragent/core/review/TraceStatus;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy (Lcom/stragent/core/review/NumberOccurrence;Lcom/stragent/core/review/TraceStatus;Ljava/util/List;)Lcom/stragent/core/review/NumberTrace;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/NumberTrace;Lcom/stragent/core/review/NumberOccurrence;Lcom/stragent/core/review/TraceStatus;Ljava/util/List;ILjava/lang/Object;)Lcom/stragent/core/review/NumberTrace;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOccurrence ()Lcom/stragent/core/review/NumberOccurrence;
+	public final fun getSources ()Ljava/util/List;
+	public final fun getStatus ()Lcom/stragent/core/review/TraceStatus;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/stragent/core/review/ReviewBlock {
+	public abstract fun getLocator ()Lcom/stragent/core/review/ReviewLocator;
+}
+
+public final class com/stragent/core/review/ReviewBlock$Chart : com/stragent/core/review/ReviewBlock {
+	public fun <init> (Lcom/stragent/core/review/ReviewLocator;Lcom/stragent/core/review/ChartData;)V
+	public final fun component1 ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun component2 ()Lcom/stragent/core/review/ChartData;
+	public final fun copy (Lcom/stragent/core/review/ReviewLocator;Lcom/stragent/core/review/ChartData;)Lcom/stragent/core/review/ReviewBlock$Chart;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewBlock$Chart;Lcom/stragent/core/review/ReviewLocator;Lcom/stragent/core/review/ChartData;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewBlock$Chart;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getData ()Lcom/stragent/core/review/ChartData;
+	public fun getLocator ()Lcom/stragent/core/review/ReviewLocator;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewBlock$Comment : com/stragent/core/review/ReviewBlock {
+	public fun <init> (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)V
+	public synthetic fun <init> (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Z
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)Lcom/stragent/core/review/ReviewBlock$Comment;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewBlock$Comment;Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewBlock$Comment;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAuthor ()Ljava/lang/String;
+	public final fun getDate ()Ljava/lang/String;
+	public fun getLocator ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun getResolved ()Z
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewBlock$Formula : com/stragent/core/review/ReviewBlock {
+	public fun <init> (Lcom/stragent/core/review/ReviewLocator;Lcom/stragent/core/review/FormulaData;)V
+	public final fun component1 ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun component2 ()Lcom/stragent/core/review/FormulaData;
+	public final fun copy (Lcom/stragent/core/review/ReviewLocator;Lcom/stragent/core/review/FormulaData;)Lcom/stragent/core/review/ReviewBlock$Formula;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewBlock$Formula;Lcom/stragent/core/review/ReviewLocator;Lcom/stragent/core/review/FormulaData;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewBlock$Formula;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getData ()Lcom/stragent/core/review/FormulaData;
+	public fun getLocator ()Lcom/stragent/core/review/ReviewLocator;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewBlock$Heading : com/stragent/core/review/ReviewBlock {
+	public fun <init> (Lcom/stragent/core/review/ReviewLocator;ILjava/lang/String;)V
+	public final fun component1 ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun component2 ()I
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Lcom/stragent/core/review/ReviewLocator;ILjava/lang/String;)Lcom/stragent/core/review/ReviewBlock$Heading;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewBlock$Heading;Lcom/stragent/core/review/ReviewLocator;ILjava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewBlock$Heading;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLevel ()I
+	public fun getLocator ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewBlock$Hidden : com/stragent/core/review/ReviewBlock {
+	public fun <init> (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/review/ReviewBlock$Hidden;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewBlock$Hidden;Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewBlock$Hidden;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/lang/String;
+	public final fun getKind ()Ljava/lang/String;
+	public fun getLocator ()Lcom/stragent/core/review/ReviewLocator;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewBlock$Image : com/stragent/core/review/ReviewBlock {
+	public fun <init> (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/review/ReviewBlock$Image;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewBlock$Image;Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewBlock$Image;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAltText ()Ljava/lang/String;
+	public final fun getCaption ()Ljava/lang/String;
+	public fun getLocator ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun getVisionText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewBlock$Link : com/stragent/core/review/ReviewBlock {
+	public fun <init> (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/review/ReviewBlock$Link;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewBlock$Link;Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewBlock$Link;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getLocator ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun getText ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewBlock$Paragraph : com/stragent/core/review/ReviewBlock {
+	public fun <init> (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;)V
+	public final fun component1 ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;)Lcom/stragent/core/review/ReviewBlock$Paragraph;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewBlock$Paragraph;Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewBlock$Paragraph;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getLocator ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewBlock$Revision : com/stragent/core/review/ReviewBlock {
+	public fun <init> (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/review/ReviewBlock$Revision;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewBlock$Revision;Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewBlock$Revision;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAuthor ()Ljava/lang/String;
+	public final fun getDate ()Ljava/lang/String;
+	public final fun getKind ()Ljava/lang/String;
+	public fun getLocator ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewBlock$Table : com/stragent/core/review/ReviewBlock {
+	public fun <init> (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ILjava/util/Set;Ljava/util/Set;Ljava/util/List;)V
+	public synthetic fun <init> (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ILjava/util/Set;Ljava/util/Set;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()I
+	public final fun component6 ()Ljava/util/Set;
+	public final fun component7 ()Ljava/util/Set;
+	public final fun component8 ()Ljava/util/List;
+	public final fun copy (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ILjava/util/Set;Ljava/util/Set;Ljava/util/List;)Lcom/stragent/core/review/ReviewBlock$Table;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewBlock$Table;Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ILjava/util/Set;Ljava/util/Set;Ljava/util/List;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewBlock$Table;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColumnCount ()I
+	public final fun getHeaderRows ()I
+	public final fun getHiddenColumns ()Ljava/util/Set;
+	public final fun getHiddenRows ()Ljava/util/Set;
+	public fun getLocator ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun getMerges ()Ljava/util/List;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getNonAnchorValues ()Ljava/util/List;
+	public final fun getRowCount ()I
+	public final fun getRows ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewCategory : java/lang/Enum {
+	public static final field ACCESSIBILITY Lcom/stragent/core/review/ReviewCategory;
+	public static final field CHART Lcom/stragent/core/review/ReviewCategory;
+	public static final field COMMENT Lcom/stragent/core/review/ReviewCategory;
+	public static final field FORMULA Lcom/stragent/core/review/ReviewCategory;
+	public static final field HIDDEN Lcom/stragent/core/review/ReviewCategory;
+	public static final field NUMBER Lcom/stragent/core/review/ReviewCategory;
+	public static final field REVISION Lcom/stragent/core/review/ReviewCategory;
+	public static final field SOURCE Lcom/stragent/core/review/ReviewCategory;
+	public static final field STANDARD Lcom/stragent/core/review/ReviewCategory;
+	public static final field STRUCTURE Lcom/stragent/core/review/ReviewCategory;
+	public static final field TABLE Lcom/stragent/core/review/ReviewCategory;
+	public static final field WEB Lcom/stragent/core/review/ReviewCategory;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/stragent/core/review/ReviewCategory;
+	public static fun values ()[Lcom/stragent/core/review/ReviewCategory;
+}
+
+public final class com/stragent/core/review/ReviewChecks {
+	public static final field INSTANCE Lcom/stragent/core/review/ReviewChecks;
+	public final fun chartFindings (Lcom/stragent/core/review/ReviewDocument;)Ljava/util/List;
+	public final fun commentRevisionFindings (Lcom/stragent/core/review/ReviewDocument;)Ljava/util/List;
+	public final fun formulaFindings (Lcom/stragent/core/review/ReviewDocument;)Ljava/util/List;
+	public final fun hiddenFindings (Lcom/stragent/core/review/ReviewDocument;)Ljava/util/List;
+	public final fun standardFindings (Lcom/stragent/core/review/ReviewDocument;Lcom/stragent/core/review/ReviewStandard;Lcom/stragent/core/review/NumberAnalysis;Ljava/util/List;)Ljava/util/List;
+	public final fun structureFindings (Lcom/stragent/core/review/ReviewDocument;)Ljava/util/List;
+	public final fun tableFindings (Lcom/stragent/core/review/ReviewDocument;)Ljava/util/List;
+	public final fun webFindings (Ljava/util/List;)Ljava/util/List;
+}
+
+public final class com/stragent/core/review/ReviewDocument {
+	public fun <init> (Lcom/stragent/core/review/ReviewSource;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/util/List;Ljava/util/List;Ljava/util/Map;)V
+	public synthetic fun <init> (Lcom/stragent/core/review/ReviewSource;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/util/List;Ljava/util/List;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/stragent/core/review/ReviewSource;
+	public final fun component10 ()Ljava/util/List;
+	public final fun component11 ()Ljava/util/Map;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/Integer;
+	public final fun component7 ()Ljava/lang/Integer;
+	public final fun component8 ()Ljava/lang/Integer;
+	public final fun component9 ()Ljava/util/List;
+	public final fun copy (Lcom/stragent/core/review/ReviewSource;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/util/List;Ljava/util/List;Ljava/util/Map;)Lcom/stragent/core/review/ReviewDocument;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewDocument;Lcom/stragent/core/review/ReviewSource;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/util/List;Ljava/util/List;Ljava/util/Map;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewDocument;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAuthor ()Ljava/lang/String;
+	public final fun getBlocks ()Ljava/util/List;
+	public final fun getCharts ()Ljava/util/List;
+	public final fun getComments ()Ljava/util/List;
+	public final fun getCreatedAt ()Ljava/lang/String;
+	public final fun getFormulas ()Ljava/util/List;
+	public final fun getHeadings ()Ljava/util/List;
+	public final fun getHidden ()Ljava/util/List;
+	public final fun getImages ()Ljava/util/List;
+	public final fun getLinks ()Ljava/util/List;
+	public final fun getMetadata ()Ljava/util/Map;
+	public final fun getModifiedAt ()Ljava/lang/String;
+	public final fun getPageCount ()Ljava/lang/Integer;
+	public final fun getParagraphs ()Ljava/util/List;
+	public final fun getRevisions ()Ljava/util/List;
+	public final fun getSheetCount ()Ljava/lang/Integer;
+	public final fun getSlideCount ()Ljava/lang/Integer;
+	public final fun getSource ()Lcom/stragent/core/review/ReviewSource;
+	public final fun getTables ()Ljava/util/List;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getWarnings ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun text ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewEngine {
+	public fun <init> ()V
+	public final fun review (Lcom/stragent/core/review/ReviewDocument;Lcom/stragent/core/review/ReviewStandard;Ljava/util/List;Z)Lcom/stragent/core/review/ReviewOutcome;
+	public static synthetic fun review$default (Lcom/stragent/core/review/ReviewEngine;Lcom/stragent/core/review/ReviewDocument;Lcom/stragent/core/review/ReviewStandard;Ljava/util/List;ZILjava/lang/Object;)Lcom/stragent/core/review/ReviewOutcome;
+}
+
+public final class com/stragent/core/review/ReviewFinding {
+	public fun <init> (Ljava/lang/String;Lcom/stragent/core/review/ReviewSeverity;Lcom/stragent/core/review/ReviewCategory;Ljava/lang/String;Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/stragent/core/review/ReviewSeverity;Lcom/stragent/core/review/ReviewCategory;Ljava/lang/String;Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Z
+	public final fun component11 ()Ljava/util/List;
+	public final fun component2 ()Lcom/stragent/core/review/ReviewSeverity;
+	public final fun component3 ()Lcom/stragent/core/review/ReviewCategory;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Lcom/stragent/core/review/ReviewSeverity;Lcom/stragent/core/review/ReviewCategory;Ljava/lang/String;Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;)Lcom/stragent/core/review/ReviewFinding;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewFinding;Ljava/lang/String;Lcom/stragent/core/review/ReviewSeverity;Lcom/stragent/core/review/ReviewCategory;Ljava/lang/String;Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewFinding;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCategory ()Lcom/stragent/core/review/ReviewCategory;
+	public final fun getEvidence ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getImpact ()Ljava/lang/String;
+	public final fun getLocator ()Lcom/stragent/core/review/ReviewLocator;
+	public final fun getSeverity ()Lcom/stragent/core/review/ReviewSeverity;
+	public final fun getSources ()Ljava/util/List;
+	public final fun getStandardClause ()Ljava/lang/String;
+	public final fun getSuggestion ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getVerified ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewFormat : java/lang/Enum {
+	public static final field DOCX Lcom/stragent/core/review/ReviewFormat;
+	public static final field IMAGE Lcom/stragent/core/review/ReviewFormat;
+	public static final field LINK Lcom/stragent/core/review/ReviewFormat;
+	public static final field PDF Lcom/stragent/core/review/ReviewFormat;
+	public static final field PPTX Lcom/stragent/core/review/ReviewFormat;
+	public static final field TEXT Lcom/stragent/core/review/ReviewFormat;
+	public static final field UNKNOWN Lcom/stragent/core/review/ReviewFormat;
+	public static final field XLSX Lcom/stragent/core/review/ReviewFormat;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/stragent/core/review/ReviewFormat;
+	public static fun values ()[Lcom/stragent/core/review/ReviewFormat;
+}
+
+public final class com/stragent/core/review/ReviewLocator {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Ljava/lang/Integer;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/Integer;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;)Lcom/stragent/core/review/ReviewLocator;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewLocator;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewLocator;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCell ()Ljava/lang/String;
+	public final fun getChart ()Ljava/lang/String;
+	public final fun getLine ()Ljava/lang/Integer;
+	public final fun getPage ()Ljava/lang/Integer;
+	public final fun getParagraph ()Ljava/lang/Integer;
+	public final fun getPart ()Ljava/lang/String;
+	public final fun getSheet ()Ljava/lang/String;
+	public final fun getSlide ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public final fun label ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewNumbers {
+	public static final field INSTANCE Lcom/stragent/core/review/ReviewNumbers;
+	public final fun analyze (Lcom/stragent/core/review/ReviewDocument;)Lcom/stragent/core/review/NumberAnalysis;
+	public final fun cellName (II)Ljava/lang/String;
+	public final fun headerMultiplier (Ljava/lang/String;)D
+	public final fun isStructural (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun occurrences (Ljava/lang/String;Lcom/stragent/core/review/ReviewLocator;)Ljava/util/List;
+	public final fun parse (Ljava/lang/String;)Lkotlin/Pair;
+	public final fun tableValue (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Double;
+}
+
+public final class com/stragent/core/review/ReviewOutcome {
+	public fun <init> (Lcom/stragent/core/review/ReviewDocument;Ljava/util/List;Lcom/stragent/core/review/NumberAnalysis;Lcom/stragent/core/review/ReviewStandard;Ljava/util/List;Lcom/stragent/core/review/ReviewReport;)V
+	public final fun component1 ()Lcom/stragent/core/review/ReviewDocument;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Lcom/stragent/core/review/NumberAnalysis;
+	public final fun component4 ()Lcom/stragent/core/review/ReviewStandard;
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6 ()Lcom/stragent/core/review/ReviewReport;
+	public final fun copy (Lcom/stragent/core/review/ReviewDocument;Ljava/util/List;Lcom/stragent/core/review/NumberAnalysis;Lcom/stragent/core/review/ReviewStandard;Ljava/util/List;Lcom/stragent/core/review/ReviewReport;)Lcom/stragent/core/review/ReviewOutcome;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewOutcome;Lcom/stragent/core/review/ReviewDocument;Ljava/util/List;Lcom/stragent/core/review/NumberAnalysis;Lcom/stragent/core/review/ReviewStandard;Ljava/util/List;Lcom/stragent/core/review/ReviewReport;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewOutcome;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlockerCount ()I
+	public final fun getDocument ()Lcom/stragent/core/review/ReviewDocument;
+	public final fun getFindings ()Ljava/util/List;
+	public final fun getInfoCount ()I
+	public final fun getMajorCount ()I
+	public final fun getMinorCount ()I
+	public final fun getNumbers ()Lcom/stragent/core/review/NumberAnalysis;
+	public final fun getReport ()Lcom/stragent/core/review/ReviewReport;
+	public final fun getStandard ()Lcom/stragent/core/review/ReviewStandard;
+	public final fun getWebChecks ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewReport {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/stragent/core/review/ReviewSeverity;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/stragent/core/review/ReviewSeverity;
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/stragent/core/review/ReviewSeverity;Ljava/util/List;)Lcom/stragent/core/review/ReviewReport;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewReport;Ljava/lang/String;Ljava/lang/String;Lcom/stragent/core/review/ReviewSeverity;Ljava/util/List;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewReport;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRiskLevel ()Lcom/stragent/core/review/ReviewSeverity;
+	public final fun getSections ()Ljava/util/List;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getVerdict ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun markdown ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewReportBuilder {
+	public static final field INSTANCE Lcom/stragent/core/review/ReviewReportBuilder;
+	public final fun build (Lcom/stragent/core/review/ReviewDocument;Ljava/util/List;Lcom/stragent/core/review/NumberAnalysis;Lcom/stragent/core/review/ReviewStandard;Ljava/util/List;Z)Lcom/stragent/core/review/ReviewReport;
+}
+
+public final class com/stragent/core/review/ReviewSection {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/review/ReviewSection;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewSection;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewSection;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBody ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewSeverity : java/lang/Enum {
+	public static final field BLOCKER Lcom/stragent/core/review/ReviewSeverity;
+	public static final field INFO Lcom/stragent/core/review/ReviewSeverity;
+	public static final field MAJOR Lcom/stragent/core/review/ReviewSeverity;
+	public static final field MINOR Lcom/stragent/core/review/ReviewSeverity;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getRank ()I
+	public static fun valueOf (Ljava/lang/String;)Lcom/stragent/core/review/ReviewSeverity;
+	public static fun values ()[Lcom/stragent/core/review/ReviewSeverity;
+}
+
+public final class com/stragent/core/review/ReviewSource {
+	public fun <init> (Ljava/lang/String;Lcom/stragent/core/review/ReviewFormat;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/stragent/core/review/ReviewFormat;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/stragent/core/review/ReviewFormat;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/Long;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Lcom/stragent/core/review/ReviewFormat;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)Lcom/stragent/core/review/ReviewSource;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewSource;Ljava/lang/String;Lcom/stragent/core/review/ReviewFormat;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewSource;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytes ()Ljava/lang/Long;
+	public final fun getFormat ()Lcom/stragent/core/review/ReviewFormat;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getSha256 ()Ljava/lang/String;
+	public final fun getUri ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewStandard {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lcom/stragent/core/review/ReviewStandard;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/ReviewStandard;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/stragent/core/review/ReviewStandard;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClauses ()Ljava/util/List;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/ReviewStandards {
+	public static final field INSTANCE Lcom/stragent/core/review/ReviewStandards;
+	public final fun byId (Ljava/lang/String;)Lcom/stragent/core/review/ReviewStandard;
+	public final fun getALL ()Ljava/util/List;
+	public final fun getBI ()Lcom/stragent/core/review/ReviewStandard;
+	public final fun getFINANCE ()Lcom/stragent/core/review/ReviewStandard;
+	public final fun getGENERAL ()Lcom/stragent/core/review/ReviewStandard;
+	public final fun getGOVERNMENT ()Lcom/stragent/core/review/ReviewStandard;
+	public final fun getRESEARCH ()Lcom/stragent/core/review/ReviewStandard;
+}
+
+public final class com/stragent/core/review/ReviewText {
+	public static final field CLARIFY_TEMPLATE Ljava/lang/String;
+	public static final field COVERAGE_NOTE Ljava/lang/String;
+	public static final field F_CHART_3D_SUGGEST Ljava/lang/String;
+	public static final field F_CHART_3D_TITLE Ljava/lang/String;
+	public static final field F_CHART_MANY_SLICES_SUGGEST Ljava/lang/String;
+	public static final field F_CHART_MANY_SLICES_TITLE Ljava/lang/String;
+	public static final field F_CHART_NO_SERIES_SUGGEST Ljava/lang/String;
+	public static final field F_CHART_NO_SERIES_TITLE Ljava/lang/String;
+	public static final field F_CHART_NO_SOURCE_SUGGEST Ljava/lang/String;
+	public static final field F_CHART_NO_SOURCE_TITLE Ljava/lang/String;
+	public static final field F_CHART_NO_TITLE_SUGGEST Ljava/lang/String;
+	public static final field F_CHART_NO_TITLE_TITLE Ljava/lang/String;
+	public static final field F_CHART_NO_VALUES_SUGGEST Ljava/lang/String;
+	public static final field F_CHART_NO_VALUES_TITLE Ljava/lang/String;
+	public static final field F_CHART_TRUNCATED_AXIS_IMPACT Ljava/lang/String;
+	public static final field F_CHART_TRUNCATED_AXIS_SUGGEST Ljava/lang/String;
+	public static final field F_CHART_TRUNCATED_AXIS_TITLE Ljava/lang/String;
+	public static final field F_CHART_UNTRACED_IMPACT Ljava/lang/String;
+	public static final field F_CHART_UNTRACED_SUGGEST Ljava/lang/String;
+	public static final field F_CHART_UNTRACED_TITLE Ljava/lang/String;
+	public static final field F_COMMENT_OPEN_IMPACT Ljava/lang/String;
+	public static final field F_COMMENT_OPEN_SUGGEST Ljava/lang/String;
+	public static final field F_COMMENT_OPEN_TITLE Ljava/lang/String;
+	public static final field F_DUP_HEADING_SUGGEST Ljava/lang/String;
+	public static final field F_DUP_HEADING_TITLE Ljava/lang/String;
+	public static final field F_EMPTY_DOC_SUGGEST Ljava/lang/String;
+	public static final field F_EMPTY_DOC_TITLE Ljava/lang/String;
+	public static final field F_FORMULA_ERROR_IMPACT Ljava/lang/String;
+	public static final field F_FORMULA_ERROR_SUGGEST Ljava/lang/String;
+	public static final field F_FORMULA_ERROR_TITLE Ljava/lang/String;
+	public static final field F_FORMULA_EXTERNAL_SUGGEST Ljava/lang/String;
+	public static final field F_FORMULA_EXTERNAL_TITLE Ljava/lang/String;
+	public static final field F_FORMULA_HIDDEN_REF_SUGGEST Ljava/lang/String;
+	public static final field F_FORMULA_HIDDEN_REF_TITLE Ljava/lang/String;
+	public static final field F_FORMULA_MISMATCH_IMPACT Ljava/lang/String;
+	public static final field F_FORMULA_MISMATCH_SUGGEST Ljava/lang/String;
+	public static final field F_FORMULA_MISMATCH_TITLE Ljava/lang/String;
+	public static final field F_FORMULA_NO_CACHE_SUGGEST Ljava/lang/String;
+	public static final field F_FORMULA_NO_CACHE_TITLE Ljava/lang/String;
+	public static final field F_FORMULA_UNCALCULABLE_SUGGEST Ljava/lang/String;
+	public static final field F_FORMULA_UNCALCULABLE_TITLE Ljava/lang/String;
+	public static final field F_HIDDEN_ROWS_SUGGEST Ljava/lang/String;
+	public static final field F_HIDDEN_ROWS_TITLE Ljava/lang/String;
+	public static final field F_HIDDEN_SHEET_IMPACT Ljava/lang/String;
+	public static final field F_HIDDEN_SHEET_SUGGEST Ljava/lang/String;
+	public static final field F_HIDDEN_SHEET_TITLE Ljava/lang/String;
+	public static final field F_HIDDEN_SLIDE_SUGGEST Ljava/lang/String;
+	public static final field F_HIDDEN_SLIDE_TITLE Ljava/lang/String;
+	public static final field F_HIDDEN_TEXT_SUGGEST Ljava/lang/String;
+	public static final field F_HIDDEN_TEXT_TITLE Ljava/lang/String;
+	public static final field F_LINK_BROKEN_IMPACT Ljava/lang/String;
+	public static final field F_LINK_BROKEN_SUGGEST Ljava/lang/String;
+	public static final field F_LINK_BROKEN_TITLE Ljava/lang/String;
+	public static final field F_LINK_UNVERIFIED_SUGGEST Ljava/lang/String;
+	public static final field F_LINK_UNVERIFIED_TITLE Ljava/lang/String;
+	public static final field F_LONG_PARAGRAPH_SUGGEST Ljava/lang/String;
+	public static final field F_LONG_PARAGRAPH_TITLE Ljava/lang/String;
+	public static final field F_MERGE_HEADER_SUGGEST Ljava/lang/String;
+	public static final field F_MERGE_HEADER_TITLE Ljava/lang/String;
+	public static final field F_MERGE_LARGE_SUGGEST Ljava/lang/String;
+	public static final field F_MERGE_LARGE_TITLE Ljava/lang/String;
+	public static final field F_MERGE_NON_ANCHOR_SUGGEST Ljava/lang/String;
+	public static final field F_MERGE_NON_ANCHOR_TITLE Ljava/lang/String;
+	public static final field F_MERGE_OVERLAP_SUGGEST Ljava/lang/String;
+	public static final field F_MERGE_OVERLAP_TITLE Ljava/lang/String;
+	public static final field F_NO_HEADING_SUGGEST Ljava/lang/String;
+	public static final field F_NO_HEADING_TITLE Ljava/lang/String;
+	public static final field F_NO_TITLE_SUGGEST Ljava/lang/String;
+	public static final field F_NO_TITLE_TITLE Ljava/lang/String;
+	public static final field F_NUMBER_STRUCTURAL Ljava/lang/String;
+	public static final field F_NUMBER_UNTRACED_IMPACT Ljava/lang/String;
+	public static final field F_NUMBER_UNTRACED_SUGGEST Ljava/lang/String;
+	public static final field F_NUMBER_UNTRACED_TITLE Ljava/lang/String;
+	public static final field F_PERCENT_SUM_IMPACT Ljava/lang/String;
+	public static final field F_PERCENT_SUM_SUGGEST Ljava/lang/String;
+	public static final field F_PERCENT_SUM_TITLE Ljava/lang/String;
+	public static final field F_REVISION_PENDING_IMPACT Ljava/lang/String;
+	public static final field F_REVISION_PENDING_SUGGEST Ljava/lang/String;
+	public static final field F_REVISION_PENDING_TITLE Ljava/lang/String;
+	public static final field F_STANDARD_TITLE_PREFIX Ljava/lang/String;
+	public static final field F_TABLE_DUP_HEADER_SUGGEST Ljava/lang/String;
+	public static final field F_TABLE_DUP_HEADER_TITLE Ljava/lang/String;
+	public static final field F_TABLE_EMPTY_SUGGEST Ljava/lang/String;
+	public static final field F_TABLE_EMPTY_TITLE Ljava/lang/String;
+	public static final field F_TABLE_NO_HEADER_SUGGEST Ljava/lang/String;
+	public static final field F_TABLE_NO_HEADER_TITLE Ljava/lang/String;
+	public static final field F_TOTAL_MISMATCH_IMPACT Ljava/lang/String;
+	public static final field F_TOTAL_MISMATCH_SUGGEST Ljava/lang/String;
+	public static final field F_TOTAL_MISMATCH_TITLE Ljava/lang/String;
+	public static final field INSTANCE Lcom/stragent/core/review/ReviewText;
+	public static final field NO_ITEMS Ljava/lang/String;
+	public static final field REPORT_TITLE Ljava/lang/String;
+	public static final field STANDARD_EVIDENCE_MISSING Ljava/lang/String;
+	public static final field STANDARD_EVIDENCE_PRESENT Ljava/lang/String;
+	public static final field TOOL_REVIEW_DESCRIPTION Ljava/lang/String;
+	public static final field TOOL_REVIEW_PATH_DESC Ljava/lang/String;
+	public static final field TOOL_REVIEW_STANDARD_DESC Ljava/lang/String;
+	public static final field TOOL_REVIEW_STANDARD_FILE_DESC Ljava/lang/String;
+	public static final field TOOL_REVIEW_TEXT_DESC Ljava/lang/String;
+	public static final field TOOL_REVIEW_URL_DESC Ljava/lang/String;
+	public static final field TOOL_REVIEW_VISION_DESC Ljava/lang/String;
+	public static final field TOOL_REVIEW_WEB_DESC Ljava/lang/String;
+	public static final field TOOL_ROUTE_CHANNEL_DESC Ljava/lang/String;
+	public static final field TOOL_ROUTE_DESCRIPTION Ljava/lang/String;
+	public static final field TOOL_ROUTE_DRAFT_DESC Ljava/lang/String;
+	public static final field TOOL_ROUTE_HAS_DATASET_DESC Ljava/lang/String;
+	public static final field TOOL_ROUTE_HAS_DOCUMENT_DESC Ljava/lang/String;
+	public static final field TOOL_ROUTE_MODEL_DESC Ljava/lang/String;
+	public static final field TOOL_ROUTE_TEXT_DESC Ljava/lang/String;
+	public static final field TOOL_ROUTE_USE_MODEL_DESC Ljava/lang/String;
+	public static final field VERDICT_BLOCK Ljava/lang/String;
+	public static final field VERDICT_PASS Ljava/lang/String;
+	public static final field VERDICT_REVISE Ljava/lang/String;
+	public static final field WEB_NOT_ENABLED Ljava/lang/String;
+	public static final field WEB_NO_LINKS Ljava/lang/String;
+	public static final field WEB_SEARCH_UNAVAILABLE Ljava/lang/String;
+	public final fun actionLine (Lcom/stragent/core/review/ReviewFinding;I)Ljava/lang/String;
+	public final fun countsLine (Lcom/stragent/core/review/ReviewDocument;)Ljava/lang/String;
+	public final fun coverageLine (Lcom/stragent/core/review/ReviewDocument;)Ljava/lang/String;
+	public final fun findingLine (Lcom/stragent/core/review/ReviewFinding;I)Ljava/lang/String;
+	public final fun getSECTION_TITLES ()Ljava/util/List;
+	public final fun sourceLine (Lcom/stragent/core/review/ReviewDocument;)Ljava/lang/String;
+	public final fun standardLine (Lcom/stragent/core/review/StandardClause;Z)Ljava/lang/String;
+	public final fun webLine (Lcom/stragent/core/review/WebCheck;)Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/StandardCheck : java/lang/Enum {
+	public static final field CHART_SOURCE Lcom/stragent/core/review/StandardCheck;
+	public static final field FORMULA_EXPLAINED Lcom/stragent/core/review/StandardCheck;
+	public static final field HAS_ACTION Lcom/stragent/core/review/StandardCheck;
+	public static final field HAS_AUTHOR Lcom/stragent/core/review/StandardCheck;
+	public static final field HAS_CONCLUSION Lcom/stragent/core/review/StandardCheck;
+	public static final field HAS_DATE Lcom/stragent/core/review/StandardCheck;
+	public static final field HAS_METHOD Lcom/stragent/core/review/StandardCheck;
+	public static final field HAS_RISK Lcom/stragent/core/review/StandardCheck;
+	public static final field HAS_SOURCE Lcom/stragent/core/review/StandardCheck;
+	public static final field HAS_TITLE Lcom/stragent/core/review/StandardCheck;
+	public static final field HAS_UNITS Lcom/stragent/core/review/StandardCheck;
+	public static final field HAS_VERSION Lcom/stragent/core/review/StandardCheck;
+	public static final field LINK_REACHABLE Lcom/stragent/core/review/StandardCheck;
+	public static final field NO_HIDDEN Lcom/stragent/core/review/StandardCheck;
+	public static final field NO_OPEN_COMMENT Lcom/stragent/core/review/StandardCheck;
+	public static final field NO_PENDING_REVISION Lcom/stragent/core/review/StandardCheck;
+	public static final field NUMBER_TRACE Lcom/stragent/core/review/StandardCheck;
+	public static final field TABLE_HEADER Lcom/stragent/core/review/StandardCheck;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/stragent/core/review/StandardCheck;
+	public static fun values ()[Lcom/stragent/core/review/StandardCheck;
+}
+
+public final class com/stragent/core/review/StandardClause {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/stragent/core/review/ReviewSeverity;Lcom/stragent/core/review/StandardCheck;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Lcom/stragent/core/review/ReviewSeverity;
+	public final fun component5 ()Lcom/stragent/core/review/StandardCheck;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/stragent/core/review/ReviewSeverity;Lcom/stragent/core/review/StandardCheck;)Lcom/stragent/core/review/StandardClause;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/StandardClause;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/stragent/core/review/ReviewSeverity;Lcom/stragent/core/review/StandardCheck;ILjava/lang/Object;)Lcom/stragent/core/review/StandardClause;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCheck ()Lcom/stragent/core/review/StandardCheck;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getRequirement ()Ljava/lang/String;
+	public final fun getSeverity ()Lcom/stragent/core/review/ReviewSeverity;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/stragent/core/review/StandardEvaluator {
+	public static final field INSTANCE Lcom/stragent/core/review/StandardEvaluator;
+	public final fun satisfied (Lcom/stragent/core/review/ReviewDocument;Lcom/stragent/core/review/StandardClause;Lcom/stragent/core/review/NumberAnalysis;Ljava/util/List;)Z
+}
+
+public final class com/stragent/core/review/TraceStatus : java/lang/Enum {
+	public static final field STRUCTURAL Lcom/stragent/core/review/TraceStatus;
+	public static final field TRACED Lcom/stragent/core/review/TraceStatus;
+	public static final field UNTRACED Lcom/stragent/core/review/TraceStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/stragent/core/review/TraceStatus;
+	public static fun values ()[Lcom/stragent/core/review/TraceStatus;
+}
+
+public final class com/stragent/core/review/WebCheck {
+	public fun <init> (Ljava/lang/String;ZLjava/lang/Integer;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;ZLjava/lang/Integer;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;ZLjava/lang/Integer;Ljava/lang/String;Ljava/lang/String;)Lcom/stragent/core/review/WebCheck;
+	public static synthetic fun copy$default (Lcom/stragent/core/review/WebCheck;Ljava/lang/String;ZLjava/lang/Integer;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/stragent/core/review/WebCheck;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNote ()Ljava/lang/String;
+	public final fun getReachable ()Z
+	public final fun getStatus ()Ljava/lang/Integer;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/stragent/core/security/InjectionScanReport {

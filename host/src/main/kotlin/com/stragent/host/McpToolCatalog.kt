@@ -26,6 +26,7 @@ import com.stragent.core.ports.VisionClient
  * abilityDatasets 等）是组合根的**公开 API 表面**（外部访问 bootstrap.host 等），
  * 搬走只是移动类边界而非缩小它。
  */
+@Suppress("LongParameterList")
 internal fun buildStandaloneTools(
     plugin: StrAgentPlugin,
     llm: LlmClient,
@@ -54,6 +55,7 @@ internal fun buildStandaloneTools(
     elicitationBroker: ElicitationBroker,
     usageLedger: com.stragent.core.observability.UsageLedger? = null,
     caliber: com.stragent.data.CaliberStore? = null,
+    search: com.stragent.core.ports.SearchClient? = null,
 ): List<com.stragent.core.ports.AgentTool> =
     pluginTools(
         plugin, abilityDatasets, memory, semantic, metrics,
@@ -80,6 +82,8 @@ internal fun buildStandaloneTools(
         computeTool(abilityDatasets, prefs, sessionRegistry) +
         pythonComputeTool(abilityDatasets, prefs, sessionRegistry) +
         visionTool(vision) +
+        reviewDocumentTool(vision, search) +
+        routeIntentTool(llm, stepfun) +
         forecastTool(abilityDatasets, sessionRegistry) +
         whatIfTool(abilityDatasets, sessionRegistry) +
         chartTool(abilityDatasets, sessionRegistry) +

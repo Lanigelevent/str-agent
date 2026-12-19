@@ -73,6 +73,31 @@ CHINESE_RULE_EXEMPT_FILES = {
     # T-186 ExternalDab：评测口径文案（SKIP notes/error 消息）是评测证据本体，非 i18n UI；
     # 与 Spider 套件（ExternalBench.kt 存量基线）同性质
     "bench/src/main/kotlin/com/stragent/bench/external/ExternalDab.kt",
+    # T-268 方案审阅/对话交互：报告章节、风险说明、规范条款、解析提示与工具描述是
+    # 产品内容本体（与 InsightPrompt 同类），不是该走 i18n 的 UI 文案；整文件豁免，
+    # 其余规则（热路径正则/裸 XML/通配符）照查。
+    "core/src/main/kotlin/com/stragent/core/review/ReviewModel.kt",
+    "core/src/main/kotlin/com/stragent/core/review/ReviewNumbers.kt",
+    "core/src/main/kotlin/com/stragent/core/review/ReviewReport.kt",
+    "core/src/main/kotlin/com/stragent/core/review/ReviewStandards.kt",
+    "core/src/main/kotlin/com/stragent/core/review/ReviewText.kt",
+    "core/src/main/kotlin/com/stragent/core/review/StandardEvaluator.kt",
+    "core/src/main/kotlin/com/stragent/core/review/ReviewChecks.kt",
+    "core/src/main/kotlin/com/stragent/core/review/ReviewEngine.kt",
+    "core/src/main/kotlin/com/stragent/core/review/FormulaEval.kt",
+    "core/src/main/kotlin/com/stragent/core/interaction/InteractionText.kt",
+    "core/src/main/kotlin/com/stragent/core/interaction/IntentRouting.kt",
+    "core/src/main/kotlin/com/stragent/core/interaction/PromptEnhancer.kt",
+    "core/src/main/kotlin/com/stragent/core/interaction/ResponseShaper.kt",
+    "data/src/main/kotlin/com/stragent/data/VisionPrompts.kt",
+    "data/src/main/kotlin/com/stragent/data/review/DocxReviewParser.kt",
+    "data/src/main/kotlin/com/stragent/data/review/OoxmlSupport.kt",
+    "data/src/main/kotlin/com/stragent/data/review/PptxReviewParser.kt",
+    "data/src/main/kotlin/com/stragent/data/review/XlsxReviewParser.kt",
+    "host/src/main/kotlin/com/stragent/host/ReviewInputs.kt",
+    "host/src/main/kotlin/com/stragent/host/ReviewPdf.kt",
+    "host/src/main/kotlin/com/stragent/host/ReviewTool.kt",
+    "host/src/main/kotlin/com/stragent/host/RouteIntentTool.kt",
 }
 
 # 行内白名单：在代码行尾写 `// lint:allow <理由>`。

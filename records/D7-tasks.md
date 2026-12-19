@@ -1795,3 +1795,9 @@ T-179 的 review 分发测试暴露真旁路：verifyReport 的 normalize 用 NU
 **判据与证据**：`bench:benchmark` 13 套件通过，**engine-parity 568/568（100%）**；`externalBench` 三条外部基准按数据缺失 SKIP（如实：0/0）；全量 `test` 在 2.0.1.0 上 **1697/0 失败**。行为一致，按判据留用 2.0；D11 决策记录同步改写。
 **边界（诚实）**：外部 SQL 基准无数据集，未提供 2.0 与 1.5 的外部题差异证据；「留用」只基于本仓 tier-1/tier-2 对拍与全量测试。
 **依赖**：T-264（已完成）。
+
+## T-268 · 独立方案审阅 + 对话交互层 ｜ P1 ｜ **已完成（2026-12-19）**
+**背景**：产品需要把「审阅一份方案」从自由问答升级为可复核的独立能力，并把「用户这句话该走哪条路」从隐式判断变成可观察的前置路由。
+**交付**：①`core/review`：`ReviewDocument` 模型、7 段报告生成器、数字归一/溯源（百分比、万元/亿元、合计与占比对拍）、公式安全求值（四则 + SUM/AVERAGE/MIN/MAX/COUNT + 区域）、图表/公式/合并/隐藏/批注修订检查、5 套规范档案与自定义条款；②`data/review`：docx/xlsx/pptx 零依赖解析（图表、公式、合并单元格、隐藏行/列/表/幻灯片/文字、批注、修订、页眉页脚、链接、公式）；③`host`：`stragent_review_document`（PDF/图片/链接/文本适配 + SSRF 防护 + 可选联网核实 + 手机/语音呈现）与 `stragent_route_intent`（四类意图、歧义模型回退、一次提示词强化、低置信澄清、通道约束）；④文档与两条 Skill 入口。
+**判据与证据**：`:core:test --tests "com.stragent.core.review.*" --tests "com.stragent.core.interaction.*"`（18 例）、`:data:test --tests "com.stragent.data.review.*"`（3 例）、`:host:test --tests "com.stragent.host.Review*"`（10 例）全绿；全量 **1731 例 / 0 失败 / 11 跳过**（core 757 / str-agent 112 / data 351 / engine-duckdb 5 / host 446 / bench 60）；工具面 52 条默认 / 58 条 db 授权；`python scripts/lint.py` PASSED；`check-docs.py` PASSED；`apiCheck` 绿；`tool-surface-snapshot.py --write` 写入 52 条、sha256 `b3b03f99c74d9070…`。
+**边界（诚实）**：审阅是确定性基线，不替代人工签批；PDF 表格为文本行启发式；图表趋势线/多轴配对、图片读数与规范解释仍需人工复核；联网核实只在 `useWeb=true` 时执行；图片/扫描 PDF 在视觉不可用时降级而不是假装已读。

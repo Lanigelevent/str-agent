@@ -1,6 +1,6 @@
 # str-agent · 使用说明与接口
 
-> 权威范围：接入方式、MCP 工具面（56 条注册 / 50 条默认）、传输与协议行为、调用示例、输出解读、CLI 与门禁退出码。
+> 权威范围：接入方式、MCP 工具面（61 条注册 / 52 条默认）、传输与协议行为、调用示例、输出解读、CLI 与门禁退出码。
 > 不是权威：工具参数与回执以运行时 `tools/list` 为准；完整参数表见快照 `records/archive-2026-12-03-doc-restructure/mcp-tool-surface.md`（2026-12-02）；环境见 `OPERATIONS.md`。
 > 合并说明：由 `mcp-tool-surface.md`、README 使用节与 `QUICKSTART.md` 的调用部分合并（2026-12-03）。
 
@@ -52,7 +52,7 @@ STRAGENT_OAUTH_ISSUER=https://idp.example.com docker compose up -d --build
 curl -s -H "Authorization: Bearer <token>" -H "Content-Type: application/json; charset=utf-8" --data-binary @req.json http://127.0.0.1:7787/mcp
 ```
 
-预期：`result.tools` 为当前形态条数（**以 `--list-tools` 现取为准**；默认形态 50 条），首项为 `stragent_import_table`；每条带 `annotations` 与宽松 `outputSchema`。协议 2026-07-28 是无状态核心，`tools/list` / `tools/call` 不依赖 `initialize`。
+预期：`result.tools` 为当前形态条数（**以 `--list-tools` 现取为准**；默认形态 52 条），首项为 `stragent_import_table`；每条带 `annotations` 与宽松 `outputSchema`。协议 2026-07-28 是无状态核心，`tools/list` / `tools/call` 不依赖 `initialize`。
 
 **示例 2：导入 4 行 CSV**
 
@@ -85,11 +85,13 @@ curl -s -H "Authorization: Bearer <token>" -H "Content-Type: application/json; c
 | 七、溯源 | 1 | 1 | 清单重放 |
 | 八、会话内分析 | 16 | 16 | 作用于会话当前数据集 |
 | 九、人机交互 | 1 | 1 | elicitation |
-| **合计** | **53** | **44** | 形态：默认 44 / 沙箱开 46 / 视觉就绪 45 / 双就绪 47 / db 授权 50 / 三就绪 53 |
+| 十、审阅与对话路由 | 2 | 2 | 7 段方案审阅 + 四类意图/澄清/呈现约束 |
+| 十一、口径与语义文件 | 6 | 6 | 口径 list/add/remove；语义文件 export/import/check |
+| **合计** | **61** | **52** | 形态：默认 52 / 沙箱开 54 / 视觉就绪 53 / 双就绪 55 / db 授权 58；分组快照与运行时不一致时以 `--list-tools` 为准 |
 
 **唯一事实源是运行时**：`./gradlew :host:run --args="--list-tools"`（与 HTTP/stdio 的 `tools/list` 同一分发路径）；上表数字仅为 2026-12-03 实测的快照口径，若与现场不一致以现场为准。
 
-### 3.2 工具目录（56 条注册名）
+### 3.2 工具目录（61 条注册名）
 
 - **数据契约（4）**：`stragent_import_table`、`stragent_get_column_profile`、`stragent_get_group_aggregate`、`stragent_list_rows`
 - **报告、记忆与语义（9）**：`stragent_generate_report`、`stragent_ask_followup`、`stragent_save_profile`、`stragent_list_profiles`、`stragent_recall_memory`、`stragent_list_semantic_terms`、`stragent_list_metrics`、`stragent_define_metric`、`stragent_evaluate_metric`
@@ -100,6 +102,7 @@ curl -s -H "Authorization: Bearer <token>" -H "Content-Type: application/json; c
 - **溯源（1）**：`stragent_provenance`
 - **会话内分析（16）**：`stragent_session_overview`、`_column_profile`、`_group_aggregate`、`_outliers`、`_anomalies`、`_attribution_chain`、`_group_yoy`、`_cross_tab`、`_group_trend`、`_correlations`、`_drill_down`、`_series`、`_extremes`、`_quality`、`_report_context`、`_audit_report`（均以 `stragent_session_` 为前缀）
 - **人机交互（1）**：`stragent_elicit_input`
+- **审阅与对话路由（2）**：`stragent_review_document`（独立方案审阅，7 段报告）、`stragent_route_intent`（四类意图路由、歧义模型识别、一次提示词强化、低置信澄清、手机/语音/表格约束）
 
 契约字段：全部工具下发 `annotations`（`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`；hints 是提示，不是权限边界）与宽松对象 `outputSchema`，`tools/call` 一律双发 `structuredContent`。目录只公布 `stragent_` 规范名；16 个历史裸名别名已于 1.1.0 退役（旧名调用返回 -32602 并附规范名指引）。对外工具面**不含** `web_search` / `web_fetch` 等网络型工具。
 
@@ -140,7 +143,20 @@ curl -s -H "Authorization: Bearer <token>" -H "Content-Type: application/json; c
 - `stragent_export_report` 的 `format`：`excel`（.xlsx 多工作表）/ `docx` / `pdf` / `pptx` / `html`（离线单文件仪表盘）/ `landing`（离线落地页）；docx/pdf/pptx 内嵌图与仪表盘同源，不可渲染的图如实注明；导出件自动前置「报告元信息」节（数据集、短哈希、ISO 时点）。
 - `stragent_provenance`：逐步骤重放并比对结果哈希；数据集哈希在调用时捕获，事后换数据判不可复核；凭据脱敏 `***`，SQL 只留结构与原文哈希。
 
-### 5.4 计算、视觉与图表
+### 5.4 方案审阅与对话路由
+
+- `stragent_review_document`：输入 `path`（docx/pdf/xlsx/pptx/图片/文本）或 `url`（网页）或 `text`（纯文本），输出**固定 7 段报告** + 结构化 `findings` / `numbers` / `coverage` / `standard` / `web`。
+  - 覆盖：图表结构（标题/系列/纵轴截断/3D/饼图分类）、公式（错误值/缓存重算/外部引用/隐藏引用）、合并单元格（重叠/跨表头/大面积/非锚点值）、隐藏内容（隐藏表/行/列/幻灯片/文字）、批注与修订（未解决/未接受）。
+  - 数字溯源：正文数字与表格/图表/公式缓存值比对；百分比与小数互认、万元/亿元按表头归一；合计行与明细加总、占比列与 100% 对拍。
+  - 规范对照：内置 `general` / `finance` / `government` / `research` / `bi` 五套条款；`standardFile` 可加载自定义 JSON 条款。
+  - 联网核实：`useWeb=true` 时检查引用链接可达性与标题；搜索服务可用时对含「据/显示/来源」的段落做一次检索探针；未开启时报告明确写「未核实」。
+  - 视觉：图片与扫描 PDF 在 `useVision=true`（默认）时调用视觉模型转写；视觉不可用时如实降级，不假装已读。
+  - 呈现：回执带 `display.mobileReport` 与 `display.voiceSummary`，可直接给手机/语音通道使用。
+- `stragent_route_intent`：输入用户原话与上下文（`hasDataset` / `hasDocument`），输出四类意图（`review` / `analysis` / `followup` / `general`）、置信度、命中证据、`suggestedTool`、`clarification`、`strengthenedPrompt`、`responsePolicy`。
+  - 规则先判；规则分差不足时调用一次后端模型（`useModel=true`，失败自动降级）；模型置信度低于阈值时返回澄清问题，不硬猜。
+  - `channel=mobile/voice` 时给出段落/列表/表格上限；`draft` 提供时按通道返回收敛后的 `display`。
+
+### 5.5 计算、视觉与图表
 
 - `stragent_compute`（表达式）与 `stragent_compute_python`（Python 标准库子集）默认关闭；开启后产物进同一溯源清单。**开启 Python 沙箱等同 RCE 授权**。
 - `stragent_analyze_image`：描述或 `extract_series` 反解图表为 CSV（可回灌导入链）；产出进 `VisionManifest`。
@@ -152,7 +168,7 @@ curl -s -H "Authorization: Bearer <token>" -H "Content-Type: application/json; c
 - **回执纪律**：新字段恒输出（「扫过且干净」与「没这路信息」是两种事实）；失败路径给可读中文诊断 + 恢复动作。
 - **质量注记**：`qualityNotes` 承载软伤（写作审计、语义审校建议）；`gateFailed` 表示硬伤未清零，报告不应被当作已验收。
 - **诚实标注**：样本口径、编码判定理由、`schema.inferredBy`、`metricConflicts`、`injectionScan`、`datasetAsOf` 都是「可核事实」，不是承诺。
-- **工具目录**：`stragent_tools_list` / `stragent_tools_call` 是能力层（ability）的对外扩展口，用于插件/宿主侧枚举与派发，不属于 MCP `tools/list` 的 56 条。
+- **工具目录**：`stragent_tools_list` / `stragent_tools_call` 是能力层（ability）的对外扩展口，用于插件/宿主侧枚举与派发，不属于 MCP `tools/list` 的 61 条。
 
 ## 7. 退出码
 

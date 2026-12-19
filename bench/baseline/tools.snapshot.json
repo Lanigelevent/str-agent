@@ -1,5 +1,5 @@
 {
-  "toolCount": 50,
+  "toolCount": 52,
   "tools": [
     {
       "annotations": {
@@ -1049,6 +1049,103 @@
         "type": "object"
       },
       "name": "stragent_render_chart"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "stragent_review_document"
+      },
+      "description": "独立审阅一份方案/报告/演示/表格/图片/网页，输出固定 7 段审阅报告与结构化问题清单。支持 docx、pdf、xlsx、pptx、图片、http(s) 链接与纯文本；覆盖图表、公式、合并单元格、隐藏内容、批注/修订、规范对照、联网核实与数字溯源。只读材料，不改原文件。",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "材料名称（缺省取文件名/网页标题）",
+            "type": "string"
+          },
+          "path": {
+            "description": "本地文件路径（docx/pdf/xlsx/pptx/png/jpg/webp 等）",
+            "type": "string"
+          },
+          "standard": {
+            "description": "规范档案 id：general（通用方案，默认）、finance（财务/经营）、government（公文/汇报）、research（研究报告）、bi（数据看板）",
+            "type": "string"
+          },
+          "standardFile": {
+            "description": "自定义规范 JSON 文件路径（clauses 数组，字段 id/title/requirement/severity/check）",
+            "type": "string"
+          },
+          "text": {
+            "description": "直接给出的纯文本材料；与 path/url 三选一",
+            "type": "string"
+          },
+          "url": {
+            "description": "要审阅的 http(s) 链接；与 path 二选一",
+            "type": "string"
+          },
+          "useVision": {
+            "description": "图片/扫描 PDF 是否调用视觉模型转写（默认 true，视觉不可用时降级）",
+            "type": "boolean"
+          },
+          "useWeb": {
+            "description": "是否联网核实引用链接（默认 false；开启后只访问公网 http/https）",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "stragent_review_document"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "stragent_route_intent"
+      },
+      "description": "对话前置路由：把用户输入分到四类意图（review 审阅 / analysis 数据分析 / followup 追问 / general 一般咨询），歧义时可按需调用后端模型识别；低置信度返回一个澄清问题；同时给一次提示词强化与手机/语音/表格呈现约束。不执行任何业务工具，只返回路由与呈现建议。",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "description": "呈现通道：desktop（默认）/ mobile / voice",
+            "type": "string"
+          },
+          "draft": {
+            "description": "可选的回答草稿；给出时按 channel 返回手机/语音可读版本",
+            "type": "string"
+          },
+          "hasDataset": {
+            "description": "当前会话是否已有数据集（帮助区分 analysis 与 followup）",
+            "type": "boolean"
+          },
+          "hasDocument": {
+            "description": "当前会话是否已附材料（帮助区分 review 与 general）",
+            "type": "boolean"
+          },
+          "model": {
+            "description": "识别使用的模型名（缺省用宿主当前模型）",
+            "type": "string"
+          },
+          "text": {
+            "description": "用户原话",
+            "type": "string"
+          },
+          "useModel": {
+            "description": "歧义时是否调用后端模型识别（默认 true；无模型 Key 时自动降级为规则结果）",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "stragent_route_intent"
     },
     {
       "annotations": {

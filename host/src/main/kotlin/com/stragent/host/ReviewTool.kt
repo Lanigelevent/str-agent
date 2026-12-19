@@ -1,0 +1,421 @@
+package com.stragent.host
+
+import com.stragent.core.interaction.ResponseChannel
+import com.stragent.core.interaction.ResponseShaper
+import com.stragent.core.ports.AgentTool
+import com.stragent.core.ports.SearchClient
+import com.stragent.core.ports.VisionClient
+import com.stragent.core.review.ReviewDocument
+import com.stragent.core.review.ReviewEngine
+import com.stragent.core.review.ReviewFormat
+import com.stragent.core.review.ReviewOutcome
+import com.stragent.core.review.ReviewSource
+import com.stragent.core.review.ReviewStandard
+import com.stragent.core.review.ReviewStandards
+import com.stragent.core.review.ReviewText
+import com.stragent.core.review.StandardCheck
+import com.stragent.core.review.StandardEvaluator
+import com.stragent.data.review.parseDocxReview
+import com.stragent.data.review.parsePptxReview
+import com.stragent.data.review.parseXlsxReview
+import java.io.File
+import java.security.MessageDigest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+
+/**
+ * 独立方案审阅工具 —— 输入 docx / pdf / xlsx / pptx / 图片 / 链接 / 纯文本，
+ * 输出固定 7 段报告与结构化问题清单。
+ *
+ * 只读材料；联网核实是显式 opt-in（useWeb），视觉转写可用 useVision 关闭。
+ */
+internal fun reviewDocumentTool(
+    vision: VisionClient?,
+    search: SearchClient?,
+): AgentTool = object : AgentTool {
+    override val name = "stragent_review_document"
+    override val description = ReviewText.TOOL_REVIEW_DESCRIPTION
+    override val parametersSchema = buildJsonObject {
+        put("type", "object")
+        put(
+            "properties",
+            buildJsonObject {
+                put("path", buildJsonObject {
+                    put("type", "string")
+                    put("description", ReviewText.TOOL_REVIEW_PATH_DESC)
+                })
+                put("url", buildJsonObject {
+                    put("type", "string")
+                    put("description", ReviewText.TOOL_REVIEW_URL_DESC)
+                })
+                put("text", buildJsonObject {
+                    put("type", "string")
+                    put("description", ReviewText.TOOL_REVIEW_TEXT_DESC)
+                })
+                put("name", buildJsonObject {
+                    put("type", "string")
+                    put("description", "材料名称（缺省取文件名/网页标题）")
+                })
+                put("standard", buildJsonObject {
+                    put("type", "string")
+                    put("description", ReviewText.TOOL_REVIEW_STANDARD_DESC)
+                })
+                put("standardFile", buildJsonObject {
+                    put("type", "string")
+                    put("description", ReviewText.TOOL_REVIEW_STANDARD_FILE_DESC)
+                })
+                put("useWeb", buildJsonObject {
+                    put("type", "boolean")
+                    put("description", ReviewText.TOOL_REVIEW_WEB_DESC)
+                })
+                put("useVision", buildJsonObject {
+                    put("type", "boolean")
+                    put("description", ReviewText.TOOL_REVIEW_VISION_DESC)
+                })
+            },
+        )
+        put("additionalProperties", false)
+    }
+
+    override val cacheable = false
+    override val readOnly = true
+    override val openWorld = true
+
+    override fun invoke(args: JsonObject): JsonObject {
+        val path = args.stringArg("path")
+        val url = args.stringArg("url")
+        val text = args.stringArg("text")
+        val provided = listOfNotNull(path, url, text)
+        if (provided.size != 1) {
+            throw IllegalArgumentException("path / url / text 必须且只能提供一个")
+        }
+        val useWeb = args.reviewBoolArg("useWeb") ?: false
+        val useVision = args.reviewBoolArg("useVision") ?: true
+        val standard = loadStandard(args)
+        val document = when {
+            path != null -> readLocal(path, args.stringArg("name"), vision, useVision)
+            url != null -> parseLinkReview(url).let { if (args.stringArg("name") != null) it.copy(source = it.source.copy(name = args.stringArg("name")!!)) else it }
+            text != null -> parseTextReview(text, args.stringArg("name"))
+            else -> error("unreachable")
+        }
+        val checks = if (useWeb) verifyWebLinks(document.links.map { it.url }) else emptyList()
+        val searchProbes = if (useWeb && search != null) searchClaims(document, search) else emptyList()
+        val outcome = ReviewEngine().review(document, standard, checks, useWeb)
+        return outcomeToJson(outcome, checks, searchProbes, useWeb)
+    }
+}
+
+private fun readLocal(path: String, name: String?, vision: VisionClient?, useVision: Boolean): ReviewDocument {
+    val file = File(path)
+    if (!file.isFile) throw IllegalArgumentException("文件不存在或不是普通文件：$path")
+    val hash = fileSha256(file)
+    val source = ReviewSource(
+        name = name ?: file.name,
+        format = formatOf(file),
+        uri = file.absolutePath,
+        bytes = file.length(),
+        sha256 = hash,
+    )
+    return when (source.format) {
+        ReviewFormat.DOCX -> parseDocxReview(file, source)
+        ReviewFormat.XLSX -> parseXlsxReview(file, source)
+        ReviewFormat.PPTX -> parsePptxReview(file, source)
+        ReviewFormat.PDF -> parsePdfReview(file, source, vision, useVision)
+        ReviewFormat.IMAGE -> parseImageReview(file, vision, useVision)
+        ReviewFormat.TEXT -> parseTextReview(file.readText(), name ?: file.nameWithoutExtension)
+        ReviewFormat.LINK, ReviewFormat.UNKNOWN -> throw IllegalArgumentException(
+            "不支持的文件类型：${file.extension.ifBlank { "无扩展名" }}；支持 docx/pdf/xlsx/pptx/图片/文本",
+        )
+    }
+}
+
+private fun formatOf(file: File): ReviewFormat = when (file.extension.lowercase()) {
+    "docx" -> ReviewFormat.DOCX
+    "xlsx", "xlsm" -> ReviewFormat.XLSX
+    "pptx" -> ReviewFormat.PPTX
+    "pdf" -> ReviewFormat.PDF
+    "png", "jpg", "jpeg", "webp", "gif", "bmp" -> ReviewFormat.IMAGE
+    "txt", "md", "csv", "tsv", "json", "jsonl", "html", "htm" -> ReviewFormat.TEXT
+    else -> ReviewFormat.UNKNOWN
+}
+
+private fun fileSha256(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read <= 0) break
+            digest.update(buffer, 0, read)
+        }
+    }
+    return "sha256:" + digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+private fun loadStandard(args: JsonObject): ReviewStandard {
+    val file = args.stringArg("standardFile")
+    if (file != null) return parseStandardFile(File(file))
+    val id = args.stringArg("standard") ?: "general"
+    return ReviewStandards.byId(id) ?: throw IllegalArgumentException(
+        "未知规范档案「$id」；可选：" + ReviewStandards.ALL.joinToString("、") { it.id },
+    )
+}
+
+private fun parseStandardFile(file: File): ReviewStandard {
+    if (!file.isFile) throw IllegalArgumentException("规范文件不存在：${file.absolutePath}")
+    val root = Json.parseToJsonElement(file.readText()).jsonObject
+    val id = root["id"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: file.nameWithoutExtension
+    val name = root["name"]?.jsonPrimitive?.content ?: id
+    val description = root["description"]?.jsonPrimitive?.content.orEmpty()
+    val clauses = root["clauses"]?.jsonArray?.mapIndexed { index, element ->
+        val obj = element.jsonObject
+        val check = obj["check"]?.jsonPrimitive?.content
+            ?: throw IllegalArgumentException("clauses[$index] 缺 check")
+        val severity = obj["severity"]?.jsonPrimitive?.content ?: "MINOR"
+        com.stragent.core.review.StandardClause(
+            id = obj["id"]?.jsonPrimitive?.content ?: "C-${index + 1}",
+            title = obj["title"]?.jsonPrimitive?.content ?: "条款 ${index + 1}",
+            requirement = obj["requirement"]?.jsonPrimitive?.content ?: "",
+            severity = runCatching { com.stragent.core.review.ReviewSeverity.valueOf(severity.uppercase()) }
+                .getOrElse { throw IllegalArgumentException("clauses[$index].severity 非法：$severity") },
+            check = runCatching { StandardCheck.valueOf(check.uppercase()) }
+                .getOrElse { throw IllegalArgumentException("clauses[$index].check 非法：$check") },
+        )
+    } ?: emptyList()
+    if (clauses.isEmpty()) throw IllegalArgumentException("规范文件 clauses 为空")
+    return ReviewStandard(id, name, description, clauses)
+}
+
+private data class SearchProbe(
+    val query: String,
+    val hits: Int,
+    val titles: List<String>,
+    val error: String? = null,
+)
+
+private fun searchClaims(document: ReviewDocument, search: SearchClient): List<SearchProbe> {
+    val queries = document.paragraphs.asSequence()
+        .map { it.text }
+        .filter { text -> text.length in 12..120 && listOf("据", "显示", "来源", "报告", "统计").any { text.contains(it) } }
+        .map { it.take(60) }
+        .distinct()
+        .take(3)
+        .toList()
+    return queries.map { query ->
+        runCatching {
+            val hits = search.search(query)
+            SearchProbe(query, hits.size, hits.take(3).map { it.title })
+        }.getOrElse { error ->
+            SearchProbe(query, 0, emptyList(), error.message?.take(120) ?: "搜索失败")
+        }
+    }
+}
+
+@Suppress("LongMethod", "CyclomaticComplexMethod")
+private fun outcomeToJson(
+    outcome: ReviewOutcome,
+    checks: List<com.stragent.core.review.WebCheck>,
+    probes: List<SearchProbe>,
+    webEnabled: Boolean,
+): JsonObject {
+    val document = outcome.document
+    val report = outcome.report.markdown()
+    val mobile = ResponseShaper.shape(report, ResponseChannel.MOBILE)
+    val voice = ResponseShaper.shape(report, ResponseChannel.VOICE)
+    return buildJsonObject {
+        put(
+            "source",
+            buildJsonObject {
+                put("name", document.source.name)
+                put("format", document.source.format.name.lowercase())
+                put("formatLabel", document.source.format.label)
+                document.source.uri?.let { put("uri", it) }
+                document.source.bytes?.let { put("bytes", it) }
+                document.source.sha256?.let { put("sha256", it) }
+                document.title?.let { put("title", it) }
+                document.author?.let { put("author", it) }
+                document.createdAt?.let { put("createdAt", it) }
+                document.modifiedAt?.let { put("modifiedAt", it) }
+                document.pageCount?.let { put("pages", it) }
+                document.sheetCount?.let { put("sheets", it) }
+                document.slideCount?.let { put("slides", it) }
+            },
+        )
+        put(
+            "summary",
+            buildJsonObject {
+                put("verdict", outcome.report.verdict)
+                put("riskLevel", outcome.report.riskLevel.name.lowercase())
+                put("riskLabel", outcome.report.riskLevel.label)
+                put("blocker", outcome.blockerCount)
+                put("major", outcome.majorCount)
+                put("minor", outcome.minorCount)
+                put("info", outcome.infoCount)
+                put("findings", outcome.findings.size)
+                put("untracedNumbers", outcome.numbers.untraced.size)
+            },
+        )
+        put("report", report)
+        put(
+            "sections",
+            JsonArray(
+                outcome.report.sections.map { section ->
+                    buildJsonObject {
+                        put("title", section.title)
+                        put("body", section.body)
+                    }
+                },
+            ),
+        )
+        put(
+            "findings",
+            JsonArray(
+                outcome.findings.take(300).map { finding ->
+                    buildJsonObject {
+                        put("id", finding.id)
+                        put("severity", finding.severity.name.lowercase())
+                        put("severityLabel", finding.severity.label)
+                        put("category", finding.category.name.lowercase())
+                        put("categoryLabel", finding.category.label)
+                        put("title", finding.title)
+                        put("location", finding.locator?.label() ?: "全文")
+                        put("evidence", finding.evidence)
+                        put("impact", finding.impact)
+                        put("suggestion", finding.suggestion)
+                        finding.standardClause?.let { put("standardClause", it) }
+                        put("verified", finding.verified)
+                        put("sources", JsonArray(finding.sources.map { JsonPrimitive(it) }))
+                    }
+                },
+            ),
+        )
+        if (outcome.findings.size > 300) put("findingsTruncated", true)
+        put(
+            "numbers",
+            buildJsonObject {
+                put("total", outcome.numbers.traces.size)
+                put("traced", outcome.numbers.traced.size)
+                put("untraced", outcome.numbers.untraced.size)
+                put("structural", outcome.numbers.structural.size)
+                put(
+                    "items",
+                    JsonArray(
+                        outcome.numbers.traces.take(200).map { trace ->
+                            buildJsonObject {
+                                put("raw", trace.occurrence.raw)
+                                put("value", trace.occurrence.value)
+                                put("unit", trace.occurrence.unit)
+                                put("status", trace.status.name.lowercase())
+                                put("statusLabel", trace.status.label)
+                                put("location", trace.occurrence.locator.label())
+                                put("context", trace.occurrence.context)
+                                put("sources", JsonArray(trace.sources.map { JsonPrimitive(it) }))
+                            }
+                        },
+                    ),
+                )
+                if (outcome.numbers.traces.size > 200) put("truncated", true)
+            },
+        )
+        put(
+            "coverage",
+            buildJsonObject {
+                put("paragraphs", document.paragraphs.size)
+                put("headings", document.headings.size)
+                put("tables", document.tables.size)
+                put("charts", document.charts.size)
+                put("formulas", document.formulas.size)
+                put("images", document.images.size)
+                put("comments", document.comments.size)
+                put("revisions", document.revisions.size)
+                put("hidden", document.hidden.size)
+                put("links", document.links.size)
+                put("warnings", JsonArray(document.warnings.map { JsonPrimitive(it) }))
+            },
+        )
+        put(
+            "standard",
+            buildJsonObject {
+                put("id", outcome.standard.id)
+                put("name", outcome.standard.name)
+                put("description", outcome.standard.description)
+                put(
+                    "clauses",
+                    JsonArray(
+                        outcome.standard.clauses.map { clause ->
+                            buildJsonObject {
+                                put("id", clause.id)
+                                put("title", clause.title)
+                                put("requirement", clause.requirement)
+                                put("severity", clause.severity.name.lowercase())
+                                put("check", clause.check.name.lowercase())
+                                put(
+                                    "satisfied",
+                                    StandardEvaluator.satisfied(document, clause, outcome.numbers, checks),
+                                )
+                            }
+                        },
+                    ),
+                )
+            },
+        )
+        put(
+            "web",
+            buildJsonObject {
+                put("enabled", webEnabled)
+                put(
+                    "checks",
+                    JsonArray(
+                        checks.map { check ->
+                            buildJsonObject {
+                                put("url", check.url)
+                                put("reachable", check.reachable)
+                                check.status?.let { put("status", it) }
+                                check.title?.let { put("title", it) }
+                                check.note?.let { put("note", it) }
+                            }
+                        },
+                    ),
+                )
+                put(
+                    "search",
+                    JsonArray(
+                        probes.map { probe ->
+                            buildJsonObject {
+                                put("query", probe.query)
+                                put("hits", probe.hits)
+                                put("titles", JsonArray(probe.titles.map { JsonPrimitive(it) }))
+                                probe.error?.let { put("error", it) }
+                            }
+                        },
+                    ),
+                )
+            },
+        )
+        put(
+            "display",
+            buildJsonObject {
+                put("mobileReport", mobile.text)
+                put("mobileTablesTruncated", mobile.tablesTruncated)
+                put("voiceSummary", voice.voiceSummary ?: voice.text)
+            },
+        )
+        put("qualityGate", buildJsonObject {
+            put("failed", outcome.blockerCount > 0 || outcome.majorCount > 0)
+            put("verdict", outcome.report.verdict)
+        })
+    }
+}
+
+private fun JsonObject.reviewBoolArg(key: String): Boolean? {
+    val primitive = this[key] as? JsonPrimitive ?: return null
+    return primitive.booleanOrNull
+}

@@ -58,6 +58,8 @@
 | 溯源清单 | 每次工具调用留痕（参数 + 结果哈希 + 数据集哈希），可当场重放 | `stragent_provenance` |
 | 双轨数据层 | tier-1 内存引擎（≤ 10,000 行，报告路径恒走此档）；tier-2 DuckDB 列式引擎只服务探索与中间聚合 | `engine-duckdb/`；`engine-parity` 逐样本对拍 |
 | 报告导出 | `.xlsx` / `.docx` / `.pdf` / `.pptx` / 离线 `.html` | 报告工具 |
+| 独立方案审阅 | docx/pdf/xlsx/pptx/图片/链接 → 固定 7 段报告；覆盖图表、公式、合并单元格、隐藏内容、批注/修订、规范对照、联网核实与数字溯源 | `stragent_review_document` |
+| 对话前置路由 | 四类意图（审阅/分析/追问/咨询）+ 歧义模型识别 + 一次提示词强化 + 低置信澄清 + 手机/语音/表格呈现约束 | `stragent_route_intent` |
 | 人机交互 | 两轮 elicitation（表单 → 校验 → 再问）；无通道立刻返回 `cancel` | `stragent_elicit_input` |
 | 进度与流式 | `_meta.progressToken` 进度帧；`Accept: text/event-stream` 走 SSE；正文逐 token 重组 | MCP 请求头/`_meta` |
 
@@ -66,6 +68,7 @@
 | 限制 | 含义 | 怎么核 |
 |---|---|---|
 | 数字门禁非语义门禁 | `verifyReport` 只判数字与算式溯源；观点对错靠粗粒度启发式，复杂句式可能漏过 | `:core:test --tests "com.stragent.core.verify.*"` |
+| 审阅是基线不是签批 | 方案审阅用确定性规则 + 结构化解析；PDF 表格为启发式，图表趋势线/多轴配对、图片读数与规范解释仍需人工复核 | `:core:test --tests "com.stragent.core.review.*"` / `:host:test --tests "com.stragent.host.Review*"` |
 | 报告口径 = 样本口径 | > 1 万行的大文件报告基于确定性系统抽样，数字代表样本而非全量 | 导入回执的 `rows` / `analyzedRows` / `sampling.fingerprint` |
 | i18n 不完整 | 模型面（工具描述 / 回执 / prompt）刻意 zh-first；`messages_en` 仅覆盖框架性键 | `core/src/main/resources/i18n/messages_en.properties` |
 | tier-2 只服务探索 | 百万行以上大字段无法在线报告；报告恒 tier-1 | `bench:benchmark` 的 `engine-parity` |

@@ -58,6 +58,8 @@ Not suitable for:
 | Provenance ledger | Every tool call records parameters + result hash + dataset hash; replayable on demand | `stragent_provenance` |
 | Dual-track data layer | tier-1 in-memory engine (≤ 10,000 rows; the report path always uses it); tier-2 DuckDB serves exploration and intermediate aggregation only | `engine-duckdb/`; `engine-parity` per-sample comparison |
 | Report export | `.xlsx` / `.docx` / `.pdf` / `.pptx` / offline `.html` | Report tools |
+| Independent document review | docx/pdf/xlsx/pptx/images/links → a fixed seven-section report; charts, formulas, merged cells, hidden content, comments/revisions, standards comparison, web checks and number provenance | `stragent_review_document` |
+| Conversation routing | Four intents (review/analysis/followup/general) + model fallback on ambiguity + one prompt-strengthening pass + low-confidence clarification + mobile/voice/table shaping | `stragent_route_intent` |
 | Elicitation | Two-round form → validate → re-ask; returns `cancel` immediately when no channel exists | `stragent_elicit_input` |
 | Progress and streaming | `_meta.progressToken` progress frames; SSE with `Accept: text/event-stream`; token-by-token body reassembly | MCP headers / `_meta` |
 
@@ -66,6 +68,7 @@ Not suitable for:
 | Limitation | Meaning | How to check |
 |---|---|---|
 | Numeric gate is not a semantic gate | `verifyReport` checks numeric and formula provenance; claim quality relies on coarse heuristics and may miss complex phrasing | `:core:test --tests "com.stragent.core.verify.*"` |
+| Review is a baseline, not a sign-off | Deterministic rules plus structural parsing; PDF tables are heuristic, and chart trendlines/multi-axis pairing, image readings and standard interpretation still need human review | `:core:test --tests "com.stragent.core.review.*"` / `:host:test --tests "com.stragent.host.Review*"` |
 | Report caliber = sample caliber | Reports over > 10,000 rows use deterministic systematic sampling; numbers describe the sample | import receipt `rows` / `analyzedRows` / `sampling.fingerprint` |
 | Incomplete i18n | Model-facing text (tool descriptions / receipts / prompts) is deliberately zh-first; `messages_en` covers framework keys only | `core/src/main/resources/i18n/messages_en.properties` |
 | tier-2 is exploration-only | Large wide tables cannot be reported online; reports always use tier-1 | `bench:benchmark` `engine-parity` |
