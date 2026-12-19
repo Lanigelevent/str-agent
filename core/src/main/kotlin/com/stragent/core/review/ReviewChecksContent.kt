@@ -122,6 +122,20 @@ internal object ReviewChecksContent {
                     ),
                 )
             }
+            if (table.confidence == "low") {
+                findings.add(
+                    ReviewCheckSupport.finding(
+                        "table-low-confidence-$suffix",
+                        ReviewSeverity.MINOR,
+                        ReviewCategory.TABLE,
+                        "表格由文本行启发式还原，需人工核对",
+                        table.locator,
+                        "表格 ${table.name ?: suffix} 的列数不一致（method=${table.method ?: "unknown"}）。",
+                        "无边框/多栏排版可能把正文误识别为列，数字位置未必与原件一致。",
+                        "对照原件核对列边界、合并单元格与单位；关键数字以原件为准。",
+                    ),
+                )
+            }
             table.hiddenRows.filter { row -> table.rows.getOrNull(row)?.any { it.isNotBlank() } == true }
                 .take(1)
                 .forEach {

@@ -19,7 +19,11 @@ class ReviewToolEdgeTest {
 
     private class FakeSearch : SearchClient {
         override fun search(query: String): List<SearchHit> =
-            listOf(SearchHit("来源标题", "https://example.com", "摘要"))
+            listOf(
+                SearchHit("销售额来源报告", "https://example.com/1", "摘要"),
+                SearchHit("销售额统计口径", "https://example.com/2", "摘要"),
+                SearchHit("销售额数据来源", "https://example.com/3", "摘要"),
+            )
     }
 
     @Test
@@ -44,7 +48,9 @@ class ReviewToolEdgeTest {
                 put("useWeb", true)
             },
         )
-        assertTrue(out["web"]!!.jsonObject["search"]!!.jsonArray.isNotEmpty())
+        val probes = out["web"]!!.jsonObject["search"]!!.jsonArray
+        assertTrue(probes.isNotEmpty())
+        assertEquals("verified", probes[0].jsonObject["verdict"]!!.jsonPrimitive.content)
     }
 
     @Test

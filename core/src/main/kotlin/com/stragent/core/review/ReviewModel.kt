@@ -146,6 +146,10 @@ sealed interface ReviewBlock {
         val hiddenColumns: Set<Int> = emptySet(),
         /** 合并区域内非左上角锚点却带值的单元格（行, 列） */
         val nonAnchorValues: List<Pair<Int, Int>> = emptyList(),
+        /** 表格还原置信度：high / medium / low；PDF 文本行启发式会标 low。 */
+        val confidence: String? = null,
+        /** 还原方法：text-lines / ooxml / html 等。 */
+        val method: String? = null,
     ) : ReviewBlock {
         val rowCount: Int get() = rows.size
         val columnCount: Int get() = rows.maxOfOrNull { it.size } ?: 0
@@ -290,6 +294,10 @@ data class WebCheck(
     val status: Int? = null,
     val title: String? = null,
     val note: String? = null,
+    /** 核实级别：link（可达）/ title（读到标题）/ claim（检索到独立来源） */
+    val level: String = "title",
+    /** claim 级核实命中的关键词；空 = 未命中 */
+    val matchedTerms: List<String> = emptyList(),
 )
 
 /** 规范检查项类型 */

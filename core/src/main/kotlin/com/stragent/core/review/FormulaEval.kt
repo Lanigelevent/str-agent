@@ -71,6 +71,7 @@ object FormulaEval {
                 val name = readIdentifier()
                 skipSpaces()
                 if (consume('(')) {
+                    if (name.equals("IF", ignoreCase = true)) return ifFunction()
                     return function(name, functionArgs())
                 }
                 // 单元格引用或区域
@@ -131,6 +132,42 @@ object FormulaEval {
             return expanded
         }
 
+        /** IF(cond, trueValue, falseValue)：条件只支持数值比较，不做文本/数组语义。 */
+        private fun ifFunction(): Double {
+            val left = expr()
+            skipSpaces()
+            val op = readComparison()
+            val right = expr()
+            skipSpaces()
+            require(consume(',')) { "IF 缺少真值分支" }
+            val yes = expr()
+            skipSpaces()
+            require(consume(',')) { "IF 缺少假值分支" }
+            val no = expr()
+            skipSpaces()
+            require(consume(')')) { "IF 缺少右括号" }
+            val matched = when (op) {
+                ">" -> left > right
+                "<" -> left < right
+                ">=" -> left >= right
+                "<=" -> left <= right
+                "=" -> left == right
+                "<>" -> left != right
+                else -> error("不支持的比较符 $op")
+            }
+            return if (matched) yes else no
+        }
+
+        private fun readComparison(): String {
+            for (candidate in listOf(">=", "<=", "<>", ">", "<", "=")) {
+                if (source.startsWith(candidate, pos)) {
+                    pos += candidate.length
+                    return candidate
+                }
+            }
+            error("IF 条件缺少比较符")
+        }
+
         private fun function(name: String, args: List<Double>): Double = when (name.uppercase()) {
             "SUM" -> args.sum()
             "AVERAGE" -> {
@@ -140,6 +177,18 @@ object FormulaEval {
             "MIN" -> args.minOrNull() ?: error("MIN 无参数")
             "MAX" -> args.maxOrNull() ?: error("MAX 无参数")
             "COUNT" -> args.size.toDouble()
+            "COUNTA" -> args.size.toDouble()
+            "ABS" -> {
+                require(args.size == 1) { "ABS 只接受一个参数" }
+                kotlin.math.abs(args[0])
+            }
+            "ROUND" -> {
+                require(args.size == 2) { "ROUND 需要两个参数" }
+                val digits = args[1].toInt()
+                require(digits in 0..10) { "ROUND 位数需在 0–10" }
+                val factor = Math.pow(10.0, digits.toDouble())
+                Math.round(args[0] * factor) / factor
+            }
             else -> error("不支持的函数 $name")
         }
 

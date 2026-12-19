@@ -191,7 +191,9 @@ object ReviewText {
     fun webLine(check: WebCheck): String = buildString {
         append("- ").append(if (check.reachable) "✓" else "✗").append(' ').append(check.url)
         check.status?.let { append("（HTTP ").append(it).append("）") }
+        append("（").append(check.level).append("）")
         check.title?.let { append("：").append(it) }
+        if (check.matchedTerms.isNotEmpty()) append("；命中：").append(check.matchedTerms.take(3).joinToString("、"))
         check.note?.let { append("；").append(it) }
     }
 

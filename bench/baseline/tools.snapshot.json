@@ -1066,6 +1066,10 @@
             "description": "配置 STRAGENT_REVIEW_ROOT 时，显式允许读取根外路径（默认 false）",
             "type": "boolean"
           },
+          "maxVisionPages": {
+            "description": "PDF 最多视觉转写页数（默认 2；0 表示不转写）",
+            "type": "integer"
+          },
           "name": {
             "description": "材料名称（缺省取文件名/网页标题）",
             "type": "string"
@@ -1096,6 +1100,10 @@
           },
           "useWeb": {
             "description": "是否联网核实引用链接（默认 false；开启后只访问公网 http/https）",
+            "type": "boolean"
+          },
+          "visionChartExtraction": {
+            "description": "PDF 含图页是否再用抽取提示词反解图表（默认 true）",
             "type": "boolean"
           }
         },

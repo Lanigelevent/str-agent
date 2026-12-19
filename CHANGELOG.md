@@ -27,6 +27,15 @@ The authoritative build version lives in `build.gradle.kts`.
 - `STRAGENT_REVIEW_ROOT` can constrain local review reads (`allowAnyPath=true` opts out); real-path and directory checks are enforced; link review is capped at 10 links and 5 MB per page.
 - Report body caps at 100 findings with a total note; PDF 500 pages, XLSX 200k cells/50k rows, DOCX 50k rows per table, each with a warning.
 
+## [1.3.0] - 2026-12-20
+
+### Added
+
+- PDF review accepts `maxVisionPages` and `visionChartExtraction`; bitmap pages are transcribed then re-read with the series-extraction prompt, and PDF tables carry a confidence/method with a low-confidence finding.
+- `FormulaEval` adds `IF` (numeric comparisons), `ROUND`, `ABS` and `COUNTA`.
+- DOCX comments carry paragraph anchors from `w:commentRangeStart`.
+- Web checks carry a level (`link`/`title`) and search probes carry matched terms and a claim verdict.
+
 ## [Unreleased]
 
 ### Added

@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-20
+
+### Added
+- **PDF chart extraction is explicit and page-bounded (R-09/T-279)**: `stragent_review_document` accepts `maxVisionPages` (default 2, 0 disables) and `visionChartExtraction` (default true). A page with bitmaps is first transcribed with `reviewImage()`, then, when enabled, re-read with `extractSeries()`; a failed extraction keeps the transcription and does not fabricate series. PDF tables now carry `confidence` (medium when all rows share the same width, low otherwise) and `method=text-lines`; low-confidence tables produce a "needs manual check" finding.
+- **More deterministic spreadsheet functions (R-10/T-280)**: `FormulaEval` now supports `IF` (numeric comparisons only), `ROUND`, `ABS` and `COUNTA` in addition to the existing arithmetic and `SUM/AVERAGE/MIN/MAX/COUNT`. Honest limit: chart-to-sheet mapping and per-formula `evaluationStatus` are not implemented in this release.
+- **DOCX comment anchors (R-11/T-281)**: `w:commentRangeStart` ids are mapped to paragraph numbers, so comments carry an anchor locator instead of only a comment id. Nested-table flattening and additional revision kinds remain unchanged from 1.2.0.
+- **Web verification levels and claim verdicts (R-13/T-282)**: `WebCheck` carries `level` (`link` / `title`) and matched terms; search probes carry `matchedTerms` and a `verdict` (`verified` / `partial` / `unverified`). The JSON receipt exposes them. Honest limit: claim verdicts are heuristic keyword overlaps, and the report's section 7 still lists link/title checks rather than every claim probe.
+
+### Quality
+- Coverage **92.05%** total, host **88.04%**, str-agent **87.07%**; changed-line coverage **105/111 = 94.6%** (floor 90%). Full suite **1790 tests / 0 failed / 11 skipped**.
+
 ## [1.2.0] - 2026-12-19
 
 ### Changed

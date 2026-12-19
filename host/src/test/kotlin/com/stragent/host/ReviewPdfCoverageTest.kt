@@ -130,4 +130,43 @@ class ReviewPdfCoverageTest {
         val document = parsePdfReview(pdf, vision = null, useVision = false)
         assertTrue(document.title?.contains("Quarterly review") == true)
     }
+
+    @Test
+    fun `视觉图表抽取与可配置页上限`() {
+        val pdf = File.createTempFile("str-agent-review-", ".pdf")
+        pdf.deleteOnExit()
+        PDDocument().use { doc ->
+            repeat(2) {
+                val page = PDPage()
+                doc.addPage(page)
+                PDPageContentStream(doc, page).use { stream ->
+                    stream.drawImage(
+                        PDImageXObject.createFromByteArray(doc, imageBytes(), "img"),
+                        50f, 500f, 80f, 40f,
+                    )
+                }
+            }
+            doc.save(pdf)
+        }
+        var calls = 0
+        val vision = object : com.stragent.core.ports.VisionClient {
+            override val id: String = "chart-vision"
+            override fun isAvailable(): Boolean = true
+            override fun describe(request: com.stragent.core.ports.VisionRequest): com.stragent.core.ports.VisionResult {
+                calls += 1
+                val text = if (calls % 2 == 0) {
+                    """{"title":"图","xAxis":["1月"],"series":[{"name":"s","points":[{"x":"1月","y":10}]}]}"""
+                } else {
+                    "视觉转写"
+                }
+                return com.stragent.core.ports.VisionResult(
+                    text, "chart-vision", 1,
+                    com.stragent.core.trace.VisionManifest("i", "p", "o", "chart-vision", "t"),
+                )
+            }
+        }
+        val document = parsePdfReview(pdf, vision = vision, useVision = true, maxVisionPages = 1)
+        assertTrue(document.charts.isNotEmpty())
+        assertTrue(document.warnings.any { it.contains("最多处理 1 页") })
+    }
 }

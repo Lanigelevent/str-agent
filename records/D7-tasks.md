@@ -1861,3 +1861,23 @@ T-179 的 review 分发测试暴露真旁路：verifyReport 的 normalize 用 NU
 **交付**：报告正文最多 100 条并写总数；`findingsBlock` 改 `mapIndexed`；PDF 500 页、XLSX 20 万单元格/5 万行、DOCX 单表 5 万行上限，超限 warning；JSON summary 增 `reportFindings`/`reportTruncated`。
 **判据与证据**：`ReviewReportLimitTest`（120 条只出前 100 条）；PDF/XLSX/DOCX 解析上限编译通过；全量测试通过。
 **边界**：未建立 50MB docx / 200 页 PDF / 5 万行 xlsx 的 p95 与峰值内存基线（路线要求“先测量后定”），留待 W2 解析改动后补。
+
+## T-279 · PDF 图表抽取、表格置信度与视觉页上限（R-09）｜ P2 ｜ **已完成（2026-12-20）**
+**交付**：`parsePdfReview` 增 `maxVisionPages`（默认 2，0 关闭）与 `visionChartExtraction`（默认 true）；含图页先 `reviewImage()` 转写，再 `extractSeries()` 反解，失败保留转写不伪造；PDF 表格增 `confidence`/`method`，列宽不一致标 low 并产出“需人工核对”finding。
+**判据与证据**：`ReviewPdfCoverageTest` 覆盖两段视觉、页上限 warning、图表反解；全量 1790 用例 0 失败。
+**边界**：两次视觉调用增加成本；趋势线/多轴仍未配对；视觉失败只 warning。
+
+## T-280 · XLSX 公式子集（R-10）｜ P2 ｜ **进行中（2026-12-20）**
+**交付**：`FormulaEval` 增 `IF`（仅数值比较）、`ROUND`、`ABS`、`COUNTA`；`ReviewCoreTest` 原“IF 不支持”断言改为支持。
+**判据与证据**：`FormulaEvalCoverageTest` 覆盖真/假分支、ROUND/ABS/COUNTA 与非法参数；全量测试通过。
+**边界（诚实）**：**图表→工作表映射与逐公式 `evaluationStatus` 未实现**，留待 1.4；IF 不支持文本/数组语义。
+
+## T-281 · DOCX 批注锚点（R-11）｜ P2 ｜ **进行中（2026-12-20）**
+**交付**：`w:commentRangeStart` 的 id→段落号映射，批注 locator 带 paragraph；嵌套表格/修订类型沿用 1.2.0 行为。
+**判据与证据**：DOCX 解析编译与既有 parser 测试通过。
+**边界（诚实）**：嵌套表格展平与新增修订类型未改；批注锚点只在 `commentRangeStart` 存在时生效。
+
+## T-282 · 联网核实分级（R-13）｜ P2 ｜ **进行中（2026-12-20）**
+**交付**：`WebCheck` 增 `level`（link/title）与 `matchedTerms`；搜索探针增 `matchedTerms` 与 `verdict`（verified/partial/unverified），JSON 回执输出。
+**判据与证据**：`ReviewToolEdgeTest` 桩搜索 3 条命中→verified；全量测试通过。
+**边界（诚实）**：verdict 是关键词重合启发式；报告第 7 段仍只列 link/title，未逐条列 claim 探针。

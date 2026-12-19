@@ -254,7 +254,13 @@ internal fun verifyWebLinks(urls: List<String>): List<WebCheck> =
             val html = fetchText(url)
             val title = HTML_TITLE
                 .find(html)?.groupValues?.get(1)?.let(HtmlText::stripTags)?.trim()
-            WebCheck(url = url, reachable = true, title = title, note = "已读取正文")
+            WebCheck(
+                url = url,
+                reachable = true,
+                title = title,
+                note = "已读取正文",
+                level = if (title.isNullOrBlank()) "link" else "title",
+            )
         }.getOrElse { error ->
             WebCheck(url = url, reachable = false, note = error.message?.take(160) ?: "访问失败")
         }

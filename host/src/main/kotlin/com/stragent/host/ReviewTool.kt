@@ -25,6 +25,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -55,6 +56,14 @@ internal fun reviewDocumentTool(
                 put("allowAnyPath", buildJsonObject {
                     put("type", "boolean")
                     put("description", "配置 STRAGENT_REVIEW_ROOT 时，显式允许读取根外路径（默认 false）")
+                })
+                put("maxVisionPages", buildJsonObject {
+                    put("type", "integer")
+                    put("description", "PDF 最多视觉转写页数（默认 2；0 表示不转写）")
+                })
+                put("visionChartExtraction", buildJsonObject {
+                    put("type", "boolean")
+                    put("description", "PDF 含图页是否再用抽取提示词反解图表（默认 true）")
                 })
                 put("url", buildJsonObject {
                     put("type", "string")
@@ -111,6 +120,8 @@ internal fun reviewDocumentTool(
                 vision,
                 useVision,
                 args.reviewBoolArg("allowAnyPath") ?: false,
+                args.reviewIntArg("maxVisionPages") ?: 2,
+                args.reviewBoolArg("visionChartExtraction") ?: true,
             )
             url != null -> parseLinkReview(url).let { if (args.stringArg("name") != null) it.copy(source = it.source.copy(name = args.stringArg("name")!!)) else it }
             text != null -> parseTextReview(text, args.stringArg("name"))
@@ -138,6 +149,8 @@ private fun readLocal(
     vision: VisionClient?,
     useVision: Boolean,
     allowAnyPath: Boolean,
+    maxVisionPages: Int,
+    visionChartExtraction: Boolean,
 ): ReviewDocument {
     enforceReviewPath(path, com.stragent.core.config.Config.get("STRAGENT_REVIEW_ROOT"), allowAnyPath)
     val file = File(path)
@@ -154,7 +167,7 @@ private fun readLocal(
         ReviewFormat.DOCX -> parseDocxReview(file, source)
         ReviewFormat.XLSX -> parseXlsxReview(file, source)
         ReviewFormat.PPTX -> parsePptxReview(file, source)
-        ReviewFormat.PDF -> parsePdfReview(file, source, vision, useVision)
+        ReviewFormat.PDF -> parsePdfReview(file, source, vision, useVision, maxVisionPages, visionChartExtraction)
         ReviewFormat.IMAGE -> parseImageReview(file, vision, useVision)
         ReviewFormat.TEXT -> parseTextReview(file.readText(), name ?: file.nameWithoutExtension)
         ReviewFormat.LINK, ReviewFormat.UNKNOWN -> throw IllegalArgumentException(
@@ -225,6 +238,8 @@ private data class SearchProbe(
     val hits: Int,
     val titles: List<String>,
     val error: String? = null,
+    val matchedTerms: List<String> = emptyList(),
+    val verdict: String = "unverified",
 )
 
 private fun searchClaims(document: ReviewDocument, search: SearchClient): List<SearchProbe> {
@@ -238,7 +253,15 @@ private fun searchClaims(document: ReviewDocument, search: SearchClient): List<S
     return queries.map { query ->
         runCatching {
             val hits = search.search(query)
-            SearchProbe(query, hits.size, hits.take(3).map { it.title })
+            val titles = hits.take(3).map { it.title }
+            val terms = query.filter { it.isLetterOrDigit() }.windowed(2).distinct().take(8)
+            val matched = terms.filter { term -> titles.any { it.contains(term) } }
+            val verdict = when {
+                hits.size >= 3 && matched.size >= 2 -> "verified"
+                hits.isEmpty() -> "unverified"
+                else -> "partial"
+            }
+            SearchProbe(query, hits.size, titles, matchedTerms = matched, verdict = verdict)
         }.getOrElse { error ->
             SearchProbe(query, 0, emptyList(), error.message?.take(120) ?: "搜索失败")
         }
@@ -416,6 +439,10 @@ private fun webJson(
                     check.status?.let { put("status", it) }
                     check.title?.let { put("title", it) }
                     check.note?.let { put("note", it) }
+                    put("level", check.level)
+                    if (check.matchedTerms.isNotEmpty()) {
+                        put("matchedTerms", JsonArray(check.matchedTerms.map { JsonPrimitive(it) }))
+                    }
                 }
             },
         ),
@@ -429,6 +456,10 @@ private fun webJson(
                     put("hits", probe.hits)
                     put("titles", JsonArray(probe.titles.map { JsonPrimitive(it) }))
                     probe.error?.let { put("error", it) }
+                    put("verdict", probe.verdict)
+                    if (probe.matchedTerms.isNotEmpty()) {
+                        put("matchedTerms", JsonArray(probe.matchedTerms.map { JsonPrimitive(it) }))
+                    }
                 }
             },
         ),
@@ -447,4 +478,9 @@ private fun displayJson(
 private fun JsonObject.reviewBoolArg(key: String): Boolean? {
     val primitive = this[key] as? JsonPrimitive ?: return null
     return primitive.booleanOrNull
+}
+
+private fun JsonObject.reviewIntArg(key: String): Int? {
+    val primitive = this[key] as? JsonPrimitive ?: return null
+    return primitive.intOrNull
 }

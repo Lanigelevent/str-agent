@@ -43,7 +43,7 @@ fun parseDocxReview(file: File, source: ReviewSource? = null): ReviewDocument {
         zip.getEntry("word/document.xml")?.let { entry ->
             SafeXml.newSaxParser().parse(budget.open(zip.getInputStream(entry)), handler)
         }
-        val comments = parseDocxComments(zip, budget)
+        val comments = parseDocxComments(zip, budget, handler.commentAnchors)
         val headers = zip.entries().asSequence()
             .map { it.name }
             .filter { it.matches(HEADER_XML) }
@@ -100,7 +100,11 @@ private data class CommentBuilder(
     val text: StringBuilder = StringBuilder(),
 )
 
-private fun parseDocxComments(zip: ZipFile, budget: ZipBudget): List<ReviewBlock.Comment> {
+private fun parseDocxComments(
+    zip: ZipFile,
+    budget: ZipBudget,
+    anchors: Map<String, Int>,
+): List<ReviewBlock.Comment> {
     val entry = zip.getEntry("word/comments.xml") ?: return emptyList()
     val comments = mutableListOf<ReviewBlock.Comment>()
     var current: CommentBuilder? = null
@@ -133,6 +137,7 @@ private fun parseDocxComments(zip: ZipFile, budget: ZipBudget): List<ReviewBlock
                                 locator = ReviewLocator(
                                     part = "批注",
                                     line = builder.id?.toIntOrNull(),
+                                    paragraph = builder.id?.let { anchors[it] },
                                 ),
                                 author = builder.author,
                                 text = text,
@@ -160,6 +165,8 @@ internal class DocxReviewHandler(private val rels: Map<String, String>) : Defaul
     private val rowStack = ArrayDeque<RowBuilder>()
     private val cellStack = ArrayDeque<CellBuilder>()
     private val revisionStack = ArrayDeque<RevisionBuilder>()
+    /** R-11：批注 id → 起锚段落号（由 w:commentRangeStart 记录）。 */
+    internal val commentAnchors = mutableMapOf<String, Int>()
 
     private var paragraph: StringBuilder? = null
     private var paragraphStyle: String? = null
@@ -212,6 +219,9 @@ internal class DocxReviewHandler(private val rels: Map<String, String>) : Defaul
             "w:vMerge" -> {
                 val value = attributes?.getValue("w:val")
                 cellStack.lastOrNull()?.vMerge = value ?: "continue"
+            }
+            "w:commentRangeStart" -> {
+                attributes?.getValue("w:id")?.let { id -> commentAnchors.putIfAbsent(id, paragraphIndex) }
             }
             "w:ins", "w:del", "w:moveFrom", "w:moveTo" -> {
                 revisionStack.addLast(

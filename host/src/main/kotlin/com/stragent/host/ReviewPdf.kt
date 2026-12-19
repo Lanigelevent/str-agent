@@ -40,12 +40,14 @@ import org.apache.pdfbox.text.PDFTextStripper
  */
 private val PDF_TABLE_SPLIT = Regex("""\t| {2,}""")
 
-@Suppress("CyclomaticComplexMethod", "NestedBlockDepth")
+@Suppress("CyclomaticComplexMethod", "NestedBlockDepth", "LongMethod")
 internal fun parsePdfReview(
     file: File,
     source: ReviewSource? = null,
     vision: VisionClient? = null,
     useVision: Boolean = true,
+    maxVisionPages: Int = 2,
+    visionChartExtraction: Boolean = true,
 ): ReviewDocument {
     val resolved = source ?: ReviewSource(
         name = file.name,
@@ -74,6 +76,7 @@ internal fun parsePdfReview(
         modified = info.modificationDate?.toInstant()?.toString()
         val stripper = PDFTextStripper().apply { sortByPosition = true }
         val renderer = if (useVision && vision?.isAvailable() == true) PDFRenderer(pdf) else null
+        val visionLimit = maxVisionPages.coerceAtLeast(0)
         var visionPages = 0
 
         for (pageIndex in 1..pageLimit) {
@@ -118,7 +121,7 @@ internal fun parsePdfReview(
                         altText = "第 $pageIndex 页含 $imageCount 个位图（可能是图表/扫描图）",
                     ),
                 )
-                if (renderer != null && visionPages < 2) {
+                if (renderer != null && visionPages < visionLimit) {
                     visionPages += 1
                     runCatching {
                         val image = renderer.renderImageWithDPI(pageIndex - 1, 110f)
@@ -139,15 +142,27 @@ internal fun parsePdfReview(
                                 visionText = result.text,
                             ),
                         )
-                        extractPdfChart(result.text, pageIndex)?.let(blocks::add)
+                        // R-09：图表页再用抽取提示词反解一次；读不出 JSON 时保留转写，不伪造数据。
+                        if (visionChartExtraction) {
+                            val series = runCatching {
+                                vision.describe(
+                                    VisionRequest(
+                                        image = VisionImage.Inline(base64, "image/png"),
+                                        prompt = VisionPrompts.extractSeries(),
+                                        maxTokens = 800,
+                                    ),
+                                ).text
+                            }.getOrNull()
+                            if (series != null) extractPdfChart(series, pageIndex)?.let(blocks::add)
+                        }
                     }.onFailure {
                         warnings.add("第 $pageIndex 页视觉转写失败：${it.message ?: "视觉服务异常"}")
                     }
                 }
             }
         }
-        if (renderer != null && visionPages >= 2) {
-            warnings.add("PDF 视觉转写最多处理 2 页；其余含图页面仅计数，未转写。")
+        if (renderer != null && visionPages >= visionLimit && visionLimit > 0) {
+            warnings.add("PDF 视觉转写最多处理 $visionLimit 页；其余含图页面仅计数，未转写。")
         }
     }
     warnings.add("PDF 表格为文本行启发式提取；无边框/多栏排版可能被识别为段落。")
@@ -216,12 +231,15 @@ private fun pdfBlocks(lines: List<String>, page: Int): List<ReviewBlock> {
     currentTable?.let { tableGroups.add(it) }
     tableGroups.forEachIndexed { tableIndex, rows ->
         if (rows.size >= 2 && rows.maxOf { it.size } >= 2) {
+            val widths = rows.map { it.size }.toSet()
             blocks.add(
                 ReviewBlock.Table(
                     locator = ReviewLocator(part = "表格", page = page, line = tableIndex + 1),
                     name = "PDF 表格 ${tableIndex + 1}（第 $page 页）",
                     rows = rows,
                     headerRows = 1,
+                    confidence = if (widths.size == 1) "medium" else "low",
+                    method = "text-lines",
                 ),
             )
         }

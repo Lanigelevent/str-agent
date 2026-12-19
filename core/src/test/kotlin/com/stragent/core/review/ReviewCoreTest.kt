@@ -92,7 +92,7 @@ class ReviewCoreTest {
         assertEquals(60.0, FormulaEval.evaluate("=SUM(B2:B4)", cells)!!, 1e-9)
         assertEquals(20.0, FormulaEval.evaluate("=AVERAGE(B2:B4)", cells)!!, 1e-9)
         assertEquals(20.0, FormulaEval.evaluate("=B2*C2", cells)!!, 1e-9)
-        assertEquals(null, FormulaEval.evaluate("=IF(B2>0,1,0)", cells))
+        assertEquals(1.0, FormulaEval.evaluate("=IF(B2>0,1,0)", cells))
     }
 
     @Test

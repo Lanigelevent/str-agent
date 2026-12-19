@@ -82,4 +82,22 @@ class ReviewCoverageBoostTest {
         val analysis = ReviewNumbers.analyze(document)
         assertTrue(analysis.findings.any { it.id.startsWith("num-total") })
     }
+
+    @Test
+    fun `低置信表格提示人工核对`() {
+        val document = ReviewDocument(
+            source = ReviewSource("m", ReviewFormat.PDF),
+            blocks = listOf(
+                ReviewBlock.Table(
+                    ReviewLocator(part = "表格", page = 1),
+                    name = "PDF 表",
+                    rows = listOf(listOf("A", "B"), listOf("1")),
+                    confidence = "low",
+                    method = "text-lines",
+                ),
+            ),
+        )
+        val ids = ReviewChecks.tableFindings(document).map { it.id }
+        assertTrue(ids.any { it.startsWith("table-low-confidence") })
+    }
 }
