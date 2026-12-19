@@ -51,6 +51,7 @@ class ReviewToolEdgeTest {
         val probes = out["web"]!!.jsonObject["search"]!!.jsonArray
         assertTrue(probes.isNotEmpty())
         assertEquals("verified", probes[0].jsonObject["verdict"]!!.jsonPrimitive.content)
+        assertTrue(out["report"]!!.jsonPrimitive.content.contains("claim 核实"))
     }
 
     @Test

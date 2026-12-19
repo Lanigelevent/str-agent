@@ -76,19 +76,38 @@ fun parseXlsxReview(file: File, source: ReviewSource? = null): ReviewDocument {
                 warnings.add("批注未找到工作表归属，已按「未归属批注」列出。")
             }
         }
+        // R-10：图表→工作表映射：sheet rels → drawing → chart。
+        val chartSheets = mutableMapOf<String, String>()
+        workbook.sheets.forEachIndexed { index, sheet ->
+            val sheetPath = rels[sheet.rId] ?: "xl/worksheets/sheet${index + 1}.xml"
+            readRels(zip, sheetPath, budget).values
+                .filter { it.contains("/drawings/") }
+                .forEach { drawing ->
+                    readRels(zip, drawing, budget).values
+                        .filter { it.matches(CHART_XML) }
+                        .forEach { chart -> chartSheets[chart] = sheet.name }
+                }
+        }
         val charts = zip.entries().asSequence()
             .map { it.name }
             .filter { it.matches(CHART_XML) }
             .sorted()
             .mapNotNull { name ->
                 parseChartData(zip, name, budget)?.let { data ->
-                    ReviewBlock.Chart(ReviewLocator(part = "图表", chart = name.substringAfterLast('/')), data)
+                    ReviewBlock.Chart(
+                        ReviewLocator(
+                            part = "图表",
+                            sheet = chartSheets[name],
+                            chart = name.substringAfterLast('/'),
+                        ),
+                        data,
+                    )
                 }
             }
             .toList()
         blocks.addAll(charts)
         if (charts.isNotEmpty()) {
-            warnings.add("图表由 OOXML 结构化读取；未映射到具体工作表，趋势线与多轴配对未自动复核。")
+            warnings.add("图表由 OOXML 结构化读取；已映射 ${chartSheets.size} 张到工作表，趋势线与多轴配对未自动复核。")
         }
         if (workbook.definedNames.isNotEmpty()) {
             warnings.add("工作簿含 ${workbook.definedNames.size} 个定义名称（如 ${workbook.definedNames.keys.take(3).joinToString("、")}）。")

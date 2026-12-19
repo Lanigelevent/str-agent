@@ -79,6 +79,9 @@ fun parseDocxReview(file: File, source: ReviewSource? = null): ReviewDocument {
         if (handler.tableRowsTruncated) {
             warnings.add("表格行数超过单表 5 万行上限，超出部分已截断。")
         }
+        if (handler.nestedTableSeen) {
+            warnings.add("文档含嵌套表格；内层表格按独立表解析，外层单元格中的嵌套内容不参与外层表行数。")
+        }
         return ReviewDocument(
             source = resolvedSource,
             title = props.title,
@@ -162,6 +165,7 @@ internal class DocxReviewHandler(private val rels: Map<String, String>) : Defaul
 
     private val tableStack = ArrayDeque<TableBuilder>()
     internal var tableRowsTruncated = false
+    internal var nestedTableSeen = false
     private val rowStack = ArrayDeque<RowBuilder>()
     private val cellStack = ArrayDeque<CellBuilder>()
     private val revisionStack = ArrayDeque<RevisionBuilder>()
@@ -186,6 +190,7 @@ internal class DocxReviewHandler(private val rels: Map<String, String>) : Defaul
         lastQName = qName
         when (qName) {
             "w:tbl" -> {
+                if (tableStack.isNotEmpty()) nestedTableSeen = true
                 tableStack.addLast(TableBuilder())
                 tableIndex += 1
             }

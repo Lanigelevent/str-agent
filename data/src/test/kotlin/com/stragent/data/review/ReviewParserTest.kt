@@ -273,6 +273,16 @@ class ReviewParserTest {
                       <authors><author>李四</author></authors>
                       <commentList><comment ref="A1" authorId="0"><text><t>孤立批注</t></text></comment></commentList>
                     </comments>""".trimIndent(),
+                "xl/worksheets/_rels/sheet1.xml.rels" to
+                    """<?xml version="1.0" encoding="UTF-8"?>
+                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                      <Relationship Id="rIdD" Type="drawing" Target="../drawings/drawing1.xml"/>
+                    </Relationships>""".trimIndent(),
+                "xl/drawings/_rels/drawing1.xml.rels" to
+                    """<?xml version="1.0" encoding="UTF-8"?>
+                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                      <Relationship Id="rIdC" Type="chart" Target="../charts/chart1.xml"/>
+                    </Relationships>""".trimIndent(),
                 "xl/charts/chart1.xml" to chartXml(),
             ),
         )
@@ -283,6 +293,7 @@ class ReviewParserTest {
         assertTrue(doc.formulas.any { it.data.expression.contains("SUM") })
         assertTrue(doc.comments.any { it.text == "孤立批注" })
         assertTrue(doc.charts.any { it.data.title == "销售图" })
+        assertEquals("隐藏表", doc.charts.first().locator.sheet)
         assertTrue(doc.metadata.keys.any { it.contains("Total") })
         assertTrue(doc.warnings.any { it.contains("批注未找到工作表归属") })
     }

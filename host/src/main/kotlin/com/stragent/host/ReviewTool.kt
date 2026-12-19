@@ -142,6 +142,7 @@ internal fun reviewDocumentTool(
         val searchProbes = if (useWeb && search != null) searchClaims(reviewDocument, search) else emptyList()
         val started = System.nanoTime()
         val outcome = ReviewEngine().review(reviewDocument, standard, checks, useWeb)
+        val finalOutcome = withClaimSection(outcome, searchProbes)
         otel?.let { traces ->
             val span = com.stragent.core.observability.OtelSpan.child(
                 "review.document",
@@ -152,10 +153,10 @@ internal fun reviewDocumentTool(
                 .set("review.tables", reviewDocument.tables.size)
                 .set("review.charts", reviewDocument.charts.size)
                 .set("review.formulas", reviewDocument.formulas.size)
-                .set("review.findings.blocker", outcome.blockerCount)
-                .set("review.findings.major", outcome.majorCount)
-                .set("review.findings.minor", outcome.minorCount)
-                .set("review.findings.info", outcome.infoCount)
+                .set("review.findings.blocker", finalOutcome.blockerCount)
+                .set("review.findings.major", finalOutcome.majorCount)
+                .set("review.findings.minor", finalOutcome.minorCount)
+                .set("review.findings.info", finalOutcome.infoCount)
                 .set("review.web", useWeb)
                 .set("review.vision", useVision)
                 .ok()
@@ -171,7 +172,7 @@ internal fun reviewDocumentTool(
             m.histogram(com.stragent.core.observability.StrAgentMetrics.REVIEW_DURATION)
                 .record((System.nanoTime() - started) / 1_000_000.0, attrs)
         }
-        return outcomeToJson(outcome, checks, searchProbes, useWeb)
+        return outcomeToJson(finalOutcome, checks, searchProbes, useWeb)
     }
 }
 
@@ -228,7 +229,7 @@ private fun fileSha256(file: File): String {
             digest.update(buffer, 0, read)
         }
     }
-    return "sha256:" + digest.digest().joinToString("") { "%02x".format(it) }
+    return "sha256:" + digest.digest().joinToString("\n") { "%02x".format(it) }
 }
 
 private fun loadStandard(args: JsonObject): ReviewStandard {
@@ -312,6 +313,17 @@ private fun searchClaims(document: ReviewDocument, search: SearchClient): List<S
     }
 }
 
+private fun withClaimSection(outcome: ReviewOutcome, probes: List<SearchProbe>): ReviewOutcome {
+    if (probes.isEmpty()) return outcome
+    val lines = probes.joinToString("\n") { probe ->
+        "- 「${probe.query.take(40)}」→ ${probe.verdict}（命中 ${probe.hits}；关键词 ${probe.matchedTerms.take(3).joinToString("、").ifBlank { "无" }}）"
+    }
+    val sections = outcome.report.sections.mapIndexed { index, section ->
+        if (index == 6) section.copy(body = section.body.trimEnd() + "\n\n**claim 核实：**\n" + lines) else section
+    }
+    return outcome.copy(report = outcome.report.copy(sections = sections))
+}
+
 private fun outcomeToJson(
     outcome: ReviewOutcome,
     checks: List<com.stragent.core.review.WebCheck>,
@@ -330,6 +342,7 @@ private fun outcomeToJson(
         put("findings", findingsJson(outcome.findings))
         if (outcome.findings.size > FINDINGS_LIMIT) put("findingsTruncated", true)
         put("numbers", numbersJson(outcome))
+        put("formulaEvaluations", formulaEvaluationsJson(outcome))
         put("coverage", coverageJson(document))
         put("standard", standardJson(outcome, checks))
         put("web", webJson(checks, probes, webEnabled))
@@ -428,6 +441,34 @@ private fun numbersJson(outcome: ReviewOutcome): JsonObject = buildJsonObject {
     )
     if (outcome.numbers.traces.size > NUMBERS_LIMIT) put("truncated", true)
 }
+
+private fun formulaEvaluationsJson(outcome: ReviewOutcome): JsonArray = JsonArray(
+    outcome.document.formulas.map { formula ->
+        val data = formula.data
+        val cached = data.cachedValue?.let { com.stragent.core.review.ReviewNumbers.parse(it)?.first }
+        val evaluated = if (data.spreadsheet) {
+            com.stragent.core.review.FormulaEval.evaluate(data.expression, data.cellValues)
+        } else {
+            null
+        }
+        val status = when {
+            data.errorValue != null -> "error"
+            !data.spreadsheet -> "not-applicable"
+            data.cachedValue == null -> "no-cache"
+            evaluated == null -> "uncalculable"
+            cached != null && kotlin.math.abs(evaluated - cached) > 0.01 -> "mismatch"
+            else -> "match"
+        }
+        buildJsonObject {
+            put("cell", data.cell.orEmpty())
+            put("sheet", data.sheet.orEmpty())
+            put("expression", data.expression)
+            put("status", status)
+            data.cachedValue?.let { put("cached", it) }
+            evaluated?.let { put("evaluated", it) }
+        }
+    },
+)
 
 private fun coverageJson(document: ReviewDocument): JsonObject = buildJsonObject {
     put("paragraphs", document.paragraphs.size)

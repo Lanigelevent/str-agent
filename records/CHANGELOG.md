@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-12-20
+
+### Fixed
+- **XLSX charts are mapped to their worksheet (R-10)**: sheet rels → drawing → chart are followed, so chart findings carry `sheet` instead of only the chart part name. `formulaEvaluations` in the receipt reports per-formula `match`/`mismatch`/`uncalculable`/`no-cache`/`error`/`not-applicable`.
+- **DOCX nested tables are reported (R-11)**: a nested `w:tbl` now sets a warning that the inner table is parsed separately and does not contribute to the outer table's row count.
+- **Claim checks appear in report section 7 (R-13)**: when search probes exist, section 7 lists each claim's query, verdict, hit count and matched terms; the JSON already carries the same fields.
+
+### Quality
+- Coverage **92.05%** total, host **88.08%**, str-agent **87.07%**; full suite **1801 tests / 0 failed / 11 skipped**.
+
 ## [1.4.0] - 2026-12-20
 
 ### Added

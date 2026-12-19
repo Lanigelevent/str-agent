@@ -32,7 +32,7 @@ class ReviewToolJsonSnapshotTest {
             },
         )
         assertEquals(
-            setOf("source", "summary", "report", "sections", "findings", "numbers", "coverage", "standard", "web", "display", "qualityGate"),
+            setOf("source", "summary", "report", "sections", "findings", "numbers", "formulaEvaluations", "coverage", "standard", "web", "display", "qualityGate"),
             out.keys,
         )
         assertEquals("text", out.getValue("source").jsonObject.getValue("format").jsonPrimitive.content)

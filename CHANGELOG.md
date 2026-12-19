@@ -47,6 +47,14 @@ The authoritative build version lives in `build.gradle.kts`.
 - Standards clause `params` (`minCount` / `keywords` / `section`) with validation.
 - 30-case synthetic review-quality scorecard; real de-identified materials remain external.
 
+## [1.4.1] - 2026-12-20
+
+### Fixed
+
+- XLSX charts carry their worksheet mapping; the receipt adds per-formula evaluation status.
+- DOCX nested tables emit an explicit parsing warning.
+- Report section 7 lists claim checks with verdict/hits/matched terms.
+
 ## [Unreleased]
 
 ### Added
