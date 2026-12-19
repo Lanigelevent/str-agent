@@ -43,17 +43,25 @@ private val TRIPLE_NEWLINE = Regex("""\n{3,}""")
 
 /** 链接 / 纯文本 / 图片三种输入的审阅适配（宿主层，负责网络与视觉）。 */
 
+internal fun detectHtmlCharset(bytes: ByteArray): Charset {
+    // R-07：charset 声明可能出现在 2KB 之后（长 head/注释）；整段按 Latin-1 扫，
+    // 只用于找 ASCII 的 charset=，真正的正文仍按检测到的字符集解码。
+    val head = String(bytes, Charsets.ISO_8859_1)
+    return CHARSET.find(head)?.groupValues?.get(1)
+        ?.let { runCatching { Charset.forName(it) }.getOrNull() }
+        ?: Charsets.UTF_8
+}
+
 internal fun fetchText(url: String): String {
     val tempDir = Files.createTempDirectory("str-agent-review-").toFile()
     try {
         val fetched = ObjectStorage.fetch(url, tempDir)
         val bytes = fetched.file.readBytes()
-        val head = bytes.take(2048).toByteArray().toString(Charsets.ISO_8859_1)
-        val charset = CHARSET
-            .find(head)?.groupValues?.get(1)
-            ?.let { runCatching { Charset.forName(it) }.getOrNull() }
-            ?: Charsets.UTF_8
-        return String(bytes, charset)
+        // R-12：单页 5MB 上限；ObjectStorage 的通用上限更宽，审阅侧单独收紧。
+        if (bytes.size > 5 * 1024 * 1024) {
+            throw IllegalArgumentException("链接内容超过 5MB 审阅上限：${bytes.size / 1024 / 1024}MB")
+        }
+        return String(bytes, detectHtmlCharset(bytes))
     } finally {
         tempDir.deleteRecursively()
     }
@@ -164,8 +172,8 @@ internal fun parseTextReview(text: String, name: String? = null): ReviewDocument
             blocks.add(
                 ReviewBlock.Heading(
                     ReviewLocator(part = "正文", paragraph = paragraph),
-                    heading.groupValues[1].length,
-                    heading.groupValues[2].trim(),
+                    trimmed.takeWhile { it == '#' }.length,
+                    heading.groupValues[1].trim(),
                 ),
             )
         } else {

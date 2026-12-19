@@ -52,6 +52,10 @@ internal fun reviewDocumentTool(
                     put("type", "string")
                     put("description", ReviewText.TOOL_REVIEW_PATH_DESC)
                 })
+                put("allowAnyPath", buildJsonObject {
+                    put("type", "boolean")
+                    put("description", "配置 STRAGENT_REVIEW_ROOT 时，显式允许读取根外路径（默认 false）")
+                })
                 put("url", buildJsonObject {
                     put("type", "string")
                     put("description", ReviewText.TOOL_REVIEW_URL_DESC)
@@ -101,19 +105,41 @@ internal fun reviewDocumentTool(
         val useVision = args.reviewBoolArg("useVision") ?: true
         val standard = loadStandard(args)
         val document = when {
-            path != null -> readLocal(path, args.stringArg("name"), vision, useVision)
+            path != null -> readLocal(
+                path,
+                args.stringArg("name"),
+                vision,
+                useVision,
+                args.reviewBoolArg("allowAnyPath") ?: false,
+            )
             url != null -> parseLinkReview(url).let { if (args.stringArg("name") != null) it.copy(source = it.source.copy(name = args.stringArg("name")!!)) else it }
             text != null -> parseTextReview(text, args.stringArg("name"))
             else -> error("unreachable")
         }
-        val checks = if (useWeb) verifyWebLinks(document.links.map { it.url }) else emptyList()
-        val searchProbes = if (useWeb && search != null) searchClaims(document, search) else emptyList()
-        val outcome = ReviewEngine().review(document, standard, checks, useWeb)
+        // R-12：一次审阅最多核实 10 条链接；超出的只保留在材料清单里，不静默当成已核实。
+        val links = document.links
+        val reviewDocument = if (links.size > MAX_REVIEW_LINKS) {
+            document.copy(
+                warnings = document.warnings + "链接共 ${links.size} 条，超过单次核实上限 $MAX_REVIEW_LINKS 条；仅核实前 $MAX_REVIEW_LINKS 条。",
+            )
+        } else {
+            document
+        }
+        val checks = if (useWeb) verifyWebLinks(links.take(MAX_REVIEW_LINKS).map { it.url }) else emptyList()
+        val searchProbes = if (useWeb && search != null) searchClaims(reviewDocument, search) else emptyList()
+        val outcome = ReviewEngine().review(reviewDocument, standard, checks, useWeb)
         return outcomeToJson(outcome, checks, searchProbes, useWeb)
     }
 }
 
-private fun readLocal(path: String, name: String?, vision: VisionClient?, useVision: Boolean): ReviewDocument {
+private fun readLocal(
+    path: String,
+    name: String?,
+    vision: VisionClient?,
+    useVision: Boolean,
+    allowAnyPath: Boolean,
+): ReviewDocument {
+    enforceReviewPath(path, com.stragent.core.config.Config.get("STRAGENT_REVIEW_ROOT"), allowAnyPath)
     val file = File(path)
     if (!file.isFile) throw IllegalArgumentException("文件不存在或不是普通文件：$path")
     val hash = fileSha256(file)
@@ -219,7 +245,6 @@ private fun searchClaims(document: ReviewDocument, search: SearchClient): List<S
     }
 }
 
-@Suppress("LongMethod", "CyclomaticComplexMethod")
 private fun outcomeToJson(
     outcome: ReviewOutcome,
     checks: List<com.stragent.core.review.WebCheck>,
@@ -231,188 +256,192 @@ private fun outcomeToJson(
     val mobile = ResponseShaper.shape(report, ResponseChannel.MOBILE)
     val voice = ResponseShaper.shape(report, ResponseChannel.VOICE)
     return buildJsonObject {
-        put(
-            "source",
-            buildJsonObject {
-                put("name", document.source.name)
-                put("format", document.source.format.name.lowercase())
-                put("formatLabel", document.source.format.label)
-                document.source.uri?.let { put("uri", it) }
-                document.source.bytes?.let { put("bytes", it) }
-                document.source.sha256?.let { put("sha256", it) }
-                document.title?.let { put("title", it) }
-                document.author?.let { put("author", it) }
-                document.createdAt?.let { put("createdAt", it) }
-                document.modifiedAt?.let { put("modifiedAt", it) }
-                document.pageCount?.let { put("pages", it) }
-                document.sheetCount?.let { put("sheets", it) }
-                document.slideCount?.let { put("slides", it) }
-            },
-        )
-        put(
-            "summary",
-            buildJsonObject {
-                put("verdict", outcome.report.verdict)
-                put("riskLevel", outcome.report.riskLevel.name.lowercase())
-                put("riskLabel", outcome.report.riskLevel.label)
-                put("blocker", outcome.blockerCount)
-                put("major", outcome.majorCount)
-                put("minor", outcome.minorCount)
-                put("info", outcome.infoCount)
-                put("findings", outcome.findings.size)
-                put("untracedNumbers", outcome.numbers.untraced.size)
-            },
-        )
+        put("source", sourceJson(document))
+        put("summary", summaryJson(outcome))
         put("report", report)
-        put(
-            "sections",
-            JsonArray(
-                outcome.report.sections.map { section ->
-                    buildJsonObject {
-                        put("title", section.title)
-                        put("body", section.body)
-                    }
-                },
-            ),
-        )
-        put(
-            "findings",
-            JsonArray(
-                outcome.findings.take(300).map { finding ->
-                    buildJsonObject {
-                        put("id", finding.id)
-                        put("severity", finding.severity.name.lowercase())
-                        put("severityLabel", finding.severity.label)
-                        put("category", finding.category.name.lowercase())
-                        put("categoryLabel", finding.category.label)
-                        put("title", finding.title)
-                        put("location", finding.locator?.label() ?: "全文")
-                        put("evidence", finding.evidence)
-                        put("impact", finding.impact)
-                        put("suggestion", finding.suggestion)
-                        finding.standardClause?.let { put("standardClause", it) }
-                        put("verified", finding.verified)
-                        put("sources", JsonArray(finding.sources.map { JsonPrimitive(it) }))
-                    }
-                },
-            ),
-        )
-        if (outcome.findings.size > 300) put("findingsTruncated", true)
-        put(
-            "numbers",
-            buildJsonObject {
-                put("total", outcome.numbers.traces.size)
-                put("traced", outcome.numbers.traced.size)
-                put("untraced", outcome.numbers.untraced.size)
-                put("structural", outcome.numbers.structural.size)
-                put(
-                    "items",
-                    JsonArray(
-                        outcome.numbers.traces.take(200).map { trace ->
-                            buildJsonObject {
-                                put("raw", trace.occurrence.raw)
-                                put("value", trace.occurrence.value)
-                                put("unit", trace.occurrence.unit)
-                                put("status", trace.status.name.lowercase())
-                                put("statusLabel", trace.status.label)
-                                put("location", trace.occurrence.locator.label())
-                                put("context", trace.occurrence.context)
-                                put("sources", JsonArray(trace.sources.map { JsonPrimitive(it) }))
-                            }
-                        },
-                    ),
-                )
-                if (outcome.numbers.traces.size > 200) put("truncated", true)
-            },
-        )
-        put(
-            "coverage",
-            buildJsonObject {
-                put("paragraphs", document.paragraphs.size)
-                put("headings", document.headings.size)
-                put("tables", document.tables.size)
-                put("charts", document.charts.size)
-                put("formulas", document.formulas.size)
-                put("images", document.images.size)
-                put("comments", document.comments.size)
-                put("revisions", document.revisions.size)
-                put("hidden", document.hidden.size)
-                put("links", document.links.size)
-                put("warnings", JsonArray(document.warnings.map { JsonPrimitive(it) }))
-            },
-        )
-        put(
-            "standard",
-            buildJsonObject {
-                put("id", outcome.standard.id)
-                put("name", outcome.standard.name)
-                put("description", outcome.standard.description)
-                put(
-                    "clauses",
-                    JsonArray(
-                        outcome.standard.clauses.map { clause ->
-                            buildJsonObject {
-                                put("id", clause.id)
-                                put("title", clause.title)
-                                put("requirement", clause.requirement)
-                                put("severity", clause.severity.name.lowercase())
-                                put("check", clause.check.name.lowercase())
-                                put(
-                                    "satisfied",
-                                    StandardEvaluator.satisfied(document, clause, outcome.numbers, checks),
-                                )
-                            }
-                        },
-                    ),
-                )
-            },
-        )
-        put(
-            "web",
-            buildJsonObject {
-                put("enabled", webEnabled)
-                put(
-                    "checks",
-                    JsonArray(
-                        checks.map { check ->
-                            buildJsonObject {
-                                put("url", check.url)
-                                put("reachable", check.reachable)
-                                check.status?.let { put("status", it) }
-                                check.title?.let { put("title", it) }
-                                check.note?.let { put("note", it) }
-                            }
-                        },
-                    ),
-                )
-                put(
-                    "search",
-                    JsonArray(
-                        probes.map { probe ->
-                            buildJsonObject {
-                                put("query", probe.query)
-                                put("hits", probe.hits)
-                                put("titles", JsonArray(probe.titles.map { JsonPrimitive(it) }))
-                                probe.error?.let { put("error", it) }
-                            }
-                        },
-                    ),
-                )
-            },
-        )
-        put(
-            "display",
-            buildJsonObject {
-                put("mobileReport", mobile.text)
-                put("mobileTablesTruncated", mobile.tablesTruncated)
-                put("voiceSummary", voice.voiceSummary ?: voice.text)
-            },
-        )
+        put("sections", sectionsJson(outcome))
+        put("findings", findingsJson(outcome.findings))
+        if (outcome.findings.size > FINDINGS_LIMIT) put("findingsTruncated", true)
+        put("numbers", numbersJson(outcome))
+        put("coverage", coverageJson(document))
+        put("standard", standardJson(outcome, checks))
+        put("web", webJson(checks, probes, webEnabled))
+        put("display", displayJson(mobile, voice))
         put("qualityGate", buildJsonObject {
             put("failed", outcome.blockerCount > 0 || outcome.majorCount > 0)
             put("verdict", outcome.report.verdict)
         })
     }
+}
+
+private const val FINDINGS_LIMIT = 300
+private const val MAX_REVIEW_LINKS = 10
+private const val NUMBERS_LIMIT = 200
+
+private fun sourceJson(document: ReviewDocument): JsonObject = buildJsonObject {
+    put("name", document.source.name)
+    put("format", document.source.format.name.lowercase())
+    put("formatLabel", document.source.format.label)
+    document.source.uri?.let { put("uri", it) }
+    document.source.bytes?.let { put("bytes", it) }
+    document.source.sha256?.let { put("sha256", it) }
+    document.title?.let { put("title", it) }
+    document.author?.let { put("author", it) }
+    document.createdAt?.let { put("createdAt", it) }
+    document.modifiedAt?.let { put("modifiedAt", it) }
+    document.pageCount?.let { put("pages", it) }
+    document.sheetCount?.let { put("sheets", it) }
+    document.slideCount?.let { put("slides", it) }
+}
+
+private fun summaryJson(outcome: ReviewOutcome): JsonObject = buildJsonObject {
+    put("verdict", outcome.report.verdict)
+    put("riskLevel", outcome.report.riskLevel.name.lowercase())
+    put("riskLabel", outcome.report.riskLevel.label)
+    put("blocker", outcome.blockerCount)
+    put("major", outcome.majorCount)
+    put("minor", outcome.minorCount)
+    put("info", outcome.infoCount)
+    put("findings", outcome.findings.size)
+    put("reportFindings", minOf(outcome.findings.size, com.stragent.core.review.ReviewReportBuilder.REPORT_FINDINGS_LIMIT))
+    put("reportTruncated", outcome.findings.size > com.stragent.core.review.ReviewReportBuilder.REPORT_FINDINGS_LIMIT)
+    put("untracedNumbers", outcome.numbers.untraced.size)
+}
+
+private fun sectionsJson(outcome: ReviewOutcome): JsonArray = JsonArray(
+    outcome.report.sections.map { section ->
+        buildJsonObject {
+            put("title", section.title)
+            put("body", section.body)
+        }
+    },
+)
+
+private fun findingsJson(findings: List<com.stragent.core.review.ReviewFinding>): JsonArray = JsonArray(
+    findings.take(FINDINGS_LIMIT).map { finding ->
+        buildJsonObject {
+            put("id", finding.id)
+            put("severity", finding.severity.name.lowercase())
+            put("severityLabel", finding.severity.label)
+            put("category", finding.category.name.lowercase())
+            put("categoryLabel", finding.category.label)
+            put("title", finding.title)
+            put("location", finding.locator?.label() ?: "全文")
+            put("evidence", finding.evidence)
+            put("impact", finding.impact)
+            put("suggestion", finding.suggestion)
+            finding.standardClause?.let { put("standardClause", it) }
+            put("verified", finding.verified)
+            put("sources", JsonArray(finding.sources.map { JsonPrimitive(it) }))
+        }
+    },
+)
+
+private fun numbersJson(outcome: ReviewOutcome): JsonObject = buildJsonObject {
+    put("total", outcome.numbers.traces.size)
+    put("traced", outcome.numbers.traced.size)
+    put("untraced", outcome.numbers.untraced.size)
+    put("structural", outcome.numbers.structural.size)
+    put(
+        "items",
+        JsonArray(
+            outcome.numbers.traces.take(NUMBERS_LIMIT).map { trace ->
+                buildJsonObject {
+                    put("raw", trace.occurrence.raw)
+                    put("value", trace.occurrence.value)
+                    put("unit", trace.occurrence.unit)
+                    put("status", trace.status.name.lowercase())
+                    put("statusLabel", trace.status.label)
+                    put("location", trace.occurrence.locator.label())
+                    put("context", trace.occurrence.context)
+                    put("sources", JsonArray(trace.sources.map { JsonPrimitive(it) }))
+                }
+            },
+        ),
+    )
+    if (outcome.numbers.traces.size > NUMBERS_LIMIT) put("truncated", true)
+}
+
+private fun coverageJson(document: ReviewDocument): JsonObject = buildJsonObject {
+    put("paragraphs", document.paragraphs.size)
+    put("headings", document.headings.size)
+    put("tables", document.tables.size)
+    put("charts", document.charts.size)
+    put("formulas", document.formulas.size)
+    put("images", document.images.size)
+    put("comments", document.comments.size)
+    put("revisions", document.revisions.size)
+    put("hidden", document.hidden.size)
+    put("links", document.links.size)
+    put("warnings", JsonArray(document.warnings.map { JsonPrimitive(it) }))
+}
+
+private fun standardJson(
+    outcome: ReviewOutcome,
+    checks: List<com.stragent.core.review.WebCheck>,
+): JsonObject = buildJsonObject {
+    put("id", outcome.standard.id)
+    put("name", outcome.standard.name)
+    put("description", outcome.standard.description)
+    put(
+        "clauses",
+        JsonArray(
+            outcome.standard.clauses.map { clause ->
+                buildJsonObject {
+                    put("id", clause.id)
+                    put("title", clause.title)
+                    put("requirement", clause.requirement)
+                    put("severity", clause.severity.name.lowercase())
+                    put("check", clause.check.name.lowercase())
+                    put("satisfied", StandardEvaluator.satisfied(outcome.document, clause, outcome.numbers, checks))
+                }
+            },
+        ),
+    )
+}
+
+private fun webJson(
+    checks: List<com.stragent.core.review.WebCheck>,
+    probes: List<SearchProbe>,
+    webEnabled: Boolean,
+): JsonObject = buildJsonObject {
+    put("enabled", webEnabled)
+    put(
+        "checks",
+        JsonArray(
+            checks.map { check ->
+                buildJsonObject {
+                    put("url", check.url)
+                    put("reachable", check.reachable)
+                    check.status?.let { put("status", it) }
+                    check.title?.let { put("title", it) }
+                    check.note?.let { put("note", it) }
+                }
+            },
+        ),
+    )
+    put(
+        "search",
+        JsonArray(
+            probes.map { probe ->
+                buildJsonObject {
+                    put("query", probe.query)
+                    put("hits", probe.hits)
+                    put("titles", JsonArray(probe.titles.map { JsonPrimitive(it) }))
+                    probe.error?.let { put("error", it) }
+                }
+            },
+        ),
+    )
+}
+
+private fun displayJson(
+    mobile: com.stragent.core.interaction.ShapedResponse,
+    voice: com.stragent.core.interaction.ShapedResponse,
+): JsonObject = buildJsonObject {
+    put("mobileReport", mobile.text)
+    put("mobileTablesTruncated", mobile.tablesTruncated)
+    put("voiceSummary", voice.voiceSummary ?: voice.text)
 }
 
 private fun JsonObject.reviewBoolArg(key: String): Boolean? {

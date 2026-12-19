@@ -9,11 +9,8 @@ import kotlin.math.max
  * 规则分七组，与 7 段报告一一对应：结构、数字（另有 [ReviewNumbers]）、
  * 图表/公式/表格、隐藏内容/批注/修订、规范条款、联网核实。
  */
-@Suppress("LargeClass", "TooManyFunctions")
 object ReviewChecks {
 
-    private val DIGITS = Regex("""\d+""")
-    private val SPACES = Regex("""\s+""")
 
     private val DATE_PATTERN = Regex("""(?:19|20)\d{2}\s*年|\d{4}[-/.]\d{1,2}[-/.]\d{1,2}""")
     private val VERSION_PATTERN = Regex("""(?i)(?:版本\s*[：:]?\s*[vV]?\d|v\d+(?:\.\d+)+|送审稿|定稿|草案)""")
@@ -22,7 +19,7 @@ object ReviewChecks {
     fun structureFindings(document: ReviewDocument): List<ReviewFinding> {
         if (document.text().isBlank()) {
             return listOf(
-                finding(
+                ReviewCheckSupport.finding(
                     "structure-empty",
                     ReviewSeverity.BLOCKER,
                     ReviewCategory.STRUCTURE,
@@ -38,7 +35,7 @@ object ReviewChecks {
         val hasTitle = !document.title.isNullOrBlank() || document.headings.any { it.text.isNotBlank() }
         if (!hasTitle) {
             findings.add(
-                finding(
+                ReviewCheckSupport.finding(
                     "structure-title",
                     ReviewSeverity.MINOR,
                     ReviewCategory.STRUCTURE,
@@ -52,7 +49,7 @@ object ReviewChecks {
         }
         if (document.headings.isEmpty() && document.paragraphs.size >= 5) {
             findings.add(
-                finding(
+                ReviewCheckSupport.finding(
                     "structure-heading",
                     ReviewSeverity.MAJOR,
                     ReviewCategory.STRUCTURE,
@@ -66,7 +63,7 @@ object ReviewChecks {
         }
         document.paragraphs.filter { it.text.length > 300 }.take(3).forEachIndexed { index, paragraph ->
             findings.add(
-                finding(
+                ReviewCheckSupport.finding(
                     "structure-long-${index + 1}",
                     ReviewSeverity.MINOR,
                     ReviewCategory.STRUCTURE,
@@ -81,7 +78,7 @@ object ReviewChecks {
         val duplicates = document.headings.groupBy { it.text.trim() }.filter { it.value.size > 1 }
         duplicates.keys.take(3).forEachIndexed { index, title ->
             findings.add(
-                finding(
+                ReviewCheckSupport.finding(
                     "structure-dup-${index + 1}",
                     ReviewSeverity.MINOR,
                     ReviewCategory.STRUCTURE,
@@ -99,13 +96,13 @@ object ReviewChecks {
     @Suppress("LongMethod", "CyclomaticComplexMethod")
     fun chartFindings(document: ReviewDocument): List<ReviewFinding> {
         val findings = mutableListOf<ReviewFinding>()
-        val dataValues = dataSourceValues(document)
+        val dataValues = ReviewCheckSupport.dataSourceValues(document)
         document.charts.forEachIndexed { index, block ->
             val chart = block.data
             val suffix = index + 1
             if (chart.title.isNullOrBlank()) {
                 findings.add(
-                    finding(
+                    ReviewCheckSupport.finding(
                         "chart-title-$suffix",
                         ReviewSeverity.MINOR,
                         ReviewCategory.CHART,
@@ -119,7 +116,7 @@ object ReviewChecks {
             }
             if (chart.series.isEmpty()) {
                 findings.add(
-                    finding(
+                    ReviewCheckSupport.finding(
                         "chart-series-$suffix",
                         ReviewSeverity.MAJOR,
                         ReviewCategory.CHART,
@@ -132,7 +129,7 @@ object ReviewChecks {
                 )
             } else if (chart.valueCount == 0) {
                 findings.add(
-                    finding(
+                    ReviewCheckSupport.finding(
                         "chart-values-$suffix",
                         ReviewSeverity.MAJOR,
                         ReviewCategory.CHART,
@@ -151,13 +148,13 @@ object ReviewChecks {
                 val truncated = min > max * 0.05 || (values.isNotEmpty() && values.min() < min)
                 if (truncated) {
                     findings.add(
-                        finding(
+                        ReviewCheckSupport.finding(
                             "chart-axis-$suffix",
                             ReviewSeverity.MAJOR,
                             ReviewCategory.CHART,
                             ReviewText.F_CHART_TRUNCATED_AXIS_TITLE,
                             block.locator,
-                            "纵轴范围 ${fmt(min)}–${fmt(max)}，未从 0 起；数据最小值 ${values.minOrNull()?.let(::fmt) ?: "未知"}。",
+                            "纵轴范围 ${ReviewCheckSupport.fmt(min)}–${ReviewCheckSupport.fmt(max)}，未从 0 起；数据最小值 ${values.minOrNull()?.let(ReviewCheckSupport::fmt) ?: "未知"}。",
                             ReviewText.F_CHART_TRUNCATED_AXIS_IMPACT,
                             ReviewText.F_CHART_TRUNCATED_AXIS_SUGGEST,
                         ),
@@ -166,7 +163,7 @@ object ReviewChecks {
             }
             if (chart.sourceNote.isNullOrBlank()) {
                 findings.add(
-                    finding(
+                    ReviewCheckSupport.finding(
                         "chart-source-$suffix",
                         ReviewSeverity.MINOR,
                         ReviewCategory.CHART,
@@ -180,7 +177,7 @@ object ReviewChecks {
             }
             if (chart.chartType.contains("pie", ignoreCase = true) && chart.pointCount > 8) {
                 findings.add(
-                    finding(
+                    ReviewCheckSupport.finding(
                         "chart-pie-$suffix",
                         ReviewSeverity.MINOR,
                         ReviewCategory.CHART,
@@ -194,7 +191,7 @@ object ReviewChecks {
             }
             if (chart.threeD) {
                 findings.add(
-                    finding(
+                    ReviewCheckSupport.finding(
                         "chart-3d-$suffix",
                         ReviewSeverity.MINOR,
                         ReviewCategory.CHART,
@@ -207,9 +204,9 @@ object ReviewChecks {
                 )
             }
             val chartValues = chart.series.flatMap { it.points.mapNotNull { p -> p.y } }
-            if (chartValues.size >= 3 && chartValues.none { value -> dataValues.any { abs(it - value) <= tolerance(value) } }) {
+            if (chartValues.size >= 3 && chartValues.none { value -> dataValues.any { abs(it - value) <= ReviewCheckSupport.tolerance(value) } }) {
                 findings.add(
-                    finding(
+                    ReviewCheckSupport.finding(
                         "chart-untraced-$suffix",
                         ReviewSeverity.MAJOR,
                         ReviewCategory.CHART,
@@ -234,7 +231,7 @@ object ReviewChecks {
             val suffix = index + 1
             if (formula.errorValue != null) {
                 findings.add(
-                    finding(
+                    ReviewCheckSupport.finding(
                         "formula-error-$suffix",
                         ReviewSeverity.BLOCKER,
                         ReviewCategory.FORMULA,
@@ -248,7 +245,7 @@ object ReviewChecks {
             }
             if (formula.spreadsheet && formula.cachedValue.isNullOrBlank()) {
                 findings.add(
-                    finding(
+                    ReviewCheckSupport.finding(
                         "formula-cache-$suffix",
                         ReviewSeverity.MAJOR,
                         ReviewCategory.FORMULA,
@@ -262,7 +259,7 @@ object ReviewChecks {
             }
             if (formula.spreadsheet && formula.externalReference) {
                 findings.add(
-                    finding(
+                    ReviewCheckSupport.finding(
                         "formula-external-$suffix",
                         ReviewSeverity.MAJOR,
                         ReviewCategory.FORMULA,
@@ -276,7 +273,7 @@ object ReviewChecks {
             }
             if (formula.spreadsheet && formula.hiddenReference) {
                 findings.add(
-                    finding(
+                    ReviewCheckSupport.finding(
                         "formula-hidden-$suffix",
                         ReviewSeverity.MAJOR,
                         ReviewCategory.FORMULA,
@@ -293,15 +290,15 @@ object ReviewChecks {
                 val evaluated = FormulaEval.evaluate(formula.expression, formula.cellValues)
                 if (evaluated == null) {
                     uncalculable += 1
-                } else if (abs(evaluated - cached) > tolerance(cached)) {
+                } else if (abs(evaluated - cached) > ReviewCheckSupport.tolerance(cached)) {
                     findings.add(
-                        finding(
+                        ReviewCheckSupport.finding(
                             "formula-mismatch-$suffix",
                             ReviewSeverity.BLOCKER,
                             ReviewCategory.FORMULA,
                             ReviewText.F_FORMULA_MISMATCH_TITLE,
                             block.locator,
-                            "公式 ${formula.expression.take(80)} 重算 ${fmt(evaluated)}，缓存值 ${fmt(cached)}。",
+                            "公式 ${formula.expression.take(80)} 重算 ${ReviewCheckSupport.fmt(evaluated)}，缓存值 ${ReviewCheckSupport.fmt(cached)}。",
                             ReviewText.F_FORMULA_MISMATCH_IMPACT,
                             ReviewText.F_FORMULA_MISMATCH_SUGGEST,
                         ),
@@ -313,7 +310,7 @@ object ReviewChecks {
         }
         if (uncalculable > 0) {
             findings.add(
-                finding(
+                ReviewCheckSupport.finding(
                     "formula-uncalculable",
                     ReviewSeverity.INFO,
                     ReviewCategory.FORMULA,
@@ -328,7 +325,7 @@ object ReviewChecks {
         val mathFormulas = document.formulas.count { !it.data.spreadsheet }
         if (mathFormulas > 0) {
             findings.add(
-                finding(
+                ReviewCheckSupport.finding(
                     "formula-math",
                     ReviewSeverity.INFO,
                     ReviewCategory.FORMULA,
@@ -340,357 +337,24 @@ object ReviewChecks {
                 ),
             )
         }
-        findings.addAll(formulaConsistencyFindings(document))
+        findings.addAll(ReviewCheckSupport.formulaConsistencyFindings(document))
         return findings
     }
 
-    private fun formulaConsistencyFindings(document: ReviewDocument): List<ReviewFinding> {
-        val findings = mutableListOf<ReviewFinding>()
-        document.formulas.groupBy { it.data.sheet.orEmpty() }.forEach { (sheet, formulas) ->
-            formulas.groupBy { formula -> formula.data.cell.orEmpty().takeWhile { it.isLetter() } }
-                .filter { it.value.size >= 3 }
-                .forEach { (column, group) ->
-                    val patterns = group.map { normalizeFormula(it.data.expression, it.data.cell.orEmpty()) }
-                    val common = patterns.groupingBy { it }.eachCount().maxByOrNull { it.value }
-                    if (common != null && common.value < patterns.size && common.value >= patterns.size * 0.6) {
-                        findings.add(
-                            finding(
-                                "formula-inconsistent-${sheet.ifBlank { "sheet" }}-$column",
-                                ReviewSeverity.MINOR,
-                                ReviewCategory.FORMULA,
-                                "同一列公式模式不一致",
-                                group.first().locator,
-                                "工作表「${sheet.ifBlank { "未命名" }}」${column} 列 ${patterns.size} 个公式中有 ${patterns.size - common.value} 个与主流模式不同。",
-                                "下拉填充漏行或手工改公式，容易造成口径不一致。",
-                                "核对同列公式是否应完全一致；若业务上需要差异，请在表下注明。",
-                            ),
-                        )
-                    }
-                }
-        }
-        return findings
-    }
 
-    private fun normalizeFormula(expression: String, cell: String): String {
-        val row = DIGITS.find(cell)?.value ?: ""
-        var normalized = expression.uppercase()
-        if (row.isNotEmpty()) normalized = normalized.replace(row, "#")
-        return normalized.replace(SPACES, "")
-    }
+    fun tableFindings(document: ReviewDocument): List<ReviewFinding> = ReviewChecksContent.tableFindings(document)
 
-    @Suppress("LongMethod", "CyclomaticComplexMethod")
-    fun tableFindings(document: ReviewDocument): List<ReviewFinding> {
-        val findings = mutableListOf<ReviewFinding>()
-        document.tables.forEachIndexed { index, table ->
-            val suffix = index + 1
-            if (table.rows.isEmpty()) {
-                findings.add(
-                    finding(
-                        "table-empty-$suffix",
-                        ReviewSeverity.MINOR,
-                        ReviewCategory.TABLE,
-                        ReviewText.F_TABLE_EMPTY_TITLE,
-                        table.locator,
-                        "表格 ${table.name ?: suffix} 没有行。",
-                        "空表占篇幅且没有信息量。",
-                        ReviewText.F_TABLE_EMPTY_SUGGEST,
-                    ),
-                )
-                return@forEachIndexed
-            }
-            val header = table.rows.firstOrNull().orEmpty()
-            val nonBlankHeader = header.count { it.isNotBlank() }
-            if (nonBlankHeader == 0 || (header.size >= 2 && nonBlankHeader == 1)) {
-                findings.add(
-                    finding(
-                        "table-header-$suffix",
-                        ReviewSeverity.MAJOR,
-                        ReviewCategory.TABLE,
-                        ReviewText.F_TABLE_NO_HEADER_TITLE,
-                        table.locator,
-                        "表格 ${table.name ?: suffix} 首行有效列名为 $nonBlankHeader 个。",
-                        "没有表头时，列含义依赖读者猜测。",
-                        ReviewText.F_TABLE_NO_HEADER_SUGGEST,
-                    ),
-                )
-            }
-            val duplicates = header.filter { it.isNotBlank() }.groupingBy { it }.eachCount().filter { it.value > 1 }
-            if (duplicates.isNotEmpty()) {
-                findings.add(
-                    finding(
-                        "table-dup-$suffix",
-                        ReviewSeverity.MINOR,
-                        ReviewCategory.TABLE,
-                        ReviewText.F_TABLE_DUP_HEADER_TITLE,
-                        table.locator,
-                        "重复列名：${duplicates.keys.joinToString("、")}。",
-                        "同名列表无法区分口径。",
-                        ReviewText.F_TABLE_DUP_HEADER_SUGGEST,
-                    ),
-                )
-            }
-            table.merges.forEachIndexed { mergeIndex, merge ->
-                if (table.merges.drop(mergeIndex + 1).any { other -> intersects(merge, other) }) {
-                    findings.add(
-                        finding(
-                            "table-merge-overlap-$suffix-$mergeIndex",
-                            ReviewSeverity.BLOCKER,
-                            ReviewCategory.TABLE,
-                            ReviewText.F_MERGE_OVERLAP_TITLE,
-                            ReviewLocator(part = table.name ?: "表格", sheet = table.locator.sheet, cell = merge.label()),
-                            "合并范围 ${merge.label()} 与其他合并区域重叠。",
-                            "重叠合并会让复制、筛选、公式引用结果不可预测。",
-                            ReviewText.F_MERGE_OVERLAP_SUGGEST,
-                        ),
-                    )
-                }
-                if (merge.rowStart < table.headerRows && merge.rowEnd >= table.headerRows) {
-                    findings.add(
-                        finding(
-                            "table-merge-header-$suffix-$mergeIndex",
-                            ReviewSeverity.MAJOR,
-                            ReviewCategory.TABLE,
-                            ReviewText.F_MERGE_HEADER_TITLE,
-                            ReviewLocator(part = table.name ?: "表格", sheet = table.locator.sheet, cell = merge.label()),
-                            "合并范围 ${merge.label()} 跨越表头（前 ${table.headerRows} 行）与数据区。",
-                            "表头与数据混并后，排序/筛选会错位。",
-                            ReviewText.F_MERGE_HEADER_SUGGEST,
-                        ),
-                    )
-                }
-                val tableArea = max(1, table.rowCount * table.columnCount)
-                if (merge.area > 50 || merge.area > tableArea * 0.25) {
-                    findings.add(
-                        finding(
-                            "table-merge-large-$suffix-$mergeIndex",
-                            ReviewSeverity.MINOR,
-                            ReviewCategory.TABLE,
-                            ReviewText.F_MERGE_LARGE_TITLE,
-                            ReviewLocator(part = table.name ?: "表格", sheet = table.locator.sheet, cell = merge.label()),
-                            "合并范围 ${merge.label()} 覆盖 ${merge.area} 个单元格（表面积 $tableArea）。",
-                            "大面积合并会影响排序、筛选与程序读取。",
-                            ReviewText.F_MERGE_LARGE_SUGGEST,
-                        ),
-                    )
-                }
-            }
-            if (table.nonAnchorValues.isNotEmpty()) {
-                findings.add(
-                    finding(
-                        "table-merge-nonanchor-$suffix",
-                        ReviewSeverity.MAJOR,
-                        ReviewCategory.TABLE,
-                        ReviewText.F_MERGE_NON_ANCHOR_TITLE,
-                        table.locator,
-                        "合并区域内有 ${table.nonAnchorValues.size} 个非锚点值，例如 ${table.nonAnchorValues.take(3).joinToString("、") { (r, c) -> ReviewNumbers.cellName(r, c) }}。",
-                        "非锚点值在复制/导出时可能丢失。",
-                        ReviewText.F_MERGE_NON_ANCHOR_SUGGEST,
-                    ),
-                )
-            }
-            table.hiddenRows.filter { row -> table.rows.getOrNull(row)?.any { it.isNotBlank() } == true }
-                .take(1)
-                .forEach {
-                    findings.add(
-                        finding(
-                            "table-hidden-rows-$suffix",
-                            ReviewSeverity.MAJOR,
-                            ReviewCategory.HIDDEN,
-                            ReviewText.F_HIDDEN_ROWS_TITLE,
-                            table.locator,
-                            "表格 ${table.name ?: suffix} 有 ${table.hiddenRows.size} 个隐藏行且包含非空数据。",
-                            ReviewText.F_HIDDEN_SHEET_IMPACT,
-                            ReviewText.F_HIDDEN_ROWS_SUGGEST,
-                        ),
-                    )
-                }
-            table.hiddenColumns.filter { col -> table.rows.any { row -> row.getOrNull(col)?.isNotBlank() == true } }
-                .take(1)
-                .forEach {
-                    findings.add(
-                        finding(
-                            "table-hidden-cols-$suffix",
-                            ReviewSeverity.MAJOR,
-                            ReviewCategory.HIDDEN,
-                            ReviewText.F_HIDDEN_ROWS_TITLE,
-                            table.locator,
-                            "表格 ${table.name ?: suffix} 有 ${table.hiddenColumns.size} 个隐藏列且包含非空数据。",
-                            ReviewText.F_HIDDEN_SHEET_IMPACT,
-                            ReviewText.F_HIDDEN_ROWS_SUGGEST,
-                        ),
-                    )
-                }
-        }
-        return findings
-    }
+    fun hiddenFindings(document: ReviewDocument): List<ReviewFinding> = ReviewChecksContent.hiddenFindings(document)
 
-    fun hiddenFindings(document: ReviewDocument): List<ReviewFinding> {
-        val findings = mutableListOf<ReviewFinding>()
-        document.hidden.forEachIndexed { index, hidden ->
-            val (title, severity, suggestion) = when (hidden.kind.lowercase()) {
-                "sheet", "worksheet" -> Triple(ReviewText.F_HIDDEN_SHEET_TITLE, ReviewSeverity.MAJOR, ReviewText.F_HIDDEN_SHEET_SUGGEST)
-                "slide" -> Triple(ReviewText.F_HIDDEN_SLIDE_TITLE, ReviewSeverity.MAJOR, ReviewText.F_HIDDEN_SLIDE_SUGGEST)
-                "text" -> Triple(ReviewText.F_HIDDEN_TEXT_TITLE, ReviewSeverity.MAJOR, ReviewText.F_HIDDEN_TEXT_SUGGEST)
-                else -> Triple(ReviewText.F_HIDDEN_ROWS_TITLE, ReviewSeverity.MAJOR, ReviewText.F_HIDDEN_ROWS_SUGGEST)
-            }
-            findings.add(
-                finding(
-                    "hidden-${index + 1}",
-                    severity,
-                    ReviewCategory.HIDDEN,
-                    title,
-                    hidden.locator,
-                    hidden.detail,
-                    "隐藏内容可能承载未披露的数据或口径。",
-                    suggestion,
-                ),
-            )
-        }
-        return findings
-    }
-
-    fun commentRevisionFindings(document: ReviewDocument): List<ReviewFinding> {
-        val findings = mutableListOf<ReviewFinding>()
-        val openComments = document.comments.filter { !it.resolved }
-        if (openComments.isNotEmpty()) {
-            findings.add(
-                finding(
-                    "comment-open",
-                    ReviewSeverity.MAJOR,
-                    ReviewCategory.COMMENT,
-                    ReviewText.F_COMMENT_OPEN_TITLE,
-                    openComments.first().locator,
-                    "共 ${openComments.size} 条未解决批注；例如「${openComments.first().text.take(80)}」（${openComments.first().author ?: "未知作者"}）。",
-                    ReviewText.F_COMMENT_OPEN_IMPACT,
-                    ReviewText.F_COMMENT_OPEN_SUGGEST,
-                ),
-            )
-        }
-        if (document.revisions.isNotEmpty()) {
-            val kinds = document.revisions.groupingBy { it.kind }.eachCount().entries.joinToString("、") { "${it.key} ${it.value}" }
-            findings.add(
-                finding(
-                    "revision-pending",
-                    ReviewSeverity.BLOCKER,
-                    ReviewCategory.REVISION,
-                    ReviewText.F_REVISION_PENDING_TITLE,
-                    document.revisions.first().locator,
-                    "共 ${document.revisions.size} 处修订（$kinds），作者：${document.revisions.mapNotNull { it.author }.distinct().take(5).joinToString("、").ifBlank { "未知" }}。",
-                    ReviewText.F_REVISION_PENDING_IMPACT,
-                    ReviewText.F_REVISION_PENDING_SUGGEST,
-                ),
-            )
-        }
-        return findings
-    }
+    fun commentRevisionFindings(document: ReviewDocument): List<ReviewFinding> =
+        ReviewChecksContent.commentRevisionFindings(document)
 
     fun standardFindings(
         document: ReviewDocument,
         standard: ReviewStandard,
         numbers: NumberAnalysis,
         webChecks: List<WebCheck>,
-    ): List<ReviewFinding> {
-        val findings = mutableListOf<ReviewFinding>()
-        standard.clauses.forEach { clause ->
-            val satisfied = StandardEvaluator.satisfied(document, clause, numbers, webChecks)
-            if (!satisfied) {
-                findings.add(
-                    finding(
-                        "standard-${clause.id}",
-                        clause.severity,
-                        ReviewCategory.STANDARD,
-                        "${ReviewText.F_STANDARD_TITLE_PREFIX}：${clause.title}",
-                        null,
-                        "${clause.id} 要求：${clause.requirement}",
-                        "该条款未满足会影响材料的可交付性。",
-                        "按条款补齐：${clause.requirement}",
-                        standardClause = "${clause.id} ${clause.title}",
-                    ),
-                )
-            }
-        }
-        return findings
-    }
+    ): List<ReviewFinding> = ReviewChecksContent.standardFindings(document, standard, numbers, webChecks)
 
-    fun webFindings(checks: List<WebCheck>): List<ReviewFinding> {
-        val findings = mutableListOf<ReviewFinding>()
-        checks.forEachIndexed { index, check ->
-            if (!check.reachable) {
-                findings.add(
-                    finding(
-                        "web-broken-$index",
-                        ReviewSeverity.MAJOR,
-                        ReviewCategory.WEB,
-                        ReviewText.F_LINK_BROKEN_TITLE,
-                        null,
-                        "${check.url} ${check.status?.let { "HTTP $it" } ?: "无法访问"}${check.note?.let { "：$it" } ?: ""}",
-                        ReviewText.F_LINK_BROKEN_IMPACT,
-                        ReviewText.F_LINK_BROKEN_SUGGEST,
-                        sources = listOf(check.url),
-                    ),
-                )
-            } else if (check.title.isNullOrBlank()) {
-                findings.add(
-                    finding(
-                        "web-unverified-$index",
-                        ReviewSeverity.INFO,
-                        ReviewCategory.WEB,
-                        ReviewText.F_LINK_UNVERIFIED_TITLE,
-                        null,
-                        "${check.url} 可访问，但没有读到页面标题。",
-                        "无法确认链接内容与引用结论一致。",
-                        ReviewText.F_LINK_UNVERIFIED_SUGGEST,
-                        sources = listOf(check.url),
-                    ),
-                )
-            }
-        }
-        return findings
-    }
-
-    private fun dataSourceValues(document: ReviewDocument): List<Double> = buildList {
-        document.tables.forEach { table ->
-            val header = table.rows.firstOrNull().orEmpty()
-            table.rows.forEach { row ->
-                row.forEachIndexed { col, cell ->
-                    ReviewNumbers.tableValue(cell, header.getOrNull(col).orEmpty())?.let { add(it) }
-                }
-            }
-        }
-        document.formulas.forEach { formula ->
-            formula.data.cachedValue?.let { ReviewNumbers.parse(it)?.first }?.let { add(it) }
-        }
-    }
-
-    private fun intersects(a: MergedRange, b: MergedRange): Boolean =
-        a.rowStart <= b.rowEnd && b.rowStart <= a.rowEnd && a.colStart <= b.colEnd && b.colStart <= a.colEnd
-
-    private fun tolerance(value: Double): Double = max(0.01, abs(value) * 1e-6)
-
-    private fun fmt(value: Double): String = if (abs(value - value.toLong()) < 1e-9) value.toLong().toString() else "%.2f".format(value)
-
-    @Suppress("LongParameterList")
-    private fun finding(
-        id: String,
-        severity: ReviewSeverity,
-        category: ReviewCategory,
-        title: String,
-        locator: ReviewLocator?,
-        evidence: String,
-        impact: String,
-        suggestion: String,
-        standardClause: String? = null,
-        sources: List<String> = emptyList(),
-    ) = ReviewFinding(
-        id = id,
-        severity = severity,
-        category = category,
-        title = title,
-        locator = locator,
-        evidence = evidence,
-        impact = impact,
-        suggestion = suggestion,
-        standardClause = standardClause,
-        sources = sources,
-    )
+    fun webFindings(checks: List<WebCheck>): List<ReviewFinding> = ReviewChecksContent.webFindings(checks)
 }

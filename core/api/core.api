@@ -3758,6 +3758,7 @@ public final class com/stragent/core/review/ReviewReport {
 
 public final class com/stragent/core/review/ReviewReportBuilder {
 	public static final field INSTANCE Lcom/stragent/core/review/ReviewReportBuilder;
+	public static final field REPORT_FINDINGS_LIMIT I
 	public final fun build (Lcom/stragent/core/review/ReviewDocument;Ljava/util/List;Lcom/stragent/core/review/NumberAnalysis;Lcom/stragent/core/review/ReviewStandard;Ljava/util/List;Z)Lcom/stragent/core/review/ReviewReport;
 }
 

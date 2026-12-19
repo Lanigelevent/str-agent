@@ -1825,3 +1825,39 @@ T-179 的 review 分发测试暴露真旁路：verifyReport 的 normalize 用 NU
 **交付**：改为 `C:/Users/<user>/Desktop/agent/str-agent`；JSON 可解析，条目路径存在。
 **判据与证据**：JSON 解析通过，`str-agent` 路径存在；`str-agent-clone` 未动。
 **边界**：只改路径，不重排其他项目根；`str-agent-clone` 仍指向同一目录（既有配置，未动）。
+
+## T-273 · 拆分 ReviewChecks（R-05）｜ P1 ｜ **已完成（2026-12-19）**
+**背景**：`ReviewChecks.kt` 696 行 / 15 函数，靠对象级 `LargeClass`/`TooManyFunctions` 抑制压 detekt。
+**交付**：保留 `ReviewChecks` 为门面；表格/隐藏/批注修订/规范/联网拆到 `ReviewChecksContent`，finding 构造/公式一致性/图表数据源/几何格式化拆到 `ReviewCheckSupport`；finding id/severity/顺序不变。
+**判据与证据**：全量 1785 用例 0 失败；`detekt` 通过且对象级抑制已移除；`ReviewCoreTest`/`ReviewEdgeTest` 断言未改；变更行覆盖率 98.5%。
+**边界**：`tableFindings` 仍保留方法级 `LongMethod`/`CyclomaticComplexMethod` 抑制（单表规则数量导致，已写理由）；未继续拆成每规则一函数。
+
+## T-274 · 拆分 ReviewTool.outcomeToJson 并加 JSON 契约测试（R-06）｜ P1 ｜ **已完成（2026-12-19）**
+**背景**：`outcomeToJson` 约 189 行，靠 `LongMethod`/`CyclomaticComplexMethod` 抑制；新增字段易漏。
+**交付**：拆为 source/summary/sections/findings/numbers/coverage/standard/web/display 九个 helper；新增 `ReviewToolJsonSnapshotTest` 固定顶层键集与七段形状；findings 300 / numbers 200 上限与截断字段保留。
+**判据与证据**：`:host:test --tests ReviewToolJsonSnapshotTest` 通过；`detekt` 通过且 `outcomeToJson` 抑制已移除。
+**边界**：快照是键集/形状契约，不是逐字节全文快照（报告含动态计数）；新字段需同时改测试与文档。
+
+## T-275 · 补审阅链路测试并抬覆盖率（R-07）｜ P1 ｜ **已完成（2026-12-19）**
+**背景**：审阅/交互上线后总覆盖率 91.28%，host 86.7%、str-agent 86.1%，PDF/HTML/入口分支缺口大。
+**交付**：新增 PDF 批注/链接/表格/公式/位图/视觉上限、HTML 元信息/GBK/相对链接/无段落回退、图片降级、standardFile 分支、路径策略、插件清单校验、模型/规范/数字/报告截断等测试；修复文本 Markdown 标题解析崩溃。
+**判据与证据**：总覆盖率 **92.01%**、host **88.01%**、str-agent **87.07%**；全量 **1785 用例 / 0 失败 / 11 跳过**；`ReviewPdfKt` missed 34、`ReviewToolKt` missed 约 74（未达路线“≤15”目标，见边界）。
+**边界**：`ReviewToolKt`/`ReviewPdfKt` 的 missed 行目标未完全达到；剩余多为异常/降级分支，未为凑数写无断言用例。
+
+## T-276 · 变更行覆盖率下限抬到 90%（R-08）｜ P1 ｜ **已完成（2026-12-19）**
+**背景**：T-238 的下限是 70%，且发布时基线已推进到同一提交，报告曾显示“无可执行变更行”。
+**交付**：`scripts/coverage-gate.py` 的 `PATCH_FLOOR` 70%→**90%**；逐文件列出新增/变更行覆盖，低于 90% 告警、整文件零覆盖且不成熟时失败；发布日志保留完整报告。
+**判据与证据**：本次发布 `513/521 = 98.5%`（下限 90%），逐文件明细见日志；总覆盖率 92.01%。
+**边界**：纯数据/枚举/生成物走“无可执行行”跳过；防御性不可达分支若低于 90% 只告警，需在发布日志说明。
+
+## T-277 · 审阅本地路径 allowlist 与抓取限额（R-12）｜ P2 ｜ **已完成（2026-12-19）**
+**背景**：`stragent_review_document` 的 `path` 可读任意本地文件，导入侧有 `STRAGENT_IMPORT_ROOT`，审阅侧没有对应约束。
+**交付**：新增 `ReviewPathPolicy.enforceReviewPath`：`STRAGENT_REVIEW_ROOT` 限制根目录，`allowAnyPath=true` 显式放行；`toRealPath()` 防符号链接逃逸；目录拒绝；链接单次最多 10 条、单页 5MB，超限写 warning。
+**判据与证据**：`ReviewToolJsonSnapshotTest` 覆盖根外拒绝/allowAnyPath 放行/目录拒绝；`ReviewInputsCoverageTest` 覆盖链接解析与 charset；全量测试通过。
+**边界**：总抓取 20MB 未单独累计（由 10 条 × 5MB 的单项上限间接约束）；符号链接测试依赖平台权限，未在 Windows 上强制创建。
+
+## T-278 · 审阅输出限额与线性化（R-14）｜ P2 ｜ **已完成（2026-12-19）**
+**背景**：报告全文无上限、`findingsBlock` 用 `indexOf` 为 O(n²)，大材料可能整表读入内存。
+**交付**：报告正文最多 100 条并写总数；`findingsBlock` 改 `mapIndexed`；PDF 500 页、XLSX 20 万单元格/5 万行、DOCX 单表 5 万行上限，超限 warning；JSON summary 增 `reportFindings`/`reportTruncated`。
+**判据与证据**：`ReviewReportLimitTest`（120 条只出前 100 条）；PDF/XLSX/DOCX 解析上限编译通过；全量测试通过。
+**边界**：未建立 50MB docx / 200 页 PDF / 5 万行 xlsx 的 p95 与峰值内存基线（路线要求“先测量后定”），留待 W2 解析改动后补。

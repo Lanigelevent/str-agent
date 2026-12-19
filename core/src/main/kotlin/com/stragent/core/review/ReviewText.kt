@@ -203,7 +203,7 @@ object ReviewText {
         "独立审阅一份方案/报告/演示/表格/图片/网页，输出固定 7 段审阅报告与结构化问题清单。" +
             "支持 docx、pdf、xlsx、pptx、图片、http(s) 链接与纯文本；覆盖图表、公式、合并单元格、" +
             "隐藏内容、批注/修订、规范对照、联网核实与数字溯源。只读材料，不改原文件。"
-    const val TOOL_REVIEW_PATH_DESC = "本地文件路径（docx/pdf/xlsx/pptx/png/jpg/webp 等）"
+    const val TOOL_REVIEW_PATH_DESC = "本地文件路径（docx/pdf/xlsx/pptx/png/jpg/webp 等）；可读范围由宿主 STRAGENT_REVIEW_ROOT 策略决定"
     const val TOOL_REVIEW_URL_DESC = "要审阅的 http(s) 链接；与 path 二选一"
     const val TOOL_REVIEW_TEXT_DESC = "直接给出的纯文本材料；与 path/url 三选一"
     const val TOOL_REVIEW_STANDARD_DESC =

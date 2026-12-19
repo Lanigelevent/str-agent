@@ -131,4 +131,71 @@ class StrAgentPluginLifecycleTest {
             home.deleteRecursively()
         }
     }
+
+    @Test
+    fun `Host 内核拒绝重复装载并支持卸载查询`() {
+        val home = tempDir()
+        val host = StrAgentHost(context(home))
+        val plugin = host.load(StrAgentPlugin())
+        assertEquals(plugin, host.get("str-agent"))
+        assertEquals(1, host.list().size)
+        assertTrue(host.capabilities().isNotEmpty())
+        try {
+            host.load(StrAgentPlugin())
+            fail("重复装载应被拒绝")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("已存在"))
+        }
+        host.unload("str-agent")
+        assertEquals(null, host.get("str-agent"))
+        assertTrue(host.list().isEmpty())
+    }
+
+    private class SeamPlugin(
+        override val manifest: StrAgentPluginManifest,
+    ) : HostPlugin {
+        override fun install(ctx: StrAgentHostContext) = Unit
+        override fun activate() = Unit
+        override fun deactivate() = Unit
+        override fun uninstall() = Unit
+        override fun capabilities(): List<PluginCapability> = emptyList()
+        override fun invoke(request: PluginRequest): PluginResponse = PluginResponse(false, error = "stub")
+    }
+
+    @Test
+    fun `Host 内核拒绝缺少必需缝并放行可选缝`() {
+        val host = StrAgentHost(context(tempDir()))
+        val missing = SeamPlugin(
+            StrAgentPluginManifest(
+                id = "missing",
+                inject = listOf(Seam("unknown", SeamRole.CONSUMER, "c", "d", required = true)),
+            ),
+        )
+        try {
+            host.load(missing)
+            fail("缺少必需缝应被拒绝")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("unknown"))
+        }
+        val optional = SeamPlugin(
+            StrAgentPluginManifest(
+                id = "optional",
+                inject = listOf(Seam("session", SeamRole.CONSUMER, "c", "d", required = false)),
+            ),
+        )
+        host.load(optional)
+        assertEquals(optional, host.get("optional"))
+        val requiredSession = SeamPlugin(
+            StrAgentPluginManifest(
+                id = "session-required",
+                inject = listOf(Seam("session", SeamRole.CONSUMER, "c", "d", required = true)),
+            ),
+        )
+        try {
+            host.load(requiredSession)
+            fail("session 缝当前不提供，必需时应被拒绝")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("session"))
+        }
+    }
 }

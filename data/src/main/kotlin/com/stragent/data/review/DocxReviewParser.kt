@@ -76,6 +76,9 @@ fun parseDocxReview(file: File, source: ReviewSource? = null): ReviewDocument {
         if (charts.isNotEmpty()) {
             warnings.add("图表由 OOXML 结构化读取；趋势线、误差线与多轴配对未纳入自动复核。")
         }
+        if (handler.tableRowsTruncated) {
+            warnings.add("表格行数超过单表 5 万行上限，超出部分已截断。")
+        }
         return ReviewDocument(
             source = resolvedSource,
             title = props.title,
@@ -153,6 +156,7 @@ internal class DocxReviewHandler(private val rels: Map<String, String>) : Defaul
     val images = mutableListOf<ReviewBlock.Image>()
 
     private val tableStack = ArrayDeque<TableBuilder>()
+    internal var tableRowsTruncated = false
     private val rowStack = ArrayDeque<RowBuilder>()
     private val cellStack = ArrayDeque<CellBuilder>()
     private val revisionStack = ArrayDeque<RevisionBuilder>()
@@ -181,7 +185,12 @@ internal class DocxReviewHandler(private val rels: Map<String, String>) : Defaul
             "w:tr" -> {
                 val row = RowBuilder()
                 rowStack.addLast(row)
-                tableStack.lastOrNull()?.rows?.add(row)
+                val table = tableStack.lastOrNull()
+                if (table != null && table.rows.size >= 50_000) {
+                    tableRowsTruncated = true
+                } else {
+                    table?.rows?.add(row)
+                }
             }
             "w:tc" -> {
                 val cell = CellBuilder()

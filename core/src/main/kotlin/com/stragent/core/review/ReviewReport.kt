@@ -12,6 +12,9 @@ package com.stragent.core.review
  */
 object ReviewReportBuilder {
 
+    /** R-14：报告正文的 findings 展示上限；完整清单仍由 JSON 输出。 */
+    const val REPORT_FINDINGS_LIMIT = 100
+
     fun build(
         document: ReviewDocument,
         findings: List<ReviewFinding>,
@@ -21,6 +24,8 @@ object ReviewReportBuilder {
         webEnabled: Boolean,
     ): ReviewReport {
         val sorted = findings.sortedWith(compareBy({ it.severity.rank }, { it.id }))
+        // R-14：报告正文只展示前 100 条，完整清单仍在 outcome.findings（JSON 上限 300）。
+        val reported = sorted.take(REPORT_FINDINGS_LIMIT)
         val blockers = sorted.count { it.severity == ReviewSeverity.BLOCKER }
         val majors = sorted.count { it.severity == ReviewSeverity.MAJOR }
         val verdict = when {
@@ -36,12 +41,15 @@ object ReviewReportBuilder {
 
         val sections = listOf(
             ReviewSection(ReviewText.SECTION_TITLES[0], scopeBody(document, standard)),
-            ReviewSection(ReviewText.SECTION_TITLES[1], summaryBody(document, sorted, standard, verdict)),
-            ReviewSection(ReviewText.SECTION_TITLES[2], structureBody(document, sorted)),
-            ReviewSection(ReviewText.SECTION_TITLES[3], numberBody(document, numbers, sorted)),
-            ReviewSection(ReviewText.SECTION_TITLES[4], chartFormulaTableBody(document, sorted)),
-            ReviewSection(ReviewText.SECTION_TITLES[5], hiddenBody(document, sorted)),
-            ReviewSection(ReviewText.SECTION_TITLES[6], standardWebBody(document, sorted, standard, numbers, webChecks, webEnabled)),
+            ReviewSection(
+                ReviewText.SECTION_TITLES[1],
+                summaryBody(document, sorted, reported, standard, verdict),
+            ),
+            ReviewSection(ReviewText.SECTION_TITLES[2], structureBody(document, reported)),
+            ReviewSection(ReviewText.SECTION_TITLES[3], numberBody(document, numbers, reported)),
+            ReviewSection(ReviewText.SECTION_TITLES[4], chartFormulaTableBody(document, reported)),
+            ReviewSection(ReviewText.SECTION_TITLES[5], hiddenBody(document, reported)),
+            ReviewSection(ReviewText.SECTION_TITLES[6], standardWebBody(document, reported, standard, numbers, webChecks, webEnabled)),
         )
         return ReviewReport(ReviewText.REPORT_TITLE, verdict, risk, sections)
     }
@@ -57,6 +65,7 @@ object ReviewReportBuilder {
     private fun summaryBody(
         document: ReviewDocument,
         findings: List<ReviewFinding>,
+        reported: List<ReviewFinding>,
         standard: ReviewStandard,
         verdict: String,
     ): String = buildString {
@@ -66,6 +75,10 @@ object ReviewReportBuilder {
         append("；建议 ").append(findings.count { it.severity == ReviewSeverity.MINOR })
         append("；提示 ").append(findings.count { it.severity == ReviewSeverity.INFO }).append("\n")
         append("- 规范档案：").append(standard.name).append("\n\n")
+        if (findings.size > reported.size) {
+            append("- 报告正文仅列前 ").append(reported.size).append(" 条（共 ")
+            append(findings.size).append(" 条）；完整清单见结构化 findings.\n")
+        }
         val top = findings.take(5)
         if (top.isEmpty()) {
             append(ReviewText.NO_ITEMS)
@@ -160,8 +173,8 @@ object ReviewReportBuilder {
 
     private fun findingsBlock(findings: List<ReviewFinding>): String {
         if (findings.isEmpty()) return ReviewText.NO_ITEMS
-        return findings.joinToString("\n") { finding ->
-            ReviewText.findingLine(finding, findings.indexOf(finding) + 1)
-        }
+        return findings.mapIndexed { index, finding ->
+            ReviewText.findingLine(finding, index + 1)
+        }.joinToString("\n")
     }
 }

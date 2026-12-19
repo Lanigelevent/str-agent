@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-19
+
+### Changed
+- **Review checks split for maintainability (R-05/T-273)**: `ReviewChecks` (696 lines, 15 functions) is now a thin facade over `ReviewChecksContent` (table/hidden/comment/standard/web) and `ReviewCheckSupport` (finding factory, formula consistency, chart source index, geometry/format helpers). Finding ids, severities and order are unchanged; existing review tests and the report snapshot pass. `detekt` no longer needs the object-level `LargeClass`/`TooManyFunctions` suppression.
+- **Review JSON output split and contract-tested (R-06/T-274)**: `outcomeToJson` (189 lines) is now composed from `sourceJson`/`summaryJson`/`sectionsJson`/`findingsJson`/`numbersJson`/`coverageJson`/`standardJson`/`webJson`/`displayJson`; `ReviewToolJsonSnapshotTest` pins the top-level key set and the seven-section shape. Limits remain 300 findings / 200 numbers, with `findingsTruncated`/`truncated` flags.
+
+### Fixed
+- **Plain-text review crashed on any Markdown heading (R-07)**: `parseTextReview` read a non-existent regex group for the heading level and text, so a heading-bearing text raised `IndexOutOfBoundsException`. It now derives the level from the leading `#` run and reads the single text group.
+- **Review paths can be constrained by the host (R-12/T-277)**: `STRAGENT_REVIEW_ROOT` limits local review reads to a directory; `allowAnyPath=true` explicitly allows outside paths. Paths are resolved through `toRealPath()` (symlink escape rejected) and directories are rejected. Link review is capped at 10 links per call and 5 MB per page, with warnings instead of silent truncation.
+- **Review output is bounded (R-14/T-278)**: the report body shows at most 100 findings and states the total; `findingsBlock` is linear (`mapIndexed` instead of `indexOf`). PDF parsing caps at 500 pages, XLSX at 200k cells/50k rows per sheet, DOCX at 50k rows per table, each with an explicit warning.
+
+### Quality
+- Coverage: **92.01%** total, host **88.01%**, str-agent **87.07%**; changed-line coverage **513/521 = 98.5%** (floor 90%). Full suite **1785 tests / 0 failed / 11 skipped**.
+
 ## [1.1.1] - 2026-12-19
 
 ### Fixed

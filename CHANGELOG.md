@@ -14,6 +14,19 @@ The authoritative build version lives in `build.gradle.kts`.
 - **Release gates no longer trust Gradle's up-to-date state**: the heavy gate runs `cleanTest test` and parses the JUnit XML, failing on zero results or any failure.
 - **Local releases run the coverage gate**: `jacocoTestReport -Pcoverage` plus `coverage-gate.py`, with an explicit SKIP only when the JaCoCo agent is absent from the Gradle cache.
 
+## [1.2.0] - 2026-12-19
+
+### Changed
+
+- **Review checks split for maintainability**: `ReviewChecks` is now a thin facade over `ReviewChecksContent` and `ReviewCheckSupport`; finding ids/severities/order are unchanged and the object-level detekt suppression is gone.
+- **Review JSON output split and contract-tested**: `outcomeToJson` is composed from typed helpers, with a test pinning the top-level key set and seven-section shape.
+
+### Fixed
+
+- Plain-text review with a Markdown heading no longer crashes on a missing regex group.
+- `STRAGENT_REVIEW_ROOT` can constrain local review reads (`allowAnyPath=true` opts out); real-path and directory checks are enforced; link review is capped at 10 links and 5 MB per page.
+- Report body caps at 100 findings with a total note; PDF 500 pages, XLSX 200k cells/50k rows, DOCX 50k rows per table, each with a warning.
+
 ## [Unreleased]
 
 ### Added

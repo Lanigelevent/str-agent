@@ -1062,12 +1062,16 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "allowAnyPath": {
+            "description": "配置 STRAGENT_REVIEW_ROOT 时，显式允许读取根外路径（默认 false）",
+            "type": "boolean"
+          },
           "name": {
             "description": "材料名称（缺省取文件名/网页标题）",
             "type": "string"
           },
           "path": {
-            "description": "本地文件路径（docx/pdf/xlsx/pptx/png/jpg/webp 等）",
+            "description": "本地文件路径（docx/pdf/xlsx/pptx/png/jpg/webp 等）；可读范围由宿主 STRAGENT_REVIEW_ROOT 策略决定",
             "type": "string"
           },
           "standard": {

@@ -53,6 +53,7 @@ fun parseXlsxReview(file: File, source: ReviewSource? = null): ReviewDocument {
             val parsed = parseWorksheet(zip, sheetPath, shared, budget, sheet.name)
             blocks.add(parsed.table)
             blocks.addAll(parsed.formulas)
+            warnings.addAll(parsed.warnings)
             if (sheet.hidden) {
                 blocks.add(
                     ReviewBlock.Hidden(
@@ -181,6 +182,7 @@ private data class ParsedSheet(
     val table: ReviewBlock.Table,
     val formulas: List<ReviewBlock.Formula>,
     val nonEmptyCells: Int,
+    val warnings: List<String> = emptyList(),
 )
 
 @Suppress("CyclomaticComplexMethod", "NestedBlockDepth")
@@ -301,8 +303,19 @@ private fun parseWorksheet(
     }
     SafeXml.newSaxParser().parse(budget.open(zip.getInputStream(entry)), handler)
 
-    val maxRow = cells.keys.maxOrNull() ?: -1
-    val maxCol = cells.values.flatMap { it.keys }.maxOrNull() ?: -1
+    val rawMaxRow = cells.keys.maxOrNull() ?: -1
+    val rawMaxCol = cells.values.flatMap { it.keys }.maxOrNull() ?: -1
+    // R-14：单表 20 万单元格 / 5 万行上限；超限按上限截断，避免整表读入内存。
+    val maxRow = minOf(rawMaxRow, 49_999)
+    val maxCol = if (maxRow < 0) rawMaxCol else {
+        val byRows = if (maxRow + 1 > 0) (200_000 / (maxRow + 1)) - 1 else rawMaxCol
+        minOf(rawMaxCol, maxOf(0, byRows))
+    }
+    val sheetWarnings = if (maxRow < rawMaxRow || maxCol < rawMaxCol) {
+        listOf("工作表「$sheetName」超过 20 万单元格/5 万行上限，已截断到 ${maxRow + 1} 行 × ${maxCol + 1} 列。")
+    } else {
+        emptyList()
+    }
     val rows = if (maxRow >= 0 && maxCol >= 0) {
         (0..maxRow).map { row ->
             (0..maxCol).map { col -> cells[row]?.get(col).orEmpty() }
@@ -354,7 +367,12 @@ private fun parseWorksheet(
         hiddenColumns = hiddenCols,
         nonAnchorValues = nonAnchor,
     )
-    return ParsedSheet(table, formulas, cells.values.sumOf { row -> row.values.count { it.isNotBlank() } })
+    return ParsedSheet(
+        table,
+        formulas,
+        cells.values.sumOf { row -> row.values.count { it.isNotBlank() } },
+        sheetWarnings,
+    )
 }
 
 private fun displayValue(raw: String, type: String?, inline: String?, shared: List<String>): String = when (type) {

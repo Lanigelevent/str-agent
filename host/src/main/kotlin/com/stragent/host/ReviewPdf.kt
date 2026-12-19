@@ -63,6 +63,10 @@ internal fun parsePdfReview(
 
     Loader.loadPDF(file).use { pdf: PDDocument ->
         pageCount = pdf.numberOfPages
+        val pageLimit = minOf(pageCount, 500)
+        if (pageCount > pageLimit) {
+            warnings.add("PDF 共 $pageCount 页，超过 500 页上限；仅解析前 $pageLimit 页。")
+        }
         val info = pdf.documentInformation
         title = info.title?.takeIf { it.isNotBlank() }
         author = info.author?.takeIf { it.isNotBlank() }
@@ -72,7 +76,7 @@ internal fun parsePdfReview(
         val renderer = if (useVision && vision?.isAvailable() == true) PDFRenderer(pdf) else null
         var visionPages = 0
 
-        for (pageIndex in 1..pdf.numberOfPages) {
+        for (pageIndex in 1..pageLimit) {
             stripper.startPage = pageIndex
             stripper.endPage = pageIndex
             val text = runCatching { stripper.getText(pdf) }.getOrElse { "" }
