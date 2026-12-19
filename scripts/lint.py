@@ -97,6 +97,7 @@ CHINESE_RULE_EXEMPT_FILES = {
     "data/src/main/kotlin/com/stragent/data/review/PptxReviewParser.kt",
     "data/src/main/kotlin/com/stragent/data/review/XlsxReviewParser.kt",
     "host/src/main/kotlin/com/stragent/host/ReviewPathPolicy.kt",
+    "host/src/main/kotlin/com/stragent/host/PluginFollowupTool.kt",
     "host/src/main/kotlin/com/stragent/host/ReviewInputs.kt",
     "host/src/main/kotlin/com/stragent/host/ReviewPdf.kt",
     "host/src/main/kotlin/com/stragent/host/ReviewTool.kt",

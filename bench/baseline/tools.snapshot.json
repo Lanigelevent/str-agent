@@ -91,6 +91,10 @@
             "description": "受众画像（T-106，可选，≤300 字）：写给谁；非空时注入 persona 块校准回答的术语深度与背景交代",
             "type": "string"
           },
+          "autoRoute": {
+            "description": "先做意图路由再回答（默认 false；review/analysis 返回建议工具，低置信返回澄清）",
+            "type": "boolean"
+          },
           "datasetId": {
             "description": "stragent_import_table 返回的 datasetId",
             "type": "string"

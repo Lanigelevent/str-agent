@@ -5,6 +5,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -72,5 +73,74 @@ class ReviewToolJsonSnapshotTest {
             root.deleteRecursively()
             outsideDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `手机七段摘要与语音摘要不整篇截断`() {
+        val text = (1..7).joinToString("\n\n") { i ->
+            "# 第 $i 节\n\n" + ("销售额 100 万元，正文说明。".repeat(400)) + "\n"
+        }
+        val out = reviewDocumentTool(vision = null, search = null).invoke(
+            buildJsonObject { put("text", text); put("name", "长报告") },
+        )
+        val display = out["display"]!!.jsonObject
+        val sections = display["mobileSections"]!!.jsonArray
+        assertEquals(7, sections.size)
+        assertTrue(sections.joinToString("") { it.jsonPrimitive.content }.length <= 1200)
+        val voice = display["voiceSummary"]!!.jsonPrimitive.content
+        assertTrue(voice.length <= 120)
+        assertTrue(voice.contains("风险等级"))
+        assertTrue(!voice.contains("##") && !voice.contains("http"))
+    }
+
+    @Test
+    fun `审阅 span 只带计数不带正文与文件名`() {
+        val spans = mutableListOf<com.stragent.core.observability.OtelSpan>()
+        val traces = com.stragent.core.observability.OtelTraces(
+            object : com.stragent.core.observability.SpanExporter {
+                override fun export(
+                    resource: Map<String, String>,
+                    batch: List<com.stragent.core.observability.OtelSpan>,
+                ): Boolean {
+                    spans += batch
+                    return true
+                }
+            },
+        )
+        try {
+            reviewDocumentTool(vision = null, search = null, otel = traces).invoke(
+                buildJsonObject { put("text", "销售额 100 万元。") },
+            )
+            assertTrue(traces.drain(2_000))
+            val span = spans.single { it.name == "review.document" }
+            val attrs = span.attributesSnapshot()
+            assertTrue(attrs.containsKey("review.format"))
+            assertTrue(attrs.containsKey("review.findings.major"))
+            assertTrue(attrs.keys.none { it.contains("text") || it.contains("name") })
+        } finally {
+            traces.close()
+        }
+    }
+
+    @Test
+    fun `审阅指标记录调用与耗时`() {
+        val bodies = mutableListOf<String>()
+        val metrics = com.stragent.core.observability.OtelMetrics(
+            object : com.stragent.core.observability.OtelMetrics.MetricsExporter {
+                override fun export(resource: Map<String, String>, body: ByteArray): Boolean {
+                    bodies += String(body, Charsets.UTF_8)
+                    return true
+                }
+            },
+        )
+        try {
+            reviewDocumentTool(vision = null, search = null, otelMetrics = metrics).invoke(
+                buildJsonObject { put("text", "销售额 100 万元。") },
+            )
+        } finally {
+            metrics.close()
+        }
+        assertTrue(bodies.any { it.contains("str_agent.review.calls") })
+        assertTrue(bodies.any { it.contains("str_agent.review.duration") })
     }
 }

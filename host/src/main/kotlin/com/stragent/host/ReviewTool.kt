@@ -41,6 +41,8 @@ import kotlinx.serialization.json.put
 internal fun reviewDocumentTool(
     vision: VisionClient?,
     search: SearchClient?,
+    otel: com.stragent.core.observability.OtelTraces? = null,
+    otelMetrics: com.stragent.core.observability.OtelMetrics? = null,
 ): AgentTool = object : AgentTool {
     override val name = "stragent_review_document"
     override val description = ReviewText.TOOL_REVIEW_DESCRIPTION
@@ -138,7 +140,37 @@ internal fun reviewDocumentTool(
         }
         val checks = if (useWeb) verifyWebLinks(links.take(MAX_REVIEW_LINKS).map { it.url }) else emptyList()
         val searchProbes = if (useWeb && search != null) searchClaims(reviewDocument, search) else emptyList()
+        val started = System.nanoTime()
         val outcome = ReviewEngine().review(reviewDocument, standard, checks, useWeb)
+        otel?.let { traces ->
+            val span = com.stragent.core.observability.OtelSpan.child(
+                "review.document",
+                com.stragent.data.McpTraceContext.current(),
+            )
+            span.set("review.format", reviewDocument.source.format.name.lowercase())
+                .set("review.pages", reviewDocument.pageCount)
+                .set("review.tables", reviewDocument.tables.size)
+                .set("review.charts", reviewDocument.charts.size)
+                .set("review.formulas", reviewDocument.formulas.size)
+                .set("review.findings.blocker", outcome.blockerCount)
+                .set("review.findings.major", outcome.majorCount)
+                .set("review.findings.minor", outcome.minorCount)
+                .set("review.findings.info", outcome.infoCount)
+                .set("review.web", useWeb)
+                .set("review.vision", useVision)
+                .ok()
+                .end()
+            traces.export(listOf(span))
+        }
+        otelMetrics?.let { m ->
+            val attrs = mapOf(
+                "review.format" to reviewDocument.source.format.name.lowercase(),
+                "review.web" to useWeb.toString(),
+            )
+            m.counter(com.stragent.core.observability.StrAgentMetrics.REVIEW_CALLS).add(1, attrs)
+            m.histogram(com.stragent.core.observability.StrAgentMetrics.REVIEW_DURATION)
+                .record((System.nanoTime() - started) / 1_000_000.0, attrs)
+        }
         return outcomeToJson(outcome, checks, searchProbes, useWeb)
     }
 }
@@ -208,6 +240,7 @@ private fun loadStandard(args: JsonObject): ReviewStandard {
     )
 }
 
+@Suppress("CyclomaticComplexMethod")
 private fun parseStandardFile(file: File): ReviewStandard {
     if (!file.isFile) throw IllegalArgumentException("规范文件不存在：${file.absolutePath}")
     val root = Json.parseToJsonElement(file.readText()).jsonObject
@@ -219,6 +252,16 @@ private fun parseStandardFile(file: File): ReviewStandard {
         val check = obj["check"]?.jsonPrimitive?.content
             ?: throw IllegalArgumentException("clauses[$index] 缺 check")
         val severity = obj["severity"]?.jsonPrimitive?.content ?: "MINOR"
+        val params = obj["params"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content }.orEmpty()
+        val unknown = params.keys - setOf("minCount", "keywords", "section")
+        if (unknown.isNotEmpty()) {
+            throw IllegalArgumentException("clauses[$index].params 含未知键：${unknown.joinToString("、")}")
+        }
+        params["minCount"]?.let {
+            if (it.toIntOrNull() == null || it.toInt() < 0) {
+                throw IllegalArgumentException("clauses[$index].params.minCount 需为非负整数")
+            }
+        }
         com.stragent.core.review.StandardClause(
             id = obj["id"]?.jsonPrimitive?.content ?: "C-${index + 1}",
             title = obj["title"]?.jsonPrimitive?.content ?: "条款 ${index + 1}",
@@ -227,6 +270,7 @@ private fun parseStandardFile(file: File): ReviewStandard {
                 .getOrElse { throw IllegalArgumentException("clauses[$index].severity 非法：$severity") },
             check = runCatching { StandardCheck.valueOf(check.uppercase()) }
                 .getOrElse { throw IllegalArgumentException("clauses[$index].check 非法：$check") },
+            params = params,
         )
     } ?: emptyList()
     if (clauses.isEmpty()) throw IllegalArgumentException("规范文件 clauses 为空")
@@ -289,7 +333,7 @@ private fun outcomeToJson(
         put("coverage", coverageJson(document))
         put("standard", standardJson(outcome, checks))
         put("web", webJson(checks, probes, webEnabled))
-        put("display", displayJson(mobile, voice))
+        put("display", displayJson(mobile, voice, outcome))
         put("qualityGate", buildJsonObject {
             put("failed", outcome.blockerCount > 0 || outcome.majorCount > 0)
             put("verdict", outcome.report.verdict)
@@ -469,10 +513,68 @@ private fun webJson(
 private fun displayJson(
     mobile: com.stragent.core.interaction.ShapedResponse,
     voice: com.stragent.core.interaction.ShapedResponse,
+    outcome: ReviewOutcome,
 ): JsonObject = buildJsonObject {
     put("mobileReport", mobile.text)
     put("mobileTablesTruncated", mobile.tablesTruncated)
-    put("voiceSummary", voice.voiceSummary ?: voice.text)
+    put("voiceSummary", voiceSummary(outcome))
+    put("version", 2)
+    val sections = mobileSections(outcome)
+    put("mobileSections", JsonArray(sections.map { JsonPrimitive(it) }))
+    put("mobileSectionsTruncated", sections.sumOf { it.length } >= MOBILE_SECTIONS_LIMIT)
+}
+
+private const val MOBILE_SECTIONS_LIMIT = 1200
+
+private fun voiceSummary(outcome: ReviewOutcome): String {
+    val top = outcome.findings
+        .filter { it.severity != com.stragent.core.review.ReviewSeverity.INFO }
+        .sortedWith(compareBy({ it.severity.rank }, { it.id }))
+        .take(3)
+        .joinToString("；") { it.suggestion }
+    val text = "${outcome.report.verdict}；风险等级：${outcome.report.riskLevel.label}；建议：$top"
+    return text.take(120)
+}
+
+private fun mobileSections(outcome: ReviewOutcome): List<String> {
+    val categories = listOf(
+        setOf(com.stragent.core.review.ReviewCategory.SOURCE),
+        setOf(com.stragent.core.review.ReviewCategory.STRUCTURE),
+        setOf(com.stragent.core.review.ReviewCategory.STRUCTURE),
+        setOf(com.stragent.core.review.ReviewCategory.NUMBER),
+        setOf(
+            com.stragent.core.review.ReviewCategory.CHART,
+            com.stragent.core.review.ReviewCategory.FORMULA,
+            com.stragent.core.review.ReviewCategory.TABLE,
+        ),
+        setOf(
+            com.stragent.core.review.ReviewCategory.HIDDEN,
+            com.stragent.core.review.ReviewCategory.COMMENT,
+            com.stragent.core.review.ReviewCategory.REVISION,
+        ),
+        setOf(
+            com.stragent.core.review.ReviewCategory.STANDARD,
+            com.stragent.core.review.ReviewCategory.WEB,
+        ),
+    )
+    var used = 0
+    return outcome.report.sections.mapIndexed { index, section ->
+        val sentence = section.body.lineSequence()
+            .firstOrNull { it.isNotBlank() && !it.startsWith("#") }
+            ?.trim()
+            ?.take(120)
+            ?: section.title
+        val top = outcome.findings
+            .filter { it.category in (categories.getOrNull(index) ?: emptySet()) }
+            .sortedWith(compareBy({ it.severity.rank }, { it.id }))
+            .take(2)
+            .joinToString("；") { "[${it.severity.label}] ${it.title}" }
+        val body = "## ${section.title}\n$sentence" + (if (top.isBlank()) "" else "\n- $top")
+        val remaining = MOBILE_SECTIONS_LIMIT - used
+        val clipped = body.take(remaining.coerceAtLeast(0))
+        used += clipped.length
+        clipped
+    }
 }
 
 private fun JsonObject.reviewBoolArg(key: String): Boolean? {

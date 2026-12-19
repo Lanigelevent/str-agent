@@ -82,8 +82,8 @@ internal fun buildStandaloneTools(
         computeTool(abilityDatasets, prefs, sessionRegistry) +
         pythonComputeTool(abilityDatasets, prefs, sessionRegistry) +
         visionTool(vision) +
-        reviewDocumentTool(vision, search) +
-        routeIntentTool(llm, stepfun) +
+        reviewDocumentTool(vision, search, otel, otelMetrics) +
+        routeIntentTool(llm, stepfun, otelMetrics) +
         forecastTool(abilityDatasets, sessionRegistry) +
         whatIfTool(abilityDatasets, sessionRegistry) +
         chartTool(abilityDatasets, sessionRegistry) +

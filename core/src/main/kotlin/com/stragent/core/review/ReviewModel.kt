@@ -329,6 +329,8 @@ data class StandardClause(
     val requirement: String,
     val severity: ReviewSeverity,
     val check: StandardCheck,
+    /** R-19：可选参数（minCount / keywords / section），不执行任意代码。 */
+    val params: Map<String, String> = emptyMap(),
 )
 
 /** 一个规范档案（内置或自定义） */

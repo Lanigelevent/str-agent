@@ -1864,7 +1864,7 @@ T-179 的 review 分发测试暴露真旁路：verifyReport 的 normalize 用 NU
 
 ## T-279 · PDF 图表抽取、表格置信度与视觉页上限（R-09）｜ P2 ｜ **已完成（2026-12-20）**
 **交付**：`parsePdfReview` 增 `maxVisionPages`（默认 2，0 关闭）与 `visionChartExtraction`（默认 true）；含图页先 `reviewImage()` 转写，再 `extractSeries()` 反解，失败保留转写不伪造；PDF 表格增 `confidence`/`method`，列宽不一致标 low 并产出“需人工核对”finding。
-**判据与证据**：`ReviewPdfCoverageTest` 覆盖两段视觉、页上限 warning、图表反解；全量 1790 用例 0 失败。
+**判据与证据**：`ReviewPdfCoverageTest` 覆盖两段视觉、页上限 warning、图表反解；全量 1789 用例 0 失败。
 **边界**：两次视觉调用增加成本；趋势线/多轴仍未配对；视觉失败只 warning。
 
 ## T-280 · XLSX 公式子集（R-10）｜ P2 ｜ **进行中（2026-12-20）**
@@ -1881,3 +1881,33 @@ T-179 的 review 分发测试暴露真旁路：verifyReport 的 normalize 用 NU
 **交付**：`WebCheck` 增 `level`（link/title）与 `matchedTerms`；搜索探针增 `matchedTerms` 与 `verdict`（verified/partial/unverified），JSON 回执输出。
 **判据与证据**：`ReviewToolEdgeTest` 桩搜索 3 条命中→verified；全量测试通过。
 **边界（诚实）**：verdict 是关键词重合启发式；报告第 7 段仍只列 link/title，未逐条列 claim 探针。
+
+## T-283 · 四类意图评测集与阈值（R-15）｜ P2 ｜ **已完成（2026-12-20）**
+**交付**：`fixtures/intent-routing/cases.jsonl` 冻结 150 条（review/analysis/followup/general/ambiguous），含 context/expected/acceptableAlt/note；`IntentRoutingEvalTest` 输出混淆矩阵与 top 错误，门槛 accuracy≥85%、ambiguous recall≥80%、review→analysis≤10%。
+**判据与证据**：当前规则基线 accuracy=100%、ambiguousRecall=100%、review→analysis=0%；全量 1801 用例 0 失败。
+**边界**：评测集是中文手写模板，不代表开放域分布；改词表/阈值需重跑并记录 diff。
+
+## T-284 · 追问入口可选 autoRoute（R-16）｜ P2 ｜ **已完成（2026-12-20）**
+**交付**：`stragent_ask_followup` 增 `autoRoute`（默认 false）；开启后 review/analysis 返回 `route`+`suggestedTool` 不回答，低置信返回 `clarification` 且不调用模型；默认路径无新增字段。
+**判据与证据**：`FollowupAutoRouteTest` 覆盖 review/analysis/clarification/默认关闭，计数 fake LLM 证明前置分支 0 调用。
+**边界**：`general` 仍按原追问回答；路由块只在 autoRoute=true 时出现。
+
+## T-285 · 手机七段摘要与语音结论（R-17）｜ P2 ｜ **已完成（2026-12-20）**
+**交付**：`display.mobileSections` 固定 7 段、每段 1 句结论 + 最多 2 条 finding、总长 ≤1200；`voiceSummary` 为 verdict+风险+top3 建议 ≤120；`display.version=2` 与截断标志；旧字段保留。
+**判据与证据**：`ReviewToolJsonSnapshotTest` 长文本断言 7/7 段、总长 ≤1200、语音 ≤120 且不含 Markdown/URL。
+**边界**：每段结论取正文首句，不另做模型摘要；超长时按段截断并置 truncation 标志。
+
+## T-286 · 审阅/路由可观测性（R-18）｜ P2 ｜ **已完成（2026-12-20）**
+**交付**：`review.document` span 只带格式/页表图公式计数/分级计数/联网/视觉；`str_agent.review.calls/duration`、`interaction.route`、`interaction.clarify` 指标；未配置 OTel 时零成本。
+**判据与证据**：`ReviewToolJsonSnapshotTest` 收集 span 断言无正文/文件名字段；metrics 测试断言 calls/duration 指标名出现。
+**边界**：span 在解析成功后导出，解析异常只由工具错误路径体现；指标标签只含有限枚举。
+
+## T-287 · 规范条款 params DSL（R-19）｜ P3 ｜ **已完成（2026-12-20）**
+**交付**：`StandardClause.params` 支持 `minCount`/`keywords`/`section`；`standardFile` 对未知键、非整数 minCount fail-fast（中文错误）；不执行任意代码。
+**判据与证据**：`StandardParamsTest` 覆盖来源数量、关键词全命中、章节存在三类规则。
+**边界**：只覆盖 3 类高频参数；未做 JSON Schema 文件（校验在解析器内）。
+
+## T-288 · 审阅质量基准 30 份（R-20）｜ P3 ｜ **进行中（2026-12-20）**
+**交付**：`ReviewQualityBenchTest` 30 条合成材料（clean/合计不一致/隐藏行/修订）评分卡，blocker+major precision/recall 与 false blocker；`scripts/review-quality.py` 可重复入口。
+**判据与证据**：合成评分卡 precision=1.000、recall=1.000、falseBlocker=0。
+**边界（诚实）**：真实 30 份脱敏材料未提供，当前是规则回归基线，不冒充真实材料 precision；真实材料到位后需接 `labels.jsonl` 评分。

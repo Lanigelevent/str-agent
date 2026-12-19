@@ -28,7 +28,11 @@ import kotlinx.serialization.json.put
  *
  * 本工具不执行任何业务工具，只返回「该走哪条路、要不要先问、怎么呈现」。
  */
-internal fun routeIntentTool(llm: LlmClient, stepfun: StepfunConfig): AgentTool = object : AgentTool {
+internal fun routeIntentTool(
+    llm: LlmClient,
+    stepfun: StepfunConfig,
+    otelMetrics: com.stragent.core.observability.OtelMetrics? = null,
+): AgentTool = object : AgentTool {
     override val name = "stragent_route_intent"
     override val description = InteractionText.TOOL_ROUTE_DESC
     override val parametersSchema = buildJsonObject {
@@ -89,6 +93,19 @@ internal fun routeIntentTool(llm: LlmClient, stepfun: StepfunConfig): AgentTool 
             null
         }
         val decision = IntentRouter.route(text, context, classifier)
+        otelMetrics?.let { m ->
+            m.counter(com.stragent.core.observability.StrAgentMetrics.INTERACTION_ROUTE).add(
+                1,
+                mapOf(
+                    "intent" to decision.intent.id,
+                    "source" to decision.source,
+                    "ambiguous" to decision.ambiguous.toString(),
+                ),
+            )
+            if (decision.needsClarification) {
+                m.counter(com.stragent.core.observability.StrAgentMetrics.INTERACTION_CLARIFY).add(1)
+            }
+        }
         val enhanced = PromptEnhancer.enhance(text, decision, context, channel)
         val policy = ResponseShaper.policy(channel)
         return buildJsonObject {

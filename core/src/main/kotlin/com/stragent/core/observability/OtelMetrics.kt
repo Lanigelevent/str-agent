@@ -23,6 +23,10 @@ object StrAgentMetrics {
     /** D25 可观测性收口（gap-3）：发稿门禁结果计数——AD-028 核心质量信号此前只进单次回执 */
     const val GATE_RESULTS = "str_agent.gate.results"
     const val LLM_CALLS = "str_agent.llm.calls"
+    const val REVIEW_CALLS = "str_agent.review.calls"
+    const val REVIEW_DURATION = "str_agent.review.duration"
+    const val INTERACTION_ROUTE = "str_agent.interaction.route"
+    const val INTERACTION_CLARIFY = "str_agent.interaction.clarify"
 
     /** 时延直方图边界（ms）：覆盖毫秒级工具到分钟级报告 */
     val DURATION_BOUNDS_MS = listOf(1.0, 5.0, 10.0, 25.0, 60.0, 100.0, 250.0, 500.0, 1_000.0, 2_500.0, 5_000.0, 10_000.0, 30_000.0, 60_000.0, 120_000.0, 300_000.0)

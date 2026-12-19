@@ -13,7 +13,7 @@ plugins {
     alias(libs.plugins.cyclonedx) apply false
 }
 
-version = "1.3.0"
+version = "1.4.0"
 group = "com.stragent"
 
 // T-071：只校验宿主集成契约层（core 与 str-agent——AgentTool/StrAgentPlugin/

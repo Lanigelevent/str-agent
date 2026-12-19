@@ -17,6 +17,21 @@ object StandardEvaluator {
         webChecks: List<WebCheck>,
     ): Boolean {
         val text = document.text()
+        clause.params["section"]?.let { section ->
+            if (document.headings.none { it.text.contains(section) }) return false
+        }
+        clause.params["keywords"]?.let { raw ->
+            val required = raw.split(',', '，').map { it.trim() }.filter { it.isNotEmpty() }
+            if (required.isNotEmpty() && required.any { !text.contains(it) }) return false
+        }
+        clause.params["minCount"]?.toIntOrNull()?.let { min ->
+            if (clause.check == StandardCheck.HAS_SOURCE) {
+                val sourceWords = listOf("来源", "出处", "数据源", "资料来源", "引用", "取自", "口径")
+                val count = sourceWords.sumOf { word -> Regex(Regex.escape(word)).findAll(text).count() }
+                if (count < min) return false
+            }
+            if (clause.check == StandardCheck.CHART_SOURCE && document.charts.size < min) return false
+        }
         return when (clause.check) {
             StandardCheck.HAS_TITLE -> !document.title.isNullOrBlank() || document.headings.any { it.text.isNotBlank() }
             StandardCheck.HAS_AUTHOR -> !document.author.isNullOrBlank() || containsAny(text, "作者", "编制", "起草", "单位", "部门")

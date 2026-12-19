@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-20
+
+### Added
+- **Intent routing evaluation set and thresholds (R-15/T-283)**: `fixtures/intent-routing/cases.jsonl` freezes 150 cases across review/analysis/followup/general/ambiguous with context and acceptable alternatives; `IntentRoutingEvalTest` prints the confusion matrix and enforces accuracy ≥85%, ambiguous recall ≥80%, review→analysis ≤10%. Current rule baseline: accuracy 100%, ambiguous recall 100%, review→analysis 0%.
+- **Optional routing at the follow-up entry (R-16/T-284)**: `stragent_ask_followup` accepts `autoRoute=false` by default; when true it routes first and returns `route` + `suggestedTool` for review/analysis, or a `clarification` for low confidence, without calling the model. Default behavior is unchanged.
+- **Seven-section mobile summary and voice conclusion (R-17/T-285)**: `display.mobileSections` carries all seven report sections, each with one conclusion sentence and at most two severity-ranked findings, capped at 1200 characters; `voiceSummary` is verdict + risk level + top three suggestions, capped at 120 characters. `display.version=2` and truncation flags are added; old fields remain.
+- **Review and routing observability (R-18/T-286)**: `review.document` spans carry only format/counts/severity/web/vision attributes (no text or filename); `str_agent.review.calls/duration`, `str_agent.interaction.route` and `str_agent.interaction.clarify` metrics are emitted when an OTel registry is configured.
+- **Standards clause params DSL (R-19/T-287)**: `StandardClause.params` supports `minCount`, `keywords` and `section`; `standardFile` validates unknown keys and non-numeric counts with a Chinese error. No script execution.
+- **Review quality scorecard (R-20/T-288)**: `ReviewQualityBenchTest` runs 30 synthetic materials (clean/total mismatch/hidden/revision) and enforces blocker+major precision ≥80%, recall ≥80%, false blocker 0; `scripts/review-quality.py` is the repeatable entry. Honest limit: the 30 real de-identified materials are not in the repo, so this is a rule-regression baseline, not real-material precision.
+
+### Quality
+- Coverage **92.05%** total, host **88.05%**, str-agent **87.07%**; full suite **1801 tests / 0 failed / 11 skipped**.
+
 ## [1.3.0] - 2026-12-20
 
 ### Added
@@ -14,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Web verification levels and claim verdicts (R-13/T-282)**: `WebCheck` carries `level` (`link` / `title`) and matched terms; search probes carry `matchedTerms` and a `verdict` (`verified` / `partial` / `unverified`). The JSON receipt exposes them. Honest limit: claim verdicts are heuristic keyword overlaps, and the report's section 7 still lists link/title checks rather than every claim probe.
 
 ### Quality
-- Coverage **92.05%** total, host **88.04%**, str-agent **87.07%**; changed-line coverage **105/111 = 94.6%** (floor 90%). Full suite **1790 tests / 0 failed / 11 skipped**.
+- Coverage **92.05%** total, host **88.04%**, str-agent **87.07%**; changed-line coverage **105/111 = 94.6%** (floor 90%). Full suite **1789 tests / 0 failed / 11 skipped**.
 
 ## [1.2.0] - 2026-12-19
 

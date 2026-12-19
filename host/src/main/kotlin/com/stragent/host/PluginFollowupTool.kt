@@ -1,5 +1,7 @@
 package com.stragent.host
 
+import com.stragent.core.interaction.IntentContext
+import com.stragent.core.interaction.IntentRouter
 import com.stragent.core.ports.AgentTool
 import com.stragent.agent.plugin.StrAgentPlugin
 import com.stragent.core.observability.StrAgentMetrics
@@ -12,6 +14,7 @@ import com.stragent.core.report.ReportLib
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -51,6 +54,13 @@ internal fun askFollowupTool(
                         },
                     )
                     put(
+                        "autoRoute",
+                        buildJsonObject {
+                            put("type", "boolean")
+                            put("description", "先做意图路由再回答（默认 false；review/analysis 返回建议工具，低置信返回澄清）")
+                        },
+                    )
+                    put(
                         "audience",
                         buildJsonObject {
                             put("type", "string")
@@ -73,6 +83,38 @@ internal fun askFollowupTool(
                 ?: throw IllegalArgumentException("datasetId 不能为空（先用 stragent_import_table 导入）")  // lint:allow zh-first（用户面中文输出，D19/D21）
             val question = args.stringArg("question")
                 ?: throw IllegalArgumentException("question 不能为空")  // lint:allow zh-first（用户面中文输出，D19/D21）
+            // R-16：可选前置路由；默认关闭，既有调用逐字节兼容。
+            val autoRoute = (args["autoRoute"] as? JsonPrimitive)?.booleanOrNull ?: false
+            if (autoRoute) {
+                val decision = IntentRouter.route(
+                    question,
+                    IntentContext(hasDataset = true),
+                )
+                val route = buildJsonObject {
+                    put("intent", decision.intent.id)
+                    put("confidence", decision.confidence)
+                    put("source", decision.source)
+                    put("ambiguous", decision.ambiguous)
+                    put("suggestedTool", decision.intent.suggestedTool)
+                    decision.clarification?.let { put("clarification", it) }
+                }
+                if (decision.needsClarification) {
+                    return buildJsonObject {
+                        put("route", route)
+                        put("autoRouted", true)
+                        put("clarification", decision.clarification ?: "")
+                        put("answer", "")
+                    }
+                }
+                if (decision.intent.id == "review" || decision.intent.id == "analysis") {
+                    return buildJsonObject {
+                        put("route", route)
+                        put("autoRouted", true)
+                        put("suggestedTool", decision.intent.suggestedTool)
+                        put("answer", "")
+                    }
+                }
+            }
             // 先召回再问：本轮的问答要等答完才入库，否则提示词里会出现「自己刚说的话」，
             // 模型会把它当成既有结论复述一遍（自证预言的最短路径）
             val recalled = memory?.recall(datasetId) ?: emptyList()

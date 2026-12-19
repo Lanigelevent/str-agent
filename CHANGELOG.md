@@ -36,6 +36,17 @@ The authoritative build version lives in `build.gradle.kts`.
 - DOCX comments carry paragraph anchors from `w:commentRangeStart`.
 - Web checks carry a level (`link`/`title`) and search probes carry matched terms and a claim verdict.
 
+## [1.4.0] - 2026-12-20
+
+### Added
+
+- 150-case intent-routing evaluation with accuracy/ambiguous/confusion thresholds.
+- Optional `autoRoute` on `stragent_ask_followup` (default off): review/analysis return a suggested tool, low confidence returns a clarification, without a model call.
+- Seven-section mobile summary (≤1200 chars) and voice conclusion (≤120 chars) in the review display block.
+- `review.document` span and review/routing metrics with counts only (no text or filenames).
+- Standards clause `params` (`minCount` / `keywords` / `section`) with validation.
+- 30-case synthetic review-quality scorecard; real de-identified materials remain external.
+
 ## [Unreleased]
 
 ### Added
