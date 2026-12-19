@@ -3,8 +3,21 @@ package com.stragent.host
 import com.stragent.core.ports.ChatResult
 import com.stragent.core.ports.LlmClient
 import com.stragent.core.ports.PrefsStore
+import com.stragent.core.ports.VisionClient
+import com.stragent.core.ports.VisionRequest
+import com.stragent.core.ports.VisionResult
+import com.stragent.core.trace.VisionManifest
 import com.stragent.data.StepfunConfig
+import com.sun.net.httpserver.HttpServer
+import java.awt.image.BufferedImage
 import java.io.File
+import java.net.InetSocketAddress
+import javax.imageio.ImageIO
+import org.apache.pdfbox.pdmodel.PDDocument
+import org.apache.pdfbox.pdmodel.PDPage
+import org.apache.pdfbox.pdmodel.PDPageContentStream
+import org.apache.pdfbox.pdmodel.font.PDType1Font
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.serialization.json.JsonObject
@@ -27,6 +40,19 @@ class ReviewToolTest {
         }
         override fun remove(key: String) {
             values.remove(key)
+        }
+    }
+
+    private class FakeVision : VisionClient {
+        override val id: String = "fake-vision"
+        override fun isAvailable(): Boolean = true
+        override fun describe(request: VisionRequest): VisionResult {
+            val text = if (request.prompt.contains("只输出一个 JSON") || request.prompt.contains("逐点")) {
+                """{"title":"销售图","xAxis":["1月"],"series":[{"name":"华东","points":[{"x":"1月","y":100}]}]}"""
+            } else {
+                "图片转写：标题为季度复盘，销售额 100 万元。"
+            }
+            return VisionResult(text, "fake-vision", 10, VisionManifest("i", "p", "o", "fake-vision", "test"))
         }
     }
 
@@ -207,5 +233,71 @@ class ReviewToolTest {
         val display = result["display"]!!.jsonObject
         assertTrue(display["tablesTruncated"]!!.jsonPrimitive.content.toBoolean())
         assertTrue(display["text"]!!.jsonPrimitive.content.contains("表格行数/列数超出当前通道上限"))
+    }
+
+    @Test
+    fun `URL 审阅带联网核实与 PDF 图片路径覆盖`() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val html = """<html><head><title>链接材料</title></head><body>
+            <h1>季度复盘</h1><p>销售额 100 万元。</p>
+            <table><tr><th>区域</th><th>金额</th></tr><tr><td>华东</td><td>100</td></tr></table>
+            <a href="/more">更多</a></body></html>""".trimIndent()
+        server.createContext("/") { exchange ->
+            val bytes = html.toByteArray(Charsets.UTF_8)
+            exchange.responseHeaders.add("Content-Type", "text/html; charset=utf-8")
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        ObjectStorage.testGuard = SsrfGuard(allowLoopback = true)
+        try {
+            val tool = reviewDocumentTool(vision = null, search = null)
+            val result = tool.invoke(
+                buildJsonObject {
+                    put("url", "http://127.0.0.1:${server.address.port}/")
+                    put("useWeb", true)
+                    put("useVision", false)
+                },
+            )
+            assertEquals("link", result["source"]!!.jsonObject["format"]!!.jsonPrimitive.content)
+            assertTrue(result["web"]!!.jsonObject["checks"]!!.jsonArray.isNotEmpty())
+        } finally {
+            ObjectStorage.testGuard = null
+            server.stop(0)
+        }
+
+        val pdf = File.createTempFile("str-agent-review-", ".pdf")
+        pdf.deleteOnExit()
+        PDDocument().use { doc ->
+            val page = PDPage()
+            doc.addPage(page)
+            PDPageContentStream(doc, page).use { stream ->
+                stream.beginText()
+                stream.setFont(PDType1Font(Standard14Fonts.FontName.HELVETICA), 12f)
+                stream.newLineAtOffset(50f, 700f)
+                stream.showText("Sales 100")
+                stream.endText()
+            }
+            doc.save(pdf)
+        }
+        val pdfResult = reviewDocumentTool(vision = null, search = null).invoke(
+            buildJsonObject {
+                put("path", pdf.absolutePath)
+                put("useVision", false)
+            },
+        )
+        assertEquals("pdf", pdfResult["source"]!!.jsonObject["format"]!!.jsonPrimitive.content)
+
+        val image = File.createTempFile("str-agent-review-", ".png")
+        image.deleteOnExit()
+        ImageIO.write(BufferedImage(80, 40, BufferedImage.TYPE_INT_RGB), "png", image)
+        val imageResult = reviewDocumentTool(vision = FakeVision(), search = null).invoke(
+            buildJsonObject {
+                put("path", image.absolutePath)
+                put("useVision", true)
+            },
+        )
+        assertEquals("image", imageResult["source"]!!.jsonObject["format"]!!.jsonPrimitive.content)
+        assertTrue(imageResult["coverage"]!!.jsonObject["images"]!!.jsonPrimitive.content.toInt() >= 1)
     }
 }

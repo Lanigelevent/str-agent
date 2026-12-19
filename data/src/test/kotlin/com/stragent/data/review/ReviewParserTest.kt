@@ -38,9 +38,13 @@ class ReviewParserTest {
                       <w:hyperlink r:id="rId1"><w:r><w:t>参考链接</w:t></w:r></w:hyperlink>
                       <m:oMath><m:t>x=1</m:t></m:oMath></w:p>
                     <w:p><w:ins w:id="1" w:author="李四" w:date="2026-01-01"><w:r><w:t>新增文字</w:t></w:r></w:ins></w:p>
+                    <w:p><w:r><w:t>图片</w:t></w:r><w:drawing><wp:docPr id="1" name="pic" descr="架构图"/></w:drawing></w:p>
+                    <w:p><w:del w:id="2" w:author="李四" w:date="2026-01-01"><w:r><w:delText>删除文字</w:delText></w:r></w:del></w:p>
                     <w:tbl>
                       <w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>合并表头</w:t></w:r></w:p></w:tc></w:tr>
                       <w:tr><w:tc><w:p><w:r><w:t>A</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>1</w:t></w:r></w:p></w:tc></w:tr>
+                      <w:tr><w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>纵向</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>2</w:t></w:r></w:p></w:tc></w:tr>
+                      <w:tr><w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc><w:tc><w:p><w:r><w:t>3</w:t></w:r></w:p></w:tc></w:tr>
                     </w:tbl>
                   </w:body>
                 </w:document>""".trimIndent(),
@@ -51,8 +55,9 @@ class ReviewParserTest {
                 </Relationships>""".trimIndent(),
             "word/comments.xml" to
                 """<?xml version="1.0" encoding="UTF-8"?>
-                <w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-                  <w:comment w:id="0" w:author="张三" w:date="2026-01-02"><w:p><w:r><w:t>请确认口径</w:t></w:r></w:p></w:comment>
+                <w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                  xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml">
+                  <w:comment w:id="0" w:author="张三" w:date="2026-01-02" w15:done="1"><w:p><w:r><w:t>请确认口径</w:t></w:r></w:p></w:comment>
                 </w:comments>""".trimIndent(),
             "word/header1.xml" to
                 """<?xml version="1.0" encoding="UTF-8"?>
@@ -90,9 +95,12 @@ class ReviewParserTest {
                 <p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
                   xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
                   xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-                  xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" show="0">
+                  xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"
+                  xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" show="0">
                   <p:cSld><p:spTree>
                     <p:sp><p:txBody><a:p><a:r><a:t>季度复盘</a:t></a:r></a:p></p:txBody></p:sp>
+                    <p:sp><p:txBody><a:p><a:r><a:t>公式</a:t></a:r><m:oMath><m:t>E=mc^2</m:t></m:oMath></a:p></p:txBody></p:sp>
+                    <p:pic><p:nvPicPr><p:cNvPr id="4" name="pic" descr="架构图"/></p:nvPicPr></p:pic>
                     <p:graphicFrame><a:graphic><a:graphicData><a:tbl>
                       <a:tr><a:tc><a:txBody><a:p><a:r><a:t>区域</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t>销售额</a:t></a:r></a:p></a:txBody></a:tc></a:tr>
                       <a:tr><a:tc><a:txBody><a:p><a:r><a:t>华东</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t>100</a:t></a:r></a:p></a:txBody></a:tc></a:tr>
@@ -154,10 +162,13 @@ class ReviewParserTest {
         assertEquals("方案标题", doc.title)
         assertTrue(doc.headings.any { it.text == "方案标题" })
         assertTrue(doc.tables.isNotEmpty())
-        assertEquals(1, doc.tables.first().merges.size)
+        assertTrue(doc.tables.first().merges.size >= 2)
         assertTrue(doc.hidden.any { it.kind == "text" })
         assertTrue(doc.revisions.any { it.kind == "ins" })
-        assertTrue(doc.comments.any { it.text.contains("请确认口径") })
+        assertTrue(doc.comments.any { it.text.contains("请确认口径") && it.resolved })
+        assertTrue(doc.images.any { it.altText == "架构图" })
+        assertTrue(doc.revisions.any { it.kind == "del" && it.text.contains("删除文字") })
+        assertTrue(doc.tables.first().merges.any { it.rowSpan >= 2 })
         assertTrue(doc.links.any { it.url == "https://example.com" })
         assertTrue(doc.formulas.any { it.data.expression == "x=1" })
         assertTrue(doc.charts.any { it.data.title == "销售图" })
@@ -174,6 +185,8 @@ class ReviewParserTest {
         assertTrue(doc.paragraphs.any { it.text == "备注内容" })
         assertTrue(doc.comments.any { it.text.contains("补来源") })
         assertTrue(doc.paragraphs.any { it.text == "季度复盘" })
+        assertTrue(doc.images.any { it.altText == "架构图" })
+        assertTrue(doc.formulas.any { it.data.expression == "E=mc^2" })
     }
 
     @Test
@@ -220,5 +233,57 @@ class ReviewParserTest {
         assertTrue(doc.tables.first().hiddenRows.contains(1))
         assertTrue(doc.tables.first().merges.any { it.rowStart == 3 && it.colStart == 0 })
         assertTrue(doc.comments.any { it.text == "核对" })
+    }
+
+    @Test
+    fun `xlsx 共享字符串隐藏表列定义名称孤立批注与图表`() {
+        val file = zipFile(
+            ".xlsx",
+            mapOf(
+                "xl/sharedStrings.xml" to
+                    """<?xml version="1.0" encoding="UTF-8"?>
+                    <sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                      <si><t>项目</t></si><si><t>金额</t></si><si><t>A</t></si>
+                    </sst>""".trimIndent(),
+                "xl/workbook.xml" to
+                    """<?xml version="1.0" encoding="UTF-8"?>
+                    <workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                      <sheets><sheet name="隐藏表" sheetId="1" state="hidden" r:id="rId1"/></sheets>
+                      <definedNames><definedName name="Total">隐藏表!B2</definedName></definedNames>
+                    </workbook>""".trimIndent(),
+                "xl/_rels/workbook.xml.rels" to
+                    """<?xml version="1.0" encoding="UTF-8"?>
+                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                      <Relationship Id="rId1" Type="worksheet" Target="worksheets/sheet1.xml"/>
+                    </Relationships>""".trimIndent(),
+                "xl/worksheets/sheet1.xml" to
+                    """<?xml version="1.0" encoding="UTF-8"?>
+                    <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                      <cols><col min="1" max="1" hidden="1"/></cols>
+                      <sheetData>
+                        <row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>
+                        <row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>10</v></c></row>
+                        <row r="3"><c r="A3" t="s"><v>2</v></c><c r="B3"><f>SUM(B2:B2)</f><v>10</v></c></row>
+                      </sheetData>
+                      <mergeCells count="1"><mergeCell ref="A4:B4"/></mergeCells>
+                    </worksheet>""".trimIndent(),
+                "xl/comments1.xml" to
+                    """<?xml version="1.0" encoding="UTF-8"?>
+                    <comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                      <authors><author>李四</author></authors>
+                      <commentList><comment ref="A1" authorId="0"><text><t>孤立批注</t></text></comment></commentList>
+                    </comments>""".trimIndent(),
+                "xl/charts/chart1.xml" to chartXml(),
+            ),
+        )
+        val doc = parseXlsxReview(file)
+        assertEquals(1, doc.sheetCount)
+        assertTrue(doc.hidden.any { it.kind == "sheet" })
+        assertTrue(doc.tables.first().hiddenColumns.contains(0))
+        assertTrue(doc.formulas.any { it.data.expression.contains("SUM") })
+        assertTrue(doc.comments.any { it.text == "孤立批注" })
+        assertTrue(doc.charts.any { it.data.title == "销售图" })
+        assertTrue(doc.metadata.keys.any { it.contains("Total") })
+        assertTrue(doc.warnings.any { it.contains("批注未找到工作表归属") })
     }
 }

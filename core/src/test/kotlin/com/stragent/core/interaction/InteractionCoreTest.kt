@@ -91,4 +91,64 @@ class InteractionCoreTest {
         assertTrue(shaped.text.contains("表格已省略"))
         assertTrue(shaped.voiceSummary!!.contains("华东销售额 100 万元"))
     }
+
+    @Test
+    fun `空输入与模型失败走澄清而不抛异常`() {
+        val empty = IntentRouter.route("   ")
+        assertTrue(empty.ambiguous)
+        assertTrue(empty.needsClarification)
+        val failing = IntentRouter.route("看看这个", model = IntentModel { _, _ -> throw IllegalStateException("model down") })
+        assertTrue(failing.ambiguous)
+        assertTrue(failing.modelError!!.contains("模型分类"))
+        val noResult = IntentRouter.route("看看这个", model = IntentModel { _, _ -> null })
+        assertTrue(noResult.ambiguous)
+        assertEquals("rule+model", noResult.source)
+    }
+
+    @Test
+    fun `提示词强化覆盖无材料分析追问语音与已结构化输入`() {
+        val analysis = PromptEnhancer.enhance(
+            "分析一下销售额",
+            IntentRouter.route("分析一下销售额"),
+            IntentContext(hasDataset = false),
+            ResponseChannel.DESKTOP,
+        )
+        assertTrue(analysis.prompt.contains("尚未提供数据"))
+        val followup = PromptEnhancer.enhance(
+            "刚才说的再算一下",
+            IntentRouter.route("刚才说的再算一下"),
+            IntentContext(hasDataset = true),
+            ResponseChannel.VOICE,
+        )
+        assertTrue(followup.prompt.contains("已有数据集"))
+        assertTrue(followup.prompt.contains("语音端"))
+        val general = PromptEnhancer.enhance(
+            "你好",
+            IntentRouter.route("你好"),
+            IntentContext(),
+            ResponseChannel.DESKTOP,
+        )
+        assertTrue(general.prompt.contains("一般咨询"))
+        val already = PromptEnhancer.enhance("【任务】已结构化", IntentRouter.route("【任务】已结构化"))
+        assertTrue(!already.changed)
+        val empty = PromptEnhancer.enhance("", IntentRouter.route(""))
+        assertTrue(!empty.changed)
+    }
+
+    @Test
+    fun `呈现层覆盖桌面原样语音截断列表与无分隔行表格`() {
+        val desktop = ResponseShaper.shape("# 标题\n正文", ResponseChannel.DESKTOP)
+        assertEquals("# 标题\n正文", desktop.text)
+        val voice = ResponseShaper.shape("字".repeat(2000), ResponseChannel.VOICE)
+        assertTrue(voice.truncated)
+        assertTrue(voice.text.length <= 810)
+        assertTrue(voice.notes.any { it.contains("截取") })
+        val bullets = (1..9).joinToString("\n") { "- 第 $it 条" }
+        val mobile = ResponseShaper.shape(bullets, ResponseChannel.MOBILE)
+        assertTrue(mobile.text.contains("列表已截取"))
+        val tableNoSeparator = ResponseShaper.shape("|A|B|\n|1|2|\n|3|4|", ResponseChannel.MOBILE)
+        assertTrue(tableNoSeparator.text.contains("| A | B |"))
+        assertEquals(ResponseChannel.MOBILE, ResponseChannel.from("MOBILE"))
+        assertEquals(ResponseChannel.DESKTOP, ResponseChannel.from("unknown"))
+    }
 }
