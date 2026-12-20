@@ -32,3 +32,6 @@ bench/external/data/
 __pycache__/
 *.pyc
 .zcode/
+
+# R-20 真实材料（约 1.2MB，Apache-2.0，按 manifest.jsonl 现取；不入库避免二进制扩散）
+fixtures/review-quality/materials/

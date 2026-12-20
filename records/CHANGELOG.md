@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Quality
 - Coverage **92.05%** total, host **88.08%**, str-agent **87.07%**; full suite **1801 tests / 0 failed / 11 skipped**.
+- **R-20 real-material scorecard**: 30 public Apache POI/PDFBox materials (10 docx / 10 xlsx / 5 pptx / 5 pdf, Apache-2.0) are listed in `fixtures/review-quality/manifest.jsonl` with hashes; `ReviewRealMaterialsQualityTest` scores blocker+major precision/recall (1.000/1.000, false blocker 0) against `labels.jsonl`. Materials are fetched on demand (`scripts/review-quality.py --fetch`) and not committed; labels are a regression baseline, not an independent double-blind annotation.
 
 ## [1.4.0] - 2026-12-20
 

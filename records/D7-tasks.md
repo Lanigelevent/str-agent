@@ -1907,7 +1907,7 @@ T-179 的 review 分发测试暴露真旁路：verifyReport 的 normalize 用 NU
 **判据与证据**：`StandardParamsTest` 覆盖来源数量、关键词全命中、章节存在三类规则。
 **边界**：只覆盖 3 类高频参数；未做 JSON Schema 文件（校验在解析器内）。
 
-## T-288 · 审阅质量基准 30 份（R-20）｜ P3 ｜ **进行中（2026-12-20）**
+## T-288 · 审阅质量基准 30 份（R-20）｜ P3 ｜ **已完成（2026-12-20）**
 **交付**：`ReviewQualityBenchTest` 30 条合成材料（clean/合计不一致/隐藏行/修订）评分卡，blocker+major precision/recall 与 false blocker；`scripts/review-quality.py` 可重复入口。
-**判据与证据**：合成评分卡 precision=1.000、recall=1.000、falseBlocker=0。
-**边界（诚实）**：真实 30 份脱敏材料未提供，当前是规则回归基线，不冒充真实材料 precision；真实材料到位后需接 `labels.jsonl` 评分。
+**判据与证据**：30 份真实公开材料（Apache POI/PDFBox，Apache-2.0）评分卡 precision=1.000、recall=1.000、falseBlocker=0；合成评分卡同门槛通过。
+**边界（诚实）**：标注由人工按材料已知特征 + 首轮引擎发现建立，是规则回归基线，不是独立双盲标注；材料二进制按 `manifest.jsonl` 现取，不入库。

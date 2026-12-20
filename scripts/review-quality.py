@@ -7,18 +7,54 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import json
 import os
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def fetch_materials() -> int:
+    root = ROOT / "fixtures" / "review-quality"
+    manifest = root / "manifest.jsonl"
+    if not manifest.is_file():
+        print(f"BLOCKED: manifest 不存在：{manifest}")
+        return 1
+    rows = [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines() if line.strip()]
+    ok = 0
+    for row in rows:
+        target = root / row["file"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.is_file() and target.stat().st_size == row["bytes"]:
+            ok += 1
+            continue
+        req = urllib.request.Request(
+            row["source"],
+            headers={"User-Agent": "str-agent-review-quality", "Accept": "application/vnd.github+json"},
+        )
+        try:
+            obj = json.loads(urllib.request.urlopen(req, timeout=60).read())
+            data = base64.b64decode(obj["content"])
+            target.write_bytes(data)
+            ok += 1
+            print(f"OK {row['file']} {len(data)}B")
+        except Exception as error:
+            print(f"FAIL {row['file']}: {error}")
+    print(f"fetched {ok}/{len(rows)}")
+    return 0 if ok == len(rows) else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--real", help="真实材料 labels.jsonl 路径（可选）")
+    parser.add_argument("--fetch", action="store_true", help="按 manifest 下载真实材料（GitHub Contents API）")
     args = parser.parse_args()
+    if args.fetch:
+        return fetch_materials()
     if args.real:
         labels = Path(args.real)
         if not labels.is_file():
