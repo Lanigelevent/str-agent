@@ -114,6 +114,8 @@ object IntentRouter {
         "前面" to 2.0,
         "你说的" to 2.5,
         "再算" to 2.5,
+        "再按" to 2.0,
+        "换成按" to 2.0,
     )
     private val FOLLOWUP_WEAK = mapOf(
         "为什么" to 1.2,
@@ -139,6 +141,16 @@ object IntentRouter {
         "你是谁" to 2.5,
         "笑话" to 2.5,
         "能力" to 1.5,
+        "导出" to 2.0,
+        "配置" to 2.0,
+        "扫描件" to 2.5,
+        "批量" to 2.5,
+        "历史审阅" to 3.5,
+        "手机端" to 2.5,
+        "联网核实" to 2.5,
+        "规范档案" to 2.5,
+        "转成" to 2.0,
+        "发给领导" to 2.5,
         "闲聊" to 2.0,
     )
 

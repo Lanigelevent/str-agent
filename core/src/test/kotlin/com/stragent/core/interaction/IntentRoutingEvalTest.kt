@@ -47,7 +47,7 @@ class IntentRoutingEvalTest {
     @Test
     fun `四类意图评测达到准确率与歧义召回门槛`() {
         val cases = load()
-        assertTrue(cases.size in 150..200, "评测集应为 150–200 条，实际 ${cases.size}")
+        assertTrue(cases.size in 150..300, "评测集应为 150–300 条，实际 ${cases.size}")
         val confusion = linkedMapOf<String, MutableMap<String, Int>>()
         val errors = mutableListOf<String>()
         var correct = 0

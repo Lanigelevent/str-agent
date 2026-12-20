@@ -107,7 +107,7 @@ python scripts/secret-scan.py --self-test && python scripts/secret-scan.py
 
 - **渠道**：仓库 Issue（自托管实例仅维护者有账号）。敏感内容在标题加 `[security]` 前缀并留空细节，请求私下渠道；维护者会回复约定收口方式。
 - **响应窗口**（尽力承诺，非 SLA）：3 个工作日内确认收到；可被远程利用的问题（RCE / 鉴权绕过 / 数据越权）优先补丁并随发版。
-- **支持版本**：1.4.1 支持（安全修复随最新版发布）；< 1.4.1 不支持，请升级。
+- **支持版本**：1.4.2 支持（安全修复随最新版发布）；< 1.4.2 不支持，请升级。
 - **范围**：本仓交付的 MCP 宿主（host / data / core）、OAuth 资源服务器面、Docker 镜像、构建脚本；**范围外**：部署方自身的 内部 Git 服务 实例、JDBC 目标数据库、IdP 与宿主机安全。
 - **诚实声明**：无独立第三方审计。防线以官方规范与社区事件成因面为准（fail-closed OAuth / PRM / 禁 token passthrough / SSRF 私网黑名单 / JDBC 白名单 / Bearer 强制），实证见 `OPERATIONS.md` 与记录区。
 

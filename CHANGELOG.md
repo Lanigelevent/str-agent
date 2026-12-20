@@ -55,6 +55,13 @@ The authoritative build version lives in `build.gradle.kts`.
 - DOCX nested tables emit an explicit parsing warning.
 - Report section 7 lists claim checks with verdict/hits/matched terms.
 
+## [1.4.2] - 2026-12-20
+
+### Changed
+
+- Review-quality corpus expanded to 39 real public materials, adding federal budget PDF/XLSX, a World Bank appraisal document and city-council minutes.
+- Intent evaluation expanded to 270 practical cases; router keywords extended for capability questions and follow-ups.
+
 ## [Unreleased]
 
 ### Added

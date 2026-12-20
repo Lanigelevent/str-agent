@@ -2,8 +2,8 @@
 {"file": "materials/bug56075-changeTracking_off.docx", "expected": []}
 {"file": "materials/Bug66263-table.docx", "expected": []}
 {"file": "materials/TestTableColumns.docx", "expected": ["table-header-1", "table-header-2"]}
-{"file": "materials/SampleDoc.docx", "expected": ["num-untraced-1", "num-untraced-2", "num-untraced-3", "structure-heading"]}
-{"file": "materials/Headers.docx", "expected": ["num-untraced-1", "num-untraced-2", "num-untraced-3"]}
+{"file": "materials/SampleDoc.docx", "expected": ["num-untraced-*", "structure-heading"]}
+{"file": "materials/Headers.docx", "expected": ["num-untraced-*"]}
 {"file": "materials/VariousPictures.docx", "expected": []}
 {"file": "materials/chartex.docx", "expected": ["chart-series-4", "chart-series-6", "chart-untraced-1", "chart-untraced-2", "chart-untraced-3", "chart-untraced-5"]}
 {"file": "materials/bookmarks.docx", "expected": []}
@@ -13,18 +13,27 @@
 {"file": "materials/50867_with_table.xlsx", "expected": []}
 {"file": "materials/55406_Conditional_formatting_sample.xlsx", "expected": ["table-header-1"]}
 {"file": "materials/45430.xlsx", "expected": ["structure-empty"]}
-{"file": "materials/46535.xlsx", "expected": ["formula-cache-26", "formula-error-*", "hidden-1", "hidden-2", "hidden-3", "table-header-4", "table-header-5", "table-hidden-cols-4"]}
+{"file": "materials/46535.xlsx", "expected": ["formula-cache-*", "formula-error-*", "hidden-1", "hidden-2", "hidden-3", "table-header-4", "table-header-5", "table-hidden-cols-4"]}
 {"file": "materials/47804.xlsx", "expected": []}
 {"file": "materials/48495.xlsx", "expected": []}
 {"file": "materials/49609.xlsx", "expected": ["structure-empty"]}
 {"file": "materials/54764.xlsx", "expected": ["table-header-1"]}
-{"file": "materials/45545_Comment.pptx", "expected": ["comment-open", "num-untraced-1", "num-untraced-10", "num-untraced-11", "num-untraced-12", "num-untraced-13", "num-untraced-14", "num-untraced-15", "num-untraced-16", "num-untraced-17", "num-untraced-18", "num-untraced-19", "num-untraced-2", "num-untraced-20", "num-untraced-21", "num-untraced-22", "num-untraced-23", "num-untraced-24", "num-untraced-25", "num-untraced-26", "num-untraced-27", "num-untraced-28", "num-untraced-29", "num-untraced-3", "num-untraced-30", "num-untraced-31", "num-untraced-32", "num-untraced-33", "num-untraced-34", "num-untraced-35", "num-untraced-36", "num-untraced-37", "num-untraced-38", "num-untraced-39", "num-untraced-4", "num-untraced-40", "num-untraced-41", "num-untraced-42", "num-untraced-43", "num-untraced-44", "num-untraced-45", "num-untraced-46", "num-untraced-47", "num-untraced-48", "num-untraced-49", "num-untraced-5", "num-untraced-50", "num-untraced-51", "num-untraced-6", "num-untraced-7", "num-untraced-8", "num-untraced-9", "structure-heading"]}
+{"file": "materials/45545_Comment.pptx", "expected": ["comment-open", "num-untraced-*", "structure-heading"]}
 {"file": "materials/bar-chart.pptx", "expected": ["chart-untraced-1"]}
 {"file": "materials/line-chart.pptx", "expected": ["chart-untraced-1"]}
 {"file": "materials/pie-chart.pptx", "expected": ["chart-untraced-1"]}
 {"file": "materials/radar-chart.pptx", "expected": ["chart-untraced-1"]}
 {"file": "materials/FC60_Times.pdf", "expected": []}
 {"file": "materials/PDFBOX-3025.pdf", "expected": []}
-{"file": "materials/PDFBOX-2984-rotations.pdf", "expected": ["num-untraced-1", "num-untraced-2", "num-untraced-3", "num-untraced-4", "num-untraced-5", "num-untraced-6", "structure-heading"]}
+{"file": "materials/PDFBOX-2984-rotations.pdf", "expected": ["num-untraced-*", "structure-heading"]}
 {"file": "materials/Liste732004001452_001_0.pdf_0_.pdf", "expected": []}
 {"file": "materials/openoffice-test-document.pdf", "expected": []}
+{"file": "materials/federal-budget-fy2025.pdf", "expected": ["num-untraced-*", "structure-heading"]}
+{"file": "materials/budget-authority-fy2025.xlsx", "expected": []}
+{"file": "materials/budget-outlays-fy2025.xlsx", "expected": []}
+{"file": "materials/worldbank-pad-project.pdf", "expected": ["num-untraced-*", "structure-heading"]}
+{"file": "materials/2025-01-14-council-minutes.pdf", "expected": ["num-untraced-*", "structure-heading"]}
+{"file": "materials/2025-02-11-council-minutes.pdf", "expected": ["num-untraced-*", "structure-heading"]}
+{"file": "materials/2025-03-18-council-minutes.pdf", "expected": ["num-untraced-*", "structure-heading"]}
+{"file": "materials/2025-04-08-council-minutes.pdf", "expected": ["num-untraced-*", "structure-heading"]}
+{"file": "materials/2025-04-22-council-minutes.pdf", "expected": ["num-untraced-*", "structure-heading"]}

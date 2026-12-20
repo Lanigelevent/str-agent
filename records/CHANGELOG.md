@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-12-20
+
+### Changed
+- **Practical evaluation expansion**: the review-quality corpus grows to **39 real public materials** — the original 30 Apache POI/PDFBox files plus 9 practical documents: US federal budget PDF, two Public Budget Database XLSX files, a World Bank Project Appraisal Document, and five city-council meeting minutes. `manifest.jsonl` records domain/title/source/sha256; materials remain fetch-on-demand.
+- **Intent evaluation grows from 150 to 270 cases**, adding practical finance/government/research/procurement/meeting utterances; the router gained capability-question and follow-up keywords. Current rule baseline: accuracy 90.7%, ambiguous recall 100%, review→analysis 0%.
+
+### Quality
+- Real-material scorecard: 39 cases, precision 1.000, recall 1.000, false blocker 0.
+- Full suite **1803 tests / 0 failed / 11 skipped**; coverage **92.11%**.
+
 ## [1.4.1] - 2026-12-20
 
 ### Fixed

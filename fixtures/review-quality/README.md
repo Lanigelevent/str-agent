@@ -1,7 +1,7 @@
 # 审阅质量基准（R-20）
 
 本目录预留给 30 份脱敏真实材料（10 docx / 10 xlsx / 5 pptx / 5 PDF/图片/链接）。
-当前仓库**包含 30 份公开真实材料的来源清单与标注**（10 docx / 10 xlsx / 5 pptx / 5 pdf，
+当前仓库**包含 39 份公开真实材料的来源清单与标注**（10 docx / 12 xlsx / 5 pptx / 12 pdf（含 9 份实用政府/项目材料：联邦预算 PDF/XLSX、世界银行 PAD、市议会纪要），
 Apache POI / PDFBox 测试语料，Apache-2.0）；二进制按 `manifest.jsonl` 现取，不入库。
 
 真实材料评分卡：`host/src/test/.../ReviewRealMaterialsQualityTest.kt` 读取

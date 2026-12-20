@@ -81,7 +81,7 @@ class ReviewRealMaterialsQualityTest {
         val precision = if (tp + fp == 0) 1.0 else tp.toDouble() / (tp + fp)
         val recall = if (tp + fn == 0) 1.0 else tp.toDouble() / (tp + fn)
         println("review-real cases=$cases precision=${"%.3f".format(precision)} recall=${"%.3f".format(recall)} falseBlocker=$falseBlocker")
-        assertTrue(cases == 30, "真实材料应为 30 份，实际 $cases")
+        assertTrue(cases >= 30, "真实材料应至少 30 份，实际 $cases")
         assertTrue(precision >= 0.80, "precision=$precision")
         assertTrue(recall >= 0.80, "recall=$recall")
         assertTrue(falseBlocker == 0, "falseBlocker=$falseBlocker")
