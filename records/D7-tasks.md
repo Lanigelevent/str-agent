@@ -1911,3 +1911,9 @@ T-179 的 review 分发测试暴露真旁路：verifyReport 的 normalize 用 NU
 **交付**：`ReviewQualityBenchTest` 30 条合成材料（clean/合计不一致/隐藏行/修订）评分卡，blocker+major precision/recall 与 false blocker；`scripts/review-quality.py` 可重复入口。
 **判据与证据**：39 份真实公开材料（30 份 Apache POI/PDFBox + 9 份实用政府/项目材料）评分卡 precision=1.000、recall=1.000、falseBlocker=0；合成评分卡同门槛通过。
 **边界（诚实）**：标注由人工按材料已知特征 + 首轮引擎发现建立，是规则回归基线，不是独立双盲标注；材料二进制按 `manifest.jsonl` 现取，不入库；实用材料覆盖联邦预算 PDF/XLSX、世界银行 PAD、市议会纪要。
+
+
+## T-289 · 私有知识库 30 份抽样回归 ｜ P2 ｜ **已完成（2026-12-20）**
+**交付**：从 `D:\知识库源文件` 只读复制 30 份匿名样本（10 docx / 8 xlsx / 5 pptx / 7 pdf），覆盖市政、房地产、水利、测绘、能源、轨道交通、农业、标准规范；本地清单/标注不入库，测试在样本缺失时 SKIP。
+**判据与证据**：30/30 份 SHA-256 复制一致，源文件 30/30 未变化；`ReviewPrivateKbQualityTest` precision=1.000、recall=1.000、falseBlocker=0。
+**边界（诚实）**：标注是回归基线，不是独立双盲标注；样本仅本地保存，公开仓不含私有内容。

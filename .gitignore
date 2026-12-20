@@ -35,3 +35,6 @@ __pycache__/
 
 # R-20 真实材料（约 1.2MB，Apache-2.0，按 manifest.jsonl 现取；不入库避免二进制扩散）
 fixtures/review-quality/materials/
+
+# R-20 私有知识库抽样（本地回归，不入库）
+fixtures/review-quality/private-kb/
